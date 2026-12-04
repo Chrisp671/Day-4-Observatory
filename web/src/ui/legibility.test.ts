@@ -232,3 +232,45 @@ describe("the page's structure for a reader (DEC-053)", () => {
     expect(indexHtml).toMatch(/<h1 class="brand">\s*<img/);
   });
 });
+
+describe("the rail's controls look pressable and show a press (DEC-053, DEC-057)", () => {
+  /** Every rule in the stylesheet as [selector, declarations]. */
+  const rules = (): [string, string][] =>
+    [...css().matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => [
+      (m[1] as string).trim().replace(/\s+/g, " "),
+      m[2] as string,
+    ]);
+  /** The declarations of the first rule whose selector is exactly this one. */
+  const exact = (selector: string): string => {
+    const hit = rules().find(([s]) => s === selector);
+    expect(hit, `${selector} has no rule`).toBeDefined();
+    return (hit as [string, string])[1];
+  };
+
+  it("draws each stepper arrow as a bright glyph in a keyed chip, not a dim 14px mark", () => {
+    const arrow = exact(".cell button");
+    expect(arrow).toMatch(/color\s*:\s*var\(--ink-hi\)/);
+    expect(arrow).toMatch(/border\s*:\s*1px solid var\(--hair\)/);
+    expect(parseFloat(/font-size\s*:\s*([\d.]+)px/.exec(arrow)?.[1] ?? "0")).toBeGreaterThanOrEqual(16);
+  });
+
+  it("gives every rail control a pressed state, in colour alone", () => {
+    const active = rules().filter(([s]) => s.includes(":active"));
+    const selectors = active.map(([s]) => s).join(" , ");
+    for (const control of [".cell button", "#now", "#freeze", "#time-toggle"]) {
+      expect(selectors, `${control} has no :active rule`).toContain(control);
+    }
+    // Nothing grows, shrinks or slides under a finger, with or without reduced
+    // motion (DEC-055): a press changes colour and fill, and nothing else.
+    for (const [s, body] of active) {
+      expect(body, `${s} moves`).not.toMatch(/transform|transition|animation|translate|scale/);
+    }
+    expect(css()).not.toMatch(/transition\s*:/);
+  });
+
+  it("keeps the gold focus ring on every rail control, inside the cells the words fill", () => {
+    const focus = rules().filter(([s]) => s.includes(":focus-visible")).map(([s]) => s).join(" , ");
+    for (const control of ["#now", "#freeze", "#time-toggle"]) expect(focus).toContain(control);
+    expect(exact(":is(#now,#freeze,#time-toggle):focus-visible")).toMatch(/outline-offset\s*:\s*-\d/);
+  });
+});

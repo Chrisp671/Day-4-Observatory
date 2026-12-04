@@ -739,6 +739,10 @@ export function bind(doc: Document, handlers: ShellHandlers): Shell {
   };
 
   /* ————— the rail: steppers and NOW ————— */
+  // iOS Safari paints a button's :active state only while some ancestor listens
+  // for touches; without this the rail's pressed colour never shows on an iPhone.
+  // Passive and empty: it changes no behaviour, only lets the press be seen.
+  doc.addEventListener("touchstart", () => {}, { passive: true });
   if (els.steppers !== undefined) {
     for (const { unit, label } of STEP_UNITS.filter((u) => SHOWN_UNITS.has(u.unit))) {
       const cell = doc.createElement("div");

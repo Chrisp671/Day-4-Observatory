@@ -8,13 +8,11 @@
  * day-of-month (Jan 31 + 1 month = Feb 28/29, never Mar 2-3).
  */
 
+import { quarterMoon } from "../engine/quarters";
+
 export type StepUnit = "second" | "minute" | "hour" | "day" | "phase" | "month" | "year" | "century";
 
 export type StepDirection = 1 | -1;
-
-/** Mean synodic month in days; a "phase" step is one lunar quarter. */
-const SYNODIC_DAYS = 29.530588853;
-const PHASE_STEP_MILLIS = (SYNODIC_DAYS / 4) * 86400000;
 
 const daysInMonth = (year: number, monthIndex: number): number =>
   new Date(year, monthIndex + 1, 0).getDate();
@@ -43,7 +41,9 @@ export function stepTime(unixMillis: number, unit: StepUnit, dir: StepDirection)
     case "hour":
       return unixMillis + dir * 3600000;
     case "phase":
-      return unixMillis + dir * PHASE_STEP_MILLIS;
+      // The next (or previous) true quarter moon, not a mean 7.38-day jump:
+      // the label promises the event, so the step lands on it (DEC-057).
+      return quarterMoon(unixMillis, dir);
     case "day":
       return stepCalendar(base, 0, 0, dir);
     case "month":

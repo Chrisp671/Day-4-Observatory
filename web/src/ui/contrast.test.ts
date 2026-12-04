@@ -20,8 +20,10 @@ import {
   SCRIM,
   composite,
   contrastRatio,
+  PRESSED,
   mastheadBackground,
   plinthBackground,
+  pressedBackground,
   skyBackground,
   skyAt,
   sweepPoints,
@@ -352,5 +354,28 @@ describe("the sweep itself", () => {
     for (const color of [THEME.inkHi, THEME.inkMid, THEME.inkLow, THEME.moonlight]) {
       expect(contrastRatio(color, noon)).toBeGreaterThanOrEqual(1);
     }
+  });
+});
+describe("the rail's arrows and its pressed state", () => {
+  it("binds the pressed fill to the CSS in both directions, in the gold leaf's own soft gold", () => {
+    expect(PRESSED.color).toBe("#E7BE5A");
+    expect(indexHtml).toContain("--gold-soft:#E7BE5A");
+    expect(indexHtml).toContain(cssScrim("231,190,90", PRESSED.alpha));
+  });
+
+  it("keeps the arrows' glyph and a pressed control's word at AA", () => {
+    // The arrows are inkHi on the plinth; a pressed control's word is scripture
+    // on the pressed fill. Both are type the reader has to see.
+    expectAtLeast(worstContrast(THEME.inkHi, plinthBackground), AA_TEXT, "an arrow on the plinth");
+    for (const [name, color] of [
+      ["scripture", "#F3ECDA"],
+      ["inkHi", THEME.inkHi],
+    ] as const) {
+      expectAtLeast(worstContrast(color, pressedBackground), AA_TEXT, `${name} on a pressed control`);
+    }
+  });
+
+  it("keeps the focus ring above the graphic floor on a pressed control too", () => {
+    expectAtLeast(worstContrast(THEME.sunlight, pressedBackground), AA_GRAPHIC, "the focus ring on a pressed control");
   });
 });

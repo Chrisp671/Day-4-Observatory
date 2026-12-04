@@ -94,6 +94,19 @@ export function plinthBackground(sunAltitudeDeg: number): string {
   return composite(s.color, s.alpha, skyAt(sunAltitudeDeg));
 }
 
+/**
+ * A pressed rail control (`:active` in index.html): the gold leaf's soft gold,
+ * `rgba(231,190,90,.16)`, laid over the plinth. Held as data for the same
+ * reason as SCRIM: the gate derives the CSS literal from this alpha, so the
+ * stylesheet and the model cannot drift apart without failing it.
+ */
+export const PRESSED = { color: "#E7BE5A", alpha: 0.16 } as const;
+
+/** A pressed control's background: the pressed fill over the plinth's own. */
+export function pressedBackground(sunAltitudeDeg: number): string {
+  return composite(PRESSED.color, PRESSED.alpha, plinthBackground(sunAltitudeDeg));
+}
+
 /** The altitude range a v1 station can actually show, and the sweep's step. */
 export const ALTITUDE_SWEEP = { from: -18, to: 90, step: 0.25 } as const;
 

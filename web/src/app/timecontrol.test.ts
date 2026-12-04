@@ -3,7 +3,8 @@
  * app never specified (and JS Date silently gets wrong via overflow).
  */
 import { describe, expect, it } from "vitest";
-import { STEP_UNITS, stepTime } from "./timecontrol";
+import { STEP_UNITS, jumpTime, noJumpWords, stepTime } from "./timecontrol";
+import { nextEventOf } from "../engine/events";
 import { quarterMoon } from "../engine/quarters";
 
 const local = (y: number, mo: number, d: number, h = 12): number =>
@@ -88,5 +89,31 @@ describe("calendar steps clamp instead of overflowing", () => {
     const out = new Date(stepTime(local(2026, 7, 11, 9), "day", 1));
     expect(out.getHours()).toBe(9);
     expect(out.getDate()).toBe(12);
+  });
+});
+
+describe("jumps go to the next event, by name (DEC-057, amended 2026-12-04)", () => {
+  const at = Date.UTC(2026, 11, 4, 0, 37);
+  it("each body and kind is the engine's answer for that name", () => {
+    for (const body of ["Sun", "Mercury", "Venus", "Mars", "Jupiter", "Saturn"] as const) {
+      for (const kind of ["rise", "peak", "set"] as const) {
+        const got = jumpTime(at, body, kind, 40, -74)!;
+        const event = nextEventOf(body, kind, 40, -74, at)!;
+        // The first whole second after the event: past it, and by under a second.
+        expect(got % 1000).toBe(0);
+        expect(got).toBeGreaterThan(event);
+        expect(got - event).toBeLessThanOrEqual(1000);
+      }
+    }
+  });
+  it("the next sunrise from 7:37 pm EST is tomorrow morning's", () => {
+    const rise = jumpTime(at, "Sun", "rise", 40, -74)!;
+    expect(new Date(rise).toISOString().slice(0, 13)).toBe("2026-12-04T12");
+  });
+  it("a jump with nowhere to go says so in plain words", () => {
+    expect(jumpTime(Date.UTC(2029, 0, 15), "Saturn", "rise", -85, 0)).toBeNull();
+    expect(noJumpWords("Saturn", "rise")).toBe("Saturn does not rise here in the coming year.");
+    expect(noJumpWords("Saturn", "set")).toBe("Saturn does not set here in the coming year.");
+    expect(noJumpWords("Mars", "peak")).toBe("Mars does not climb above the horizon here in the coming year.");
   });
 });

@@ -95,6 +95,10 @@ const TABS = ["tab-day4", "tab-constellations", "tab-planets"];
 const EXPECTED = [
   ...TABS,
   "station", "Latitude", "Longitude", "set-station", "locate",
+  // The city search (DEC-060). Its GeoNames credit is a link, which
+  // legible-spec.mjs holds to the 24px floor; its results are options, which
+  // citysearch.mjs holds to 44px.
+  "Search for a city",
   ...["second", "minute", "hour", "day", "phase", "month"].flatMap((unit) => [`Back one ${unit}`, `Forward one ${unit}`]),
   "Return to the present", "Hold the clock where it is",
   // The sun bay's sunrise and sunset, each its jump (DEC-057, amended 2026-12-04).
@@ -123,6 +127,8 @@ const FLOORS = [
     why: "the sun's jumps are its bay's two lines (DEC-057, amended 2026-12-04), beside the moon's three; 44px each would grow the plinth on every phone" },
   { match: (c) => c.id === "time-input", width: THUMB, height: THUMB,
     why: "the date-and-time field is a full thumb target (DEC-057)" },
+  { match: (c) => c.id === "city-in", width: THUMB, height: THUMB,
+    why: "the city search is the station editor's main road (DEC-060): a full thumb target, as each of its results is (citysearch.mjs)" },
   { match: (c) => c.tag === "input", width: THUMB, height: 32,
     why: "the station editor's fields are 32px tall and 4px apart, for the same reason as its buttons" },
   { match: isPlanetJump, width: THUMB, height: THUMB,

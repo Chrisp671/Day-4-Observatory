@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { STEP_UNITS, stepTime } from "./timecontrol";
+import { quarterMoon } from "../engine/quarters";
 
 const local = (y: number, mo: number, d: number, h = 12): number =>
   new Date(y, mo, d, h).getTime();
@@ -16,10 +17,18 @@ describe("fixed-width steps", () => {
     expect(stepTime(t, "minute", 1) - t).toBe(60000);
     expect(stepTime(t, "hour", -1) - t).toBe(-3600000);
   });
-  it("phase steps one lunar quarter (~7.38 days)", () => {
-    const t = local(2026, 7, 11);
-    const days = (stepTime(t, "phase", 1) - t) / 86400000;
-    expect(days).toBeCloseTo(29.530588853 / 4, 6);
+  it("phase lands on the next or previous true quarter moon, not a mean 7.38 days", () => {
+    // Thu Dec 3 2026: the last quarter was Dec 1 06:08 UT, the new moon is Dec 9 00:52 UT.
+    const t = Date.UTC(2026, 11, 3, 0, 37);
+    const fwd = stepTime(t, "phase", 1);
+    const back = stepTime(t, "phase", -1);
+    expect(fwd).toBe(quarterMoon(t, 1));
+    expect(back).toBe(quarterMoon(t, -1));
+    expect(Math.abs(fwd - Date.UTC(2026, 11, 9, 0, 52))).toBeLessThan(120000);
+    expect(Math.abs(back - Date.UTC(2026, 11, 1, 6, 8))).toBeLessThan(120000);
+    // A second press moves on from the event the first one landed on.
+    expect(stepTime(fwd, "phase", 1) - fwd).toBeGreaterThan(6 * 86400000);
+    expect(stepTime(back, "phase", -1) - back).toBeLessThan(-6 * 86400000);
   });
 });
 

@@ -24,7 +24,7 @@ import {
   readBuild,
 } from "./app/erroreport";
 import { drawChart } from "./ui/chart";
-import { stepTime, type StepUnit } from "./app/timecontrol";
+import { jumpTime, noJumpWords, stepTime, type JumpBody, type JumpKind, type StepUnit } from "./app/timecontrol";
 import { parseEntry } from "./app/timeentry";
 import { drawDial } from "./ui/dial";
 import { drawEarth } from "./ui/earth";
@@ -128,6 +128,21 @@ const shell = bind(document, {
       stepTime(state.displayedUnixMillis, unit, dir),
       (displayed) => stepTime(displayed, unit, dir),
     );
+    offsetMillis = next.offsetMillis;
+    frozenAt = next.frozenAt;
+    tick();
+  },
+  onJump: (body: JumpBody, kind: JumpKind) => {
+    // The next event of its kind after the dial's instant (DEC-057, amended
+    // 2026-12-04). Live, the jump becomes travel; held, it moves the pin, as
+    // a step does (DEC-051).
+    const state = clockAt(Date.now(), offsetMillis, frozenAt);
+    const target = jumpTime(state.displayedUnixMillis, body, kind, station.lat, station.lon);
+    if (target === null) {
+      shell.jumpNote(body, noJumpWords(body, kind));
+      return;
+    }
+    const next = stepClock(state, target, () => target);
     offsetMillis = next.offsetMillis;
     frozenAt = next.frozenAt;
     tick();

@@ -8,6 +8,7 @@
  * day-of-month (Jan 31 + 1 month = Feb 28/29, never Mar 2-3).
  */
 
+import { nextEventOf, type EventBody, type HorizonEventKind } from "../engine/events";
 import { quarterMoon } from "../engine/quarters";
 
 export type StepUnit = "second" | "minute" | "hour" | "day" | "phase" | "month" | "year" | "century";
@@ -53,6 +54,39 @@ export function stepTime(unixMillis: number, unit: StepUnit, dir: StepDirection)
     case "century":
       return stepCalendar(base, dir * 100, 0, 0);
   }
+}
+
+/** What a jump can go to: the sun's or a naked-eye planet's next event. */
+export type JumpBody = EventBody;
+export type JumpKind = HorizonEventKind;
+
+/**
+ * The jumps on the sun bay and a planet's open row (DEC-057, amended
+ * 2026-12-04): the first `kind` event of `body` strictly after the displayed
+ * instant, or null when there is none within the engine's window of a year.
+ * A forward-only move by design: the readouts it sits on already hold the
+ * displayed day still, and DAY ‹ is the way back.
+ */
+export function jumpTime(
+  unixMillis: number,
+  body: JumpBody,
+  kind: JumpKind,
+  lat: number,
+  lon: number,
+): number | null {
+  const at = nextEventOf(body, kind, lat, lon, unixMillis);
+  // Land on the first whole second after the event, not on it: the date line
+  // shows seconds, and the countdown searches from the dial's instant, so a
+  // landing a fraction before the engine's own answer read "Sunset in 0m"
+  // under a dial already at sunset. A second later the event has happened,
+  // the bay still names it, and the countdown is to the next one.
+  return at === null ? null : Math.floor(at / 1000) * 1000 + 1000;
+}
+
+/** The words for a jump that found nothing to go to, said where it was pressed. */
+export function noJumpWords(body: JumpBody, kind: JumpKind): string {
+  const what = kind === "rise" ? "rise" : kind === "set" ? "set" : "climb above the horizon";
+  return `${body} does not ${what} here in the coming year.`;
 }
 
 /** Display order and labels for the control strip, finest first. The second

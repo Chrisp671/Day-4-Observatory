@@ -61,14 +61,22 @@ for (const engine of [chromium, webkit]) {
       const saved = () => page.evaluate(() => localStorage.getItem("day4-observatory.station"));
       const before = await saved();
       assert.equal(JSON.parse(before).tz, "America/Chicago");
-      for (const choice of ["revert", "keep"]) {
+      const stepDay = () => page.getByRole("button", { name: "Forward one day", exact: true }).click();
+      await stepDay();
+      for (const choice of ["live", "held", "keep"]) {
+        if (choice === "held") await el("#freeze").click();
+        const prior = await el("#when").innerText();
         await el("#earth-open").click();
         await el("#earth-lat").press("Home");
         await el("#earth-preview").click();
         assert.equal(await saved(), before);
         assert.notEqual(await el("#station").innerText(), "Dallas");
-        await el("#preview-" + choice).click();
-        if (choice === "revert") {
+        if (choice === "held") await el("#now").click();
+        else await stepDay();
+        await el(choice === "keep" ? "#preview-keep" : "#preview-revert").click();
+        if (choice !== "keep") {
+          assert.equal(await el("#when").innerText(), prior, "Revert lost the travelled clock");
+          assert.equal(await el("#freeze").getAttribute("aria-pressed"), String(choice === "held"));
           assert.equal(await el("#station").innerText(), "Dallas");
           assert.equal(await saved(), before);
         } else {

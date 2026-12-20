@@ -72,10 +72,13 @@ function nameStation(): void {
 }
 /** A new station: remembered, its clock in use, its name worked out. */
 let stationRevision = 0;
-let originalStation: Station | null = null;
+// Repeated previews share one return point. Live clocks resume their
+// original offset, while held clocks return to the exact pinned instant.
+let previewOrigin: { station: Station; offsetMillis: number; frozenAt: number | null } | null = null;
 function moveStation(next: Station, action: "preview" | "restore" | "keep" = "keep"): void {
   const preview = action === "preview";
-  originalStation = preview ? originalStation ?? station : null;
+  if (preview) previewOrigin ??= { station, offsetMillis, frozenAt };
+  else previewOrigin = null;
   shell.showPreview(preview);
   stationRevision++;
   station = next;
@@ -268,7 +271,15 @@ const shell = bind(document, {
     moveStation({ lat, lon }, "preview");
   },
   onFinishPreview: (keep) => {
-    if (originalStation) moveStation(keep ? station : originalStation, keep ? "keep" : "restore");
+    if (!previewOrigin) return;
+    if (keep) {
+      moveStation(station);
+      return;
+    }
+    offsetMillis = previewOrigin.offsetMillis;
+    frozenAt = previewOrigin.frozenAt;
+    shell.showFrozen(frozenAt !== null);
+    moveStation(previewOrigin.station, "restore");
   },
   onStation: (next: Station) => {
     moveStation(next);

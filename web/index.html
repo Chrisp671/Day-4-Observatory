@@ -834,6 +834,7 @@
       #orbit-chart{grid-column:1;grid-row:1/6;position:sticky;top:0;margin:0}
     }
     #orbit-list{padding-left:2em;font:15px/1.65 var(--mono);font-variant-numeric:tabular-nums}
+    #earth-preview:disabled{color:var(--ink-mid);border-style:dashed;cursor:not-allowed}
     .explorer h2{font:600 20px var(--serif)}
     .explorer .map{position:relative;margin:12px 0}
     .map img,.map canvas{display:block;width:100%;height:auto}
@@ -901,6 +902,7 @@
        own element, DEC-036); Constellations has its own view. Everything a
        visitor came for sits in one main landmark (DEC-053). -->
   <main>
+    <span id="preview-notice" class="sr-only" role="status"></span>
     <div class="observing view-tools" id="preview-banner" hidden>
       <p role="status">Previewing map coordinates on your device clock.</p>
       <button id="preview-keep">Keep station</button>
@@ -1205,7 +1207,7 @@
     <label>Longitude <input type="range" id="earth-lon" min="-180" max="180" step="0.1"></label>
     <button id="earth-home">My station</button>
     <button id="earth-preview" disabled>Preview here</button>
-    <p class="guide">June Blue Marble from Emerald Observatory. Sun height ignores atmospheric bending, so daylight near the horizon can differ from the rise and set times. Preview uses your device clock. Choose Keep station to save the change or Revert to go back.</p>
+    <p class="guide">June Blue Marble from Emerald Observatory. Sun height ignores atmospheric bending, so daylight near the horizon can differ from the rise and set times. Preview uses your device clock. Keep uses the new station. In a shared view it lasts only for this visit. Revert restores your station and clock.</p>
   </dialog>
   <script type="module" src="/src/main.ts"></script>
 </body>

@@ -139,6 +139,32 @@ describe("fetching the city file", () => {
 describe("the shipped list (GeoNames, CC BY 4.0)", () => {
   const cities = parseCities(JSON.parse(shipped)) ?? [];
   const real = cityIndex(cities);
+  it.each([
+    ["DFW DAL", "Dallas"],
+    ["JFK LGA", "New York City"],
+    ["ORD MDW", "Chicago"],
+    ["LAX", "Los Angeles"],
+    ["SFO", "San Francisco"],
+    ["SEA", "Seattle"],
+    ["ATL", "Atlanta"],
+    ["DEN", "Denver"],
+    ["BOS", "Boston"],
+    ["MIA", "Miami"],
+    ["IAH HOU", "Houston"],
+    ["PHX", "Phoenix"],
+    ["AUS", "Austin"],
+    ["LAS", "Las Vegas"],
+    ["LHR LGW STN", "London"],
+    ["HND NRT", "Tokyo"],
+    ["CDG ORY", "Paris"],
+    ["SYD", "Sydney"],
+    ["YYZ", "Toronto"],
+    ["YVR", "Vancouver"],
+    ["FRA", "Frankfurt am Main"],
+    ["HNL", "Honolulu"],
+  ])("finds the served city for %s", (codes, name) => {
+    for (const code of codes.split(" ")) expect(real.search(code, 1)[0]?.name).toBe(name);
+  });
   it("resolves airport shortcuts to city clocks without losing ordinary matches", () => {
     expect(real.search(" DfW ", 1)).toEqual(real.search("Dallas", 1));
     expect(real.search("HND")[0]?.tz).toBe("Asia/Tokyo");

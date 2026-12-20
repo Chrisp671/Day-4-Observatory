@@ -68,12 +68,25 @@ for (const engine of [chromium, webkit]) {
         const prior = await el("#when").innerText();
         await el("#earth-open").click();
         await el("#earth-lat").press("Home");
+        const measure = async id => {
+          const box = await el(id).boundingBox();
+          assert(box && box.width >= 44 && box.height >= 44, id);
+        };
+        await measure("#earth-preview");
         await el("#earth-preview").click();
+        await measure("#preview-keep");
+        await measure("#preview-revert");
+        if (choice === "live" && engine === chromium) {
+          await page.screenshot({ path: "web/.shots/station-preview-" + width + ".png" });
+        }
         assert.equal(await saved(), before);
         assert.notEqual(await el("#station").innerText(), "Dallas");
         if (choice === "held") await el("#now").click();
         else await stepDay();
         await el(choice === "keep" ? "#preview-keep" : "#preview-revert").click();
+        assert(await el("#station").evaluate(e => e === document.activeElement));
+        assert.equal(await el("#preview-notice").textContent(),
+          choice === "keep" ? "Using the previewed station." : "Station and clock restored.");
         if (choice !== "keep") {
           assert.equal(await el("#when").innerText(), prior, "Revert lost the travelled clock");
           assert.equal(await el("#freeze").getAttribute("aria-pressed"), String(choice === "held"));
@@ -86,6 +99,15 @@ for (const engine of [chromium, webkit]) {
       await el("#tab-planets").click();
       await el("#sky").tap();
       assert(await el("#earth-dialog").isHidden(), "Earth must open only in Stargazer");
+      const kept = await saved();
+      await page.goto(url.href + "?shared#sky=1&at=1782043200&mode=day4&top=12", { waitUntil: "networkidle" });
+      await el("#shared-banner").waitFor();
+      await el("#sky").tap();
+      await el("#earth-lat").press("End");
+      await el("#earth-preview").click();
+      assert.equal(await el("#preview-keep").innerText(), "Keep for this visit");
+      await el("#preview-keep").click();
+      assert.equal(await saved(), kept);
       console.log(engine.name(), width, "Earth passed");
       await page.close();
     }

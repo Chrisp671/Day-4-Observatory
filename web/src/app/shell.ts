@@ -75,6 +75,7 @@ export const IDS = {
   earthWhen: "earth-when",
   earthPreview: "earth-preview",
   previewBanner: "preview-banner",
+  previewNotice: "preview-notice",
   previewKeep: "preview-keep",
   previewRevert: "preview-revert",
   earthHome: "earth-home",
@@ -260,8 +261,8 @@ export interface Shell {
   reportCopied(ok: boolean): void;
   /** Whether the TONIGHT fold is open (the programme paints only then). */
   isFoldOpen(): boolean;
-  /** Remember the current station, refresh its fields and close the editor. */
   showPreview(active: boolean): void;
+  /** Remember the current station, refresh its fields and close the editor. */
   showStation(station: Station): void;
   /** Show a one-line status under the station entry; "" clears it. */
   stationStatus(text: string): void;
@@ -724,6 +725,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     paintMap();
   };
   const showPreview = (active: boolean): void => {
+    if (active) setText("previewNotice", "");
     if (els.previewBanner) els.previewBanner.hidden = !active;
   };
   els.earthPreview?.addEventListener("click", () => {
@@ -732,8 +734,13 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     handlers.onPreview(inspected);
     els.previewRevert?.focus();
   });
-  els.previewKeep?.addEventListener("click", () => handlers.onFinishPreview(true));
-  els.previewRevert?.addEventListener("click", () => handlers.onFinishPreview(false));
+  const finishPreview = (keep: boolean): void => {
+    handlers.onFinishPreview(keep);
+    els.station?.focus();
+    setText("previewNotice", keep ? "Using the previewed station." : "Station and clock restored.");
+  };
+  els.previewKeep?.addEventListener("click", () => finishPreview(true));
+  els.previewRevert?.addEventListener("click", () => finishPreview(false));
   if (handlers.sharedArea === "own" || handlers.sharedArea === "approximate") {
     setText("previewKeep", "Keep for this visit");
   }

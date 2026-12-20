@@ -72,10 +72,17 @@ function nameStation(): void {
 }
 /** A new station: remembered, its clock in use, its name worked out. */
 let stationRevision = 0;
-function moveStation(next: Station): void {
+// Repeated previews share one return point. Live clocks resume their
+// original offset, while held clocks return to the exact pinned instant.
+let previewOrigin: { station: Station; offsetMillis: number; frozenAt: number | null } | null = null;
+function moveStation(next: Station, action: "preview" | "restore" | "keep" = "keep"): void {
+  const preview = action === "preview";
+  if (preview) previewOrigin ??= { station, offsetMillis, frozenAt };
+  else previewOrigin = null;
+  shell.showPreview(preview);
   stationRevision++;
   station = next;
-  if (!shared) saveStation(station);
+  if (!shared && action === "keep") saveStation(station);
   useZone(station.tz);
   nameStation();
   shell.showStation(station);
@@ -258,6 +265,21 @@ const shell = bind(document, {
     // a *later* failure raises a fresh strip rather than counting this one again.
     troubles.clear();
     shell.showTrouble(0);
+  },
+  onPreview: ({ lat, lon }) => {
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return;
+    moveStation({ lat, lon }, "preview");
+  },
+  onFinishPreview: (keep) => {
+    if (!previewOrigin) return;
+    if (keep) {
+      moveStation(station);
+      return;
+    }
+    offsetMillis = previewOrigin.offsetMillis;
+    frozenAt = previewOrigin.frozenAt;
+    shell.showFrozen(frozenAt !== null);
+    moveStation(previewOrigin.station, "restore");
   },
   onStation: (next: Station) => {
     moveStation(next);

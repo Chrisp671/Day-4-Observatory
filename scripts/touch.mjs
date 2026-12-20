@@ -99,7 +99,7 @@ const EXPECTED = [
   // The city search (DEC-060). Its GeoNames credit is a link, which
   // legible-spec.mjs holds to the 24px floor; its results are options, which
   // citysearch.mjs holds to 44px.
-  "Search for a city",
+  "Search for a city or major airport code",
   ...["second", "minute", "hour", "day", "phase", "month"].flatMap((unit) => [`Back one ${unit}`, `Forward one ${unit}`]),
   "Return to the present", "Hold the clock where it is",
   // The sun bay's sunrise and sunset, each its jump (DEC-057, amended 2026-12-04).

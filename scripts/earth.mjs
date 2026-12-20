@@ -11,7 +11,7 @@ assert(readFileSync("web/public/ATTRIBUTION.md", "utf8").includes(hash));
 for (const engine of [chromium, webkit]) {
   const browser = await engine.launch();
   try {
-    for (const [width, height] of [[390, 844], [820, 1180], [844, 390]]) {
+    for (const [width, height] of [[320, 720], [390, 844], [820, 1180], [844, 390]]) {
       const page = await browser.newPage({ viewport: { width, height }, hasTouch: true, isMobile: true, timezoneId: "UTC" });
       page.setDefaultTimeout(5000);
       await page.clock.setFixedTime(new Date("2026-06-21T12:00:00Z"));
@@ -54,9 +54,71 @@ for (const engine of [chromium, webkit]) {
       await el("#earth-dialog").waitFor();
       await page.keyboard.press("Escape");
       await el("#earth-dialog").waitFor({ state: "hidden" });
+      await el("#station").click();
+      await el("#city-in").fill("dfw");
+      await el("#city-opt-0").click();
+      assert.equal(await el("#station").innerText(), "Dallas");
+      const saved = () => page.evaluate(() => localStorage.getItem("day4-observatory.station"));
+      const before = await saved();
+      assert.equal(JSON.parse(before).tz, "America/Chicago");
+      const stepDay = () => page.getByRole("button", { name: "Forward one day", exact: true }).click();
+      await stepDay();
+      for (const choice of ["live", "held", "keep"]) {
+        if (choice === "held") await el("#freeze").click();
+        const prior = await el("#when").innerText();
+        await el("#earth-open").click();
+        await el("#earth-lat").press("Home");
+        const measure = async id => {
+          const box = await el(id).boundingBox();
+          assert(box && box.width >= 44 && box.height >= 44, id);
+        };
+        await measure("#earth-preview");
+        await el("#earth-preview").click();
+        await measure("#preview-keep");
+        await measure("#preview-revert");
+        if (choice === "live" && engine === chromium) {
+          await page.screenshot({ path: "web/.shots/station-preview-" + width + ".png" });
+        }
+        assert.equal(await saved(), before);
+        assert.notEqual(await el("#station").innerText(), "Dallas");
+        if (choice === "held") await el("#now").click();
+        else await stepDay();
+        await el(choice === "keep" ? "#preview-keep" : "#preview-revert").click();
+        assert(await el("#station").evaluate(e => e === document.activeElement));
+        assert.equal(await el("#preview-notice").textContent(),
+          choice === "keep" ? "Using the previewed station." : "Station and clock restored.");
+        if (choice !== "keep") {
+          assert.equal(await el("#when").innerText(), prior, "Revert lost the travelled clock");
+          assert.equal(await el("#freeze").getAttribute("aria-pressed"), String(choice === "held"));
+          assert.equal(await el("#station").innerText(), "Dallas");
+          assert.equal(await saved(), before);
+        } else {
+          assert.equal(JSON.parse(await saved()).lat, -90);
+        }
+      }
       await el("#tab-planets").click();
       await el("#sky").tap();
       assert(await el("#earth-dialog").isHidden(), "Earth must open only in Stargazer");
+      const kept = await saved();
+      await page.goto(url.href + "?shared#sky=1&at=1782043200&mode=day4&top=12", { waitUntil: "networkidle" });
+      await el("#shared-banner").waitFor();
+      await el("#sky").tap();
+      await el("#earth-lat").press("End");
+      await el("#earth-preview").click();
+      assert.equal(await el("#preview-keep").innerText(), "Keep for this visit");
+      // The decorative sky extends to the viewport edges. Measure the controls themselves.
+      assert(await el("#preview-banner").evaluate(e => {
+        const box = e.getBoundingClientRect();
+        return [...e.children].every(child => {
+          const r = child.getBoundingClientRect();
+          return r.left >= box.left && r.right <= box.right && child.scrollWidth <= child.clientWidth;
+        });
+      }), "preview controls must fit the banner");
+      await el("#tab-planets").click();
+      await el("#preview-keep").click();
+      assert(await el("#tab-planets").evaluate(e => e === document.activeElement),
+        "Keep must return focus to the active tab outside Stargazer");
+      assert.equal(await saved(), kept);
       console.log(engine.name(), width, "Earth passed");
       await page.close();
     }

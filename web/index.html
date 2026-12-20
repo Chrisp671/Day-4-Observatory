@@ -834,6 +834,7 @@
       #orbit-chart{grid-column:1;grid-row:1/6;position:sticky;top:0;margin:0}
     }
     #orbit-list{padding-left:2em;font:15px/1.65 var(--mono);font-variant-numeric:tabular-nums}
+    #earth-preview:disabled{color:var(--ink-mid);border-style:dashed;cursor:not-allowed}
     .explorer h2{font:600 20px var(--serif)}
     .explorer .map{position:relative;margin:12px 0}
     .map img,.map canvas{display:block;width:100%;height:auto}
@@ -901,6 +902,12 @@
        own element, DEC-036); Constellations has its own view. Everything a
        visitor came for sits in one main landmark (DEC-053). -->
   <main>
+    <span id="preview-notice" class="sr-only" role="status"></span>
+    <div class="observing view-tools" id="preview-banner" hidden>
+      <p id="preview-context">Previewing map coordinates on your device clock.</p>
+      <button id="preview-keep">Keep station</button>
+      <button id="preview-revert" aria-describedby="preview-context">Revert</button>
+    </div>
     <div class="observing view-tools" id="shared-banner" hidden>
       <p id="shared-description"></p>
       <button id="exit-shared">Return to my view</button>
@@ -941,8 +948,8 @@
         <div class="stationbar" id="stationbar">
           <div class="citysearch">
             <input id="city-in" type="search" role="combobox" aria-autocomplete="list"
-              aria-expanded="false" aria-controls="city-list" aria-label="Search for a city"
-              placeholder="City" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search">
+              aria-expanded="false" aria-controls="city-list" aria-label="Search for a city or major airport code"
+              placeholder="City or code" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search">
             <ul id="city-list" role="listbox" aria-label="Cities" hidden></ul>
           </div>
           <label>Latitude<input id="lat-in" inputmode="decimal" autocomplete="off" aria-label="Latitude"></label>
@@ -1199,7 +1206,8 @@
     <label>Latitude <input type="range" id="earth-lat" min="-90" max="90" step="0.1"></label>
     <label>Longitude <input type="range" id="earth-lon" min="-180" max="180" step="0.1"></label>
     <button id="earth-home">My station</button>
-    <p class="guide">June Blue Marble from Emerald Observatory. Sun height ignores atmospheric bending, so daylight near the horizon can differ from the rise and set times. Exploring leaves your station unchanged.</p>
+    <button id="earth-preview" disabled>Preview here</button>
+    <p class="guide">June Blue Marble from Emerald Observatory. Sun height ignores atmospheric bending, so daylight near the horizon can differ from the rise and set times. Preview uses your device clock. Keep uses the new station. In a shared view it lasts only for this visit. Revert restores your station and clock.</p>
   </dialog>
   <script type="module" src="/src/main.ts"></script>
 </body>

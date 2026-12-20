@@ -165,8 +165,9 @@ export async function capture(url, output) {
         // The tablet has room for the dial and an open city search together.
         if (state === 'loaded' && viewport.name === 'tablet') {
           await page.locator('#station').click();
-          await page.locator('#city-in').fill('tokyo');
+          await page.locator('#city-in').fill('DFW');
           await page.locator('#city-opt-0 .d').waitFor();
+          assert.match(await page.locator('#city-opt-0').innerText(), /Dallas/i);
           await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
           await settle(page);
           const dial = await page.locator('#sky').boundingBox();
@@ -184,6 +185,10 @@ export async function capture(url, output) {
           assert(rail.y >= lastStep.y + lastStep.height - 1, 'Tablet clock actions crowd the step labels');
           await page.locator('#sky').click();
           await page.locator('#earth-dialog').waitFor({ state: 'visible' });
+          await page.locator('#earth-lat').press('Home');
+          await page.locator('#earth-preview').click();
+          await page.locator('#preview-revert').click();
+          await page.locator('#sky').click();
           await page.locator('#earth-dialog img').evaluate(img => img.decode());
           assert(await page.locator('#earth-map').evaluate(el => getComputedStyle(el).touchAction === 'manipulation'),
             'the map should allow scrolling and pinch zoom');

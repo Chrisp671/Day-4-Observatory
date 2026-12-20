@@ -75,6 +75,24 @@ export interface PlaceName {
   readonly city: City | null;
 }
 
+// DEC-071. These are shortcuts to the city served, never runway positions.
+const airportCities = new Map<string, string>();
+for (const [codes, label] of [
+  ["DFW DAL", "Dallas, Texas, US"], ["JFK LGA", "New York City, New York, US"],
+  ["ORD MDW", "Chicago, Illinois, US"], ["LAX", "Los Angeles, California, US"],
+  ["SFO", "San Francisco, California, US"], ["SEA", "Seattle, Washington, US"],
+  ["ATL", "Atlanta, Georgia, US"], ["DEN", "Denver, Colorado, US"],
+  ["BOS", "Boston, Massachusetts, US"], ["MIA", "Miami, Florida, US"],
+  ["IAH HOU", "Houston, Texas, US"], ["PHX", "Phoenix, Arizona, US"],
+  ["AUS", "Austin, Texas, US"], ["LAS", "Las Vegas, Nevada, US"],
+  ["LHR LGW STN", "London, England, GB"], ["HND NRT", "Tokyo, Tokyo, JP"],
+  ["CDG ORY", "Paris, Île-de-France, FR"], ["SYD", "Sydney, New South Wales, AU"],
+  ["YYZ", "Toronto, Ontario, CA"], ["YVR", "Vancouver, British Columbia, CA"],
+  ["FRA", "Frankfurt am Main, Hesse, DE"], ["HNL", "Honolulu, Hawaii, US"],
+] as const) {
+  for (const code of codes.split(" ")) airportCities.set(code.toLowerCase(), label);
+}
+
 export interface CityIndex {
   readonly size: number;
   /** Up to `limit` cities for what was typed, best first; [] for no match. */
@@ -110,8 +128,11 @@ export function cityIndex(entries: readonly CityEntry[]): CityIndex {
       const q = fold(rawName);
       const where = fold(rest.join(","));
       if (q === "") return [];
-      const tiers: City[][] = [[], []];
+      const alias = where === "" ? airportCities.get(q) : undefined;
+      const match = alias && cities.find(c => cityLabel(c) === alias);
+      const tiers: City[][] = [match ? [match] : [], []];
       for (let i = 0; i < cities.length; i++) {
+        if (cities[i] === match) continue;
         const tier = startsAt(keys[i] as string, q);
         if (tier < 0) continue;
         if (where !== "" && !(regionKeys[i] as string).split("\n").some((k) => k.startsWith(where))) continue;

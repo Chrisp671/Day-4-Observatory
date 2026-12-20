@@ -139,6 +139,14 @@ describe("fetching the city file", () => {
 describe("the shipped list (GeoNames, CC BY 4.0)", () => {
   const cities = parseCities(JSON.parse(shipped)) ?? [];
   const real = cityIndex(cities);
+  it("resolves airport shortcuts to city clocks without losing ordinary matches", () => {
+    expect(real.search(" DfW ", 1)).toEqual(real.search("Dallas", 1));
+    expect(real.search("HND")[0]?.tz).toBe("Asia/Tokyo");
+    expect(real.search("LHR")[0]?.tz).toBe("Europe/London");
+    expect(real.search("JFK")[0]?.tz).toBe("America/New_York");
+    expect(real.search("DAL").filter(c => c.name === "Dallas" && c.region === "Texas")).toHaveLength(1);
+    expect(real.search("DFW, Japan")).toEqual([]);
+  });
 
   it("passes its own check and holds the stated 12,109 cities, none dropped", () => {
     expect(shipped.length).toBeLessThan(MAX_FILE_CHARS / 4);

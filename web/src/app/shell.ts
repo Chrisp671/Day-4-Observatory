@@ -73,6 +73,10 @@ export const IDS = {
   earthCanvas: "earth-map",
   earthReading: "earth-reading",
   earthWhen: "earth-when",
+  earthPreview: "earth-preview",
+  previewBanner: "preview-banner",
+  previewKeep: "preview-keep",
+  previewRevert: "preview-revert",
   earthHome: "earth-home",
   earthLat: "earth-lat",
   earthLon: "earth-lon",
@@ -198,6 +202,8 @@ export interface ShellHandlers {
   readonly sharedArea: "approximate" | "own" | "invalid" | null;
   /** The visitor declined to report it and wants the notice gone (DEC-052). */
   readonly onDismissTrouble: () => void;
+  readonly onPreview: (point: Station) => void;
+  readonly onFinishPreview: (keep: boolean) => void;
   readonly onStation: (station: Station) => void;
   readonly onLocate: () => void;
   /** Cities for what was typed in the station's search (DEC-060), best first;
@@ -255,6 +261,7 @@ export interface Shell {
   /** Whether the TONIGHT fold is open (the programme paints only then). */
   isFoldOpen(): boolean;
   /** Remember the current station, refresh its fields and close the editor. */
+  showPreview(active: boolean): void;
   showStation(station: Station): void;
   /** Show a one-line status under the station entry; "" clears it. */
   stationStatus(text: string): void;
@@ -701,6 +708,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
   let inspected: Scene["earth"]["station"] | null = null;
   const paintMap = (): void => {
     if (!globe?.open || !lastScene || !latitude || !longitude) return;
+    if (els.earthPreview) (els.earthPreview as HTMLButtonElement).disabled = !inspected;
     const point = inspected ?? lastScene.earth.station;
     const map = earthMap(lastScene.earth, point);
     latitude.value = String(point.lat);
@@ -715,6 +723,20 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     globe?.showModal();
     paintMap();
   };
+  const showPreview = (active: boolean): void => {
+    if (els.previewBanner) els.previewBanner.hidden = !active;
+  };
+  els.earthPreview?.addEventListener("click", () => {
+    if (!inspected) return;
+    globe?.close();
+    handlers.onPreview(inspected);
+    els.previewRevert?.focus();
+  });
+  els.previewKeep?.addEventListener("click", () => handlers.onFinishPreview(true));
+  els.previewRevert?.addEventListener("click", () => handlers.onFinishPreview(false));
+  if (handlers.sharedArea === "own" || handlers.sharedArea === "approximate") {
+    setText("previewKeep", "Keep for this visit");
+  }
   els.earthOpen?.addEventListener("click", openEarth);
   els.earthClose?.addEventListener("click", () => globe?.close());
   els.earthHome?.addEventListener("click", () => { inspected = null; paintMap(); });
@@ -1543,7 +1565,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     }).observe(stage);
   }
 
-  return { fit, paint, isFoldOpen, showStation, stationStatus, setLocating, jumpNote, clearJumpNotes, showMode, showFrozen, showTrouble, showReport, reportCopied, chartStatus, showHint };
+  return { fit, paint, isFoldOpen, showPreview, showStation, stationStatus, setLocating, jumpNote, clearJumpNotes, showMode, showFrozen, showTrouble, showReport, reportCopied, chartStatus, showHint };
 }
 
 /* ————— element lookup and row builders ————— */

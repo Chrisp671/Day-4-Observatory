@@ -72,10 +72,14 @@ function nameStation(): void {
 }
 /** A new station: remembered, its clock in use, its name worked out. */
 let stationRevision = 0;
-function moveStation(next: Station): void {
+let originalStation: Station | null = null;
+function moveStation(next: Station, action: "preview" | "restore" | "keep" = "keep"): void {
+  const preview = action === "preview";
+  originalStation = preview ? originalStation ?? station : null;
+  shell.showPreview(preview);
   stationRevision++;
   station = next;
-  if (!shared) saveStation(station);
+  if (!shared && action === "keep") saveStation(station);
   useZone(station.tz);
   nameStation();
   shell.showStation(station);
@@ -258,6 +262,13 @@ const shell = bind(document, {
     // a *later* failure raises a fresh strip rather than counting this one again.
     troubles.clear();
     shell.showTrouble(0);
+  },
+  onPreview: ({ lat, lon }) => {
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return;
+    moveStation({ lat, lon }, "preview");
+  },
+  onFinishPreview: (keep) => {
+    if (originalStation) moveStation(keep ? station : originalStation, keep ? "keep" : "restore");
   },
   onStation: (next: Station) => {
     moveStation(next);

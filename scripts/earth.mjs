@@ -54,6 +54,27 @@ for (const engine of [chromium, webkit]) {
       await el("#earth-dialog").waitFor();
       await page.keyboard.press("Escape");
       await el("#earth-dialog").waitFor({ state: "hidden" });
+      await el("#station").click();
+      await el("#city-in").fill("dfw");
+      await el("#city-opt-0").click();
+      assert.equal(await el("#station").innerText(), "Dallas");
+      const saved = () => page.evaluate(() => localStorage.getItem("day4-observatory.station"));
+      const before = await saved();
+      assert.equal(JSON.parse(before).tz, "America/Chicago");
+      for (const choice of ["revert", "keep"]) {
+        await el("#earth-open").click();
+        await el("#earth-lat").press("Home");
+        await el("#earth-preview").click();
+        assert.equal(await saved(), before);
+        assert.notEqual(await el("#station").innerText(), "Dallas");
+        await el("#preview-" + choice).click();
+        if (choice === "revert") {
+          assert.equal(await el("#station").innerText(), "Dallas");
+          assert.equal(await saved(), before);
+        } else {
+          assert.equal(JSON.parse(await saved()).lat, -90);
+        }
+      }
       await el("#tab-planets").click();
       await el("#sky").tap();
       assert(await el("#earth-dialog").isHidden(), "Earth must open only in Stargazer");

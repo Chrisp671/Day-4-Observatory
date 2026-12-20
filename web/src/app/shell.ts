@@ -736,7 +736,10 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
   });
   const finishPreview = (keep: boolean): void => {
     handlers.onFinishPreview(keep);
-    els.station?.focus();
+    const target = views.day4?.hidden
+      ? [...tabs.values()].find(tab => tab.tabIndex === 0)
+      : els.station;
+    target?.focus();
     setText("previewNotice", keep ? "Using the previewed station." : "Station and clock restored.");
   };
   els.previewKeep?.addEventListener("click", () => finishPreview(true));

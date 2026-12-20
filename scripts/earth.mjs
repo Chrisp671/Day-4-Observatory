@@ -11,7 +11,7 @@ assert(readFileSync("web/public/ATTRIBUTION.md", "utf8").includes(hash));
 for (const engine of [chromium, webkit]) {
   const browser = await engine.launch();
   try {
-    for (const [width, height] of [[390, 844], [820, 1180], [844, 390]]) {
+    for (const [width, height] of [[320, 720], [390, 844], [820, 1180], [844, 390]]) {
       const page = await browser.newPage({ viewport: { width, height }, hasTouch: true, isMobile: true, timezoneId: "UTC" });
       page.setDefaultTimeout(5000);
       await page.clock.setFixedTime(new Date("2026-06-21T12:00:00Z"));
@@ -106,7 +106,18 @@ for (const engine of [chromium, webkit]) {
       await el("#earth-lat").press("End");
       await el("#earth-preview").click();
       assert.equal(await el("#preview-keep").innerText(), "Keep for this visit");
+      // The decorative sky extends to the viewport edges. Measure the controls themselves.
+      assert(await el("#preview-banner").evaluate(e => {
+        const box = e.getBoundingClientRect();
+        return [...e.children].every(child => {
+          const r = child.getBoundingClientRect();
+          return r.left >= box.left && r.right <= box.right && child.scrollWidth <= child.clientWidth;
+        });
+      }), "preview controls must fit the banner");
+      await el("#tab-planets").click();
       await el("#preview-keep").click();
+      assert(await el("#tab-planets").evaluate(e => e === document.activeElement),
+        "Keep must return focus to the active tab outside Stargazer");
       assert.equal(await saved(), kept);
       console.log(engine.name(), width, "Earth passed");
       await page.close();

@@ -1,18 +1,26 @@
 /** One screen lock per visible visit. No retry loop after refusal or system release. */
 type Lease = Pick<WakeLockSentinel, "released" | "release" | "addEventListener">;
-export function awake(request: () => Promise<Lease>, report: (enabled: boolean, message: string) => void) {
+export function awake(request: () => Promise<Lease>, report: (enabled: boolean, message: string) => void,
+  hidden: () => boolean = () => false) {
   let wanted = false;
   let visible = true;
   let lease: Lease | undefined;
-  let pending = false;
+  let pending: symbol | undefined;
 
   const lost = (): void => {
     lease = undefined;
+    // The visibility state changes before the browser dispatches visibilitychange.
+    if (hidden()) {
+      visible = false;
+      report(true, "Paused");
+      return;
+    }
     wanted = false;
     report(false, "Screen lock unavailable. Try again.");
   };
   const sync = async (): Promise<void> => {
     if (!wanted || !visible) {
+      pending = undefined;
       const old = lease;
       lease = undefined;
       report(wanted, wanted ? "Paused" : "");
@@ -20,11 +28,12 @@ export function awake(request: () => Promise<Lease>, report: (enabled: boolean, 
       return;
     }
     if (lease || pending) return;
-    pending = true;
+    const attempt = Symbol();
+    pending = attempt;
     report(true, "Requesting…");
     try {
       const current = await request();
-      if (!wanted || !visible) {
+      if (pending !== attempt) {
         void current.release().catch(() => {});
         return;
       }
@@ -35,9 +44,9 @@ export function awake(request: () => Promise<Lease>, report: (enabled: boolean, 
       }, { once: true });
       report(true, "Screen will stay awake");
     } catch {
-      if (wanted && visible) lost();
+      if (pending === attempt) lost();
     } finally {
-      pending = false;
+      if (pending === attempt) pending = undefined;
     }
   };
   return {

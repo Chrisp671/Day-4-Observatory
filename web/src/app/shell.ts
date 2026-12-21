@@ -1097,7 +1097,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
       const screen = awake(() => locks.request("screen"), (enabled, message) => {
         keep.checked = enabled;
         notice.textContent = message;
-      });
+      }, () => doc.hidden);
       const visible = () => void screen.visibility(!doc.hidden);
       visible();
       keep.addEventListener("change", () => void screen.select(keep.checked));

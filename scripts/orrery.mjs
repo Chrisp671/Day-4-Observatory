@@ -16,8 +16,8 @@ for (const engine of [chromium, webkit]) {
         Object.defineProperty(navigator, "wakeLock", { value: width === 320 ? undefined : {
           async request(kind) {
             window.requests++;
-            if (kind !== "screen" || window.requests > 1) throw new Error("denied");
-            return Object.assign(new EventTarget(), { released: false, async release() { window.releases++; } });
+            if (kind !== "screen" || window.requests > 2) throw new Error("denied");
+            return window.grant = Object.assign(new EventTarget(), { released: false, async release() { window.releases++; } });
           },
         } });
         const arc = CanvasRenderingContext2D.prototype.arc;
@@ -51,8 +51,26 @@ for (const engine of [chromium, webkit]) {
       } else {
         await keep.tap();
         assert.match(await el("#awake-status").innerText(), /stay awake/);
+        // The browser can release after changing document.hidden but before notifying the shell.
+        await page.evaluate(() => {
+          Object.defineProperty(document, "hidden", { configurable: true, value: true });
+          window.grant.released = true;
+          window.grant.dispatchEvent(new Event("release"));
+          document.dispatchEvent(new Event("visibilitychange"));
+        });
+        assert(await keep.isChecked(), "background release cleared opt-in");
+        assert.equal(await el("#awake-status").innerText(), "Paused");
+        const resume = () => page.evaluate(() => {
+          delete document.hidden;
+          document.dispatchEvent(new Event("visibilitychange"));
+        });
+        await resume();
+        assert.equal(await page.evaluate(() => window.requests), 2);
+        assert.match(await el("#awake-status").innerText(), /stay awake/);
         await keep.tap();
         assert.equal(await page.evaluate(() => window.releases), 1);
+        await resume();
+        assert.equal(await page.evaluate(() => window.requests), 2, "manual opt-out must stick");
         await keep.tap();
         assert(!await keep.isChecked());
         assert.match(await el("#awake-status").innerText(), /unavailable/);

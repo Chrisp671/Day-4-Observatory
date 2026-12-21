@@ -43,6 +43,8 @@ import { sceneGauges, sceneConstellation, scenePlanets, sceneReadouts, sceneRete
 /* ————————————————————————————— request ————————————————————————————— */
 
 export interface SceneOrbit {
+  /** Magnified Earth-centred inset in the same 400-unit square. */
+  readonly inset?: { center: number; radius: number; x: number; y: number };
   /** Marker centre in a 400-unit square, viewed from ecliptic north. */
   readonly x: number;
   readonly y: number;
@@ -332,13 +334,20 @@ export interface Scene {
 
 /** North above the ecliptic, zero to the right, prograde counterclockwise. */
 export function diagram(orbits: FrameState["orbits"]): SceneOrbit[] {
-  return orbits.map(({ name, longitude, distanceAU }, index) => {
+  return orbits.map(({ name, longitude, distanceAU, moon }, index) => {
     const radius = 30 + 22 * index;
     const angle = longitude * Math.PI / 180;
+    const center = 38, insetRadius = 24;
+    const phase = (moon?.longitude ?? 0) * Math.PI / 180;
+    const degrees = (value: number) => (Number(value.toFixed(1)) % 360).toFixed(1) + "°";
     return {
+      ...(moon && { inset: { center, radius: insetRadius,
+        x: center + insetRadius * Math.cos(phase), y: center - insetRadius * Math.sin(phase) } }),
       name, radius, number: String(index + 1),
       x: 200 + radius * Math.cos(angle), y: 200 - radius * Math.sin(angle),
-      reading: name + " · " + (Number(longitude.toFixed(1)) % 360).toFixed(1) + "° · " + distanceAU.toFixed(2) + " AU",
+      reading: name + " · " + degrees(longitude) + " · " + distanceAU.toFixed(2) + " AU" +
+        (moon ? " · Enlarged inset: Moon around Earth · " + degrees(moon.longitude) +
+          " · " + Math.round(moon.distanceKm).toLocaleString("en-US") + " km" : ""),
     };
   });
 }

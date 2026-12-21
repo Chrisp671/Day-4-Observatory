@@ -1025,6 +1025,10 @@
             <label><input id="midnight" type="checkbox"> Midnight on top</label>
           </div>
           <div class="playback">
+            <label id="awake-label"><input id="awake" type="checkbox" autocomplete="off" aria-describedby="awake-status"> Keep screen awake</label>
+            <span id="awake-status" role="status"></span>
+          </div>
+          <div class="playback">
             <label>Play by <select id="pace" aria-label="Playback step">
               <option value="minute">minute</option><option value="hour" selected>hour</option>
               <option value="day">day</option><option value="month">month</option>
@@ -1183,8 +1187,8 @@
   </main>
   <dialog id="orbit-dialog" class="observing explorer" aria-labelledby="orbit-title">
     <div class="tool-row"><h2 id="orbit-title">Around the Sun</h2><button id="orbit-close" autofocus>Close</button></div>
-    <p class="guide">Look down from ecliptic north. Planets move counterclockwise. Rings are evenly spaced and planets enlarged for clarity.</p>
-    <canvas id="orbit-chart" width="800" height="800" role="img" aria-label="Planet positions around the Sun" aria-describedby="orbit-list"></canvas>
+    <p class="guide">From ecliptic north, planets move counterclockwise. Rings are evenly spaced. Top left shows the Moon around Earth (3), enlarged.</p>
+    <canvas id="orbit-chart" width="800" height="800" role="img" aria-label="Planet positions around the Sun and Moon around Earth" aria-describedby="orbit-list"></canvas>
     <div class="tool-row">
       <button id="orbit-back" aria-label="−1 mo, previous month">−1 mo</button>
       <span id="orbit-when"></span>

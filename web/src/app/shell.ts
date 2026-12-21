@@ -28,6 +28,7 @@ import { drawOrrery } from "../ui/orrery";
 import { drawMap } from "../ui/earth-map";
 import { screenAction, toggleScreen } from "./fullscreen";
 import { openSites, type SiteBook } from "./sites";
+import { awake } from "./awake";
 import { orientedPoint, playback, playbackUnit } from "./playback";
 import { STEP_UNITS, type JumpBody, type JumpKind, type StepUnit } from "./timecontrol";
 import { beginDrag, hitSun, moveDrag, type DragState } from "./scrub";
@@ -92,6 +93,9 @@ export const IDS = {
   prevYear: "prev-year",
   nextYear: "next-year",
   midnight: "midnight",
+  awake: "awake",
+  awakeLabel: "awake-label",
+  awakeStatus: "awake-status",
   play: "play",
   reverse: "reverse",
   pace: "pace",
@@ -1063,12 +1067,12 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
   // Capture before another control changes the clock, station or view.
   doc.addEventListener("click", (e) => {
     // Reading a different bearing leaves the running clock alone.
-    if (e.target === els.screenToggle || e.target === els.guideToggle ||
+    if ((els.awakeLabel && e.composedPath().includes(els.awakeLabel)) || e.target === els.screenToggle || e.target === els.guideToggle ||
         (els.gauges && e.composedPath().includes(els.gauges))) return;
     if (e.target !== els.play && e.target !== els.reverse) motion.stop();
   }, true);
   doc.addEventListener("input", (e) => {
-    if (e.target !== els.gaugeBody) motion.stop();
+    if (e.target !== els.awake && e.target !== els.gaugeBody) motion.stop();
   }, true);
   dial?.addEventListener("pointerdown", motion.stop);
   els.observingToggle?.addEventListener("click", () => {
@@ -1081,6 +1085,28 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     }
     els.observingToggle?.setAttribute("aria-expanded", String(!els.observing.hidden));
   });
+  const keep = asInput(els.awake);
+  const notice = els.awakeStatus;
+  if (keep && notice) {
+    keep.checked = false;
+    const locks = win.navigator.wakeLock;
+    keep.disabled = !locks?.request;
+    if (keep.disabled) {
+      notice.textContent = "Unavailable in this browser";
+    } else {
+      const screen = awake(() => locks.request("screen"), (enabled, message) => {
+        keep.checked = enabled;
+        notice.textContent = message;
+      });
+      const visible = () => void screen.visibility(!doc.hidden);
+      visible();
+      keep.addEventListener("change", () => void screen.select(keep.checked));
+      doc.addEventListener("visibilitychange", visible);
+      win.addEventListener("pagehide", () => void screen.visibility(false));
+      win.addEventListener("pageshow", visible);
+    }
+  }
+
   const top = els.midnight as HTMLInputElement | undefined;
   if (top) {
     top.checked = midnight;

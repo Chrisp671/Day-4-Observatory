@@ -24,3 +24,16 @@ it("switches the diagram on and off even at the same frozen instant", () => {
   expect(scene({ ...request, showOrbits: true }).orbits).toHaveLength(8);
   expect(scene(request).orbits).toEqual([]);
 });
+
+it("shows the Earth-centred Moon at the Meeus chapter 47 reference instant", () => {
+  const positions = frame(Date.UTC(1992, 3, 12), 0, 0, true).orbits;
+  const moon = positions[2]!.moon!;
+  expect(Math.abs(moon.longitude - 133.162655)).toBeLessThan(0.03);
+  expect(Math.abs(moon.distanceKm - 368410)).toBeLessThan(50);
+  const dots = diagram(positions);
+  expect(dots.filter(d => d.inset).map(d => d.name)).toEqual(["Earth"]);
+  const inset = dots[2]!.inset!;
+  expect(inset.x).toBeLessThan(inset.center);
+  expect(inset.y).toBeLessThan(inset.center);
+  expect(Math.SQRT2 * (200 - inset.center) - inset.radius - 6).toBeGreaterThan(dots[7]!.radius + 10.5);
+});

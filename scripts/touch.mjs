@@ -132,8 +132,8 @@ const FLOORS = [
     why: "the date-and-time field is a full thumb target (DEC-057)" },
   { match: (c) => c.id === "city-in", width: THUMB, height: THUMB,
     why: "the city search is the station editor's main road (DEC-060): a full thumb target, as each of its results is (citysearch.mjs)" },
-  { match: (c) => ["share-area", "midnight", "site-name"].includes(c.id), width: THUMB, height: THUMB,
-    why: "site names and the two wrapping checkbox labels have full thumb targets" },
+  { match: (c) => ["share-area", "midnight", "awake", "site-name"].includes(c.id), width: THUMB, height: THUMB,
+    why: "site names and the wrapping checkbox labels have full thumb targets" },
   { match: (c) => c.tag === "input", width: THUMB, height: 32,
     why: "compact inputs still need a minimum target" },
   { match: isPlanetJump, width: THUMB, height: THUMB,
@@ -196,7 +196,7 @@ const measure = (page) => page.evaluate((STEP) => {
     if (r.width === 0 || r.height === 0 || el.disabled || el.closest(".trouble") !== null) continue;
     const cell = el.closest(".cell");
     // The whole wrapping label toggles each checkbox.
-    const m = probe(el.matches("#midnight,#share-area") ? el.closest("label") : el);
+    const m = probe(el.matches("#midnight,#awake,#share-area") ? el.closest("label") : el);
     controls.push({
       id: el.id, tag: el.tagName.toLowerCase(), classes: [...el.classList],
       label: el.getAttribute("aria-label") ?? (el.id || el.textContent.trim().slice(0, 16)),
@@ -315,7 +315,7 @@ const measure = (page) => page.evaluate((STEP) => {
   // control or exposing an unsupported one still fails the audit.
   const fullscreen = Boolean(document.fullscreenElement || (document.fullscreenEnabled &&
     typeof document.documentElement.requestFullscreen === "function" && typeof document.exitFullscreen === "function"));
-  return { controls, containers, rail, slops, texts, pageWidth, fullscreen,
+  return { controls, containers, rail, slops, texts, pageWidth, fullscreen, wake: !!navigator.wakeLock?.request,
     dialWidth: document.getElementById("sky")?.getBoundingClientRect().width ?? 0,
     viewportMeta: document.querySelector("meta[name=viewport]")?.getAttribute("content") ?? "" };
 }, 0.5);
@@ -340,8 +340,10 @@ const checkText = (vp, view, texts, pageWidth, width) => {
 };
 
 /** Hit boxes for one view: every control reaches its floor, none steals. */
-const checkTargets = (vp, view, { controls, fullscreen }, required) => {
-  const expected = fullscreen ? [...required, "screen-toggle"] : required;
+const checkTargets = (vp, view, { controls, fullscreen, wake }, required) => {
+  const expected = [...required];
+  if (fullscreen) expected.push("screen-toggle");
+  if (wake && required.includes("midnight")) expected.push("awake");
   const named = controls.filter((c) => !isRow(c) && !isSkyRow(c) && !isKey(c) && !isPlanetJump(c)).map((c) => c.label);
   const missing = expected.filter((name) => !named.includes(name));
   assert.deepEqual(missing, [], `${vp} ${view}: controls missing: ${missing.join(", ")}`);

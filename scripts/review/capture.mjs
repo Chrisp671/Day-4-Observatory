@@ -86,6 +86,7 @@ export async function capture(url, output) {
           await page.locator('#save-site').click();
           await page.locator('#site-list .recall').waitFor({ state: 'visible' });
           await page.locator('#observing-toggle').click();
+          assert(!await page.locator('#awake').isChecked(), 'wake lock must default off');
           await page.locator('#midnight').check();
           await page.locator('#gauge-toggle').click();
           await page.locator('#gauge-body').selectOption({ label: 'Moon' });
@@ -155,6 +156,13 @@ export async function capture(url, output) {
             'gauge picker must keep its 16px focus size');
           await page.locator('#gauges').evaluate((el) => el.scrollIntoView({ block: 'center' }));
           await settle(page);
+          // DEC-072: show the enlarged Moon at phone scale in the month-step frame.
+          await page.locator('#orbit-open').click();
+          await page.locator('#orbit-list li').nth(7).waitFor();
+          const diagram = await page.locator('#orbit-chart').boundingBox();
+          assert(diagram && diagram.y >= 0 && diagram.y + diagram.height <= viewport.height,
+            'phone Moon inset and diagram must be in frame');
+          await settle(page);
         }
         if (state === 'planets' && viewport.name === 'tablet') {
           await page.locator('#share summary').click();
@@ -196,6 +204,7 @@ export async function capture(url, output) {
           await page.locator('#observing-toggle').click();
           await page.locator('#orbit-open').click();
           await page.locator('#orbit-list li').nth(7).waitFor();
+          assert.match(await page.locator('#orbit-list li').nth(2).innerText(), /Moon around Earth.*km/);
           await settle(page);
           const chart = await page.locator('#orbit-chart').boundingBox();
           const last = await page.locator('#orbit-list li').nth(7).boundingBox();

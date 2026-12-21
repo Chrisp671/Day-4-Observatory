@@ -11,7 +11,20 @@ for (const engine of [chromium, webkit]) {
       const page = await browser.newPage({ viewport: { width, height }, hasTouch: true, isMobile: true, timezoneId: "UTC" });
       page.setDefaultTimeout(5000);
       await page.clock.setFixedTime(new Date("2026-06-21T12:00:00Z"));
-      await page.addInitScript(() => {
+      await page.addInitScript(width => {
+        window.requests = window.releases = 0;
+        Object.defineProperty(navigator, "wakeLock", { value: width === 320 ? undefined : {
+          async request(kind) {
+            window.requests++;
+            if (kind !== "screen" || window.requests > 1) throw new Error("denied");
+            return Object.assign(new EventTarget(), { released: false, async release() { window.releases++; } });
+          },
+        } });
+        const arc = CanvasRenderingContext2D.prototype.arc;
+        CanvasRenderingContext2D.prototype.arc = function (x, y, radius, ...args) {
+          if (this.canvas.id === "orbit-chart" && radius === 6) this.canvas.dataset.moon = [x, y].join(",");
+          return arc.call(this, x, y, radius, ...args);
+        };
         const stroke = CanvasRenderingContext2D.prototype.stroke;
         CanvasRenderingContext2D.prototype.stroke = function (...args) {
           if (this.canvas.id === "orbit-chart") this.canvas.dataset.ring = this.strokeStyle;
@@ -25,10 +38,25 @@ for (const engine of [chromium, webkit]) {
           }
           return write.apply(this, args);
         };
-      });
+      }, width);
       await page.goto(url.href, { waitUntil: "networkidle" });
       const el = selector => page.locator(selector);
       await el("#observing-toggle").click();
+      const keep = el("#awake");
+      assert.equal(await keep.count(), 1, "Keep screen awake missing");
+      assert.equal(await page.evaluate(() => window.requests), 0);
+      if (width === 320) {
+        assert(await keep.isDisabled());
+        assert.match(await el("#awake-status").innerText(), /Unavailable/);
+      } else {
+        await keep.tap();
+        assert.match(await el("#awake-status").innerText(), /stay awake/);
+        await keep.tap();
+        assert.equal(await page.evaluate(() => window.releases), 1);
+        await keep.tap();
+        assert(!await keep.isChecked());
+        assert.match(await el("#awake-status").innerText(), /unavailable/);
+      }
       await el("#orbit-open").press("Enter");
       const dialog = el("#orbit-dialog");
       await dialog.waitFor();
@@ -54,6 +82,10 @@ for (const engine of [chromium, webkit]) {
           / (luminance(getComputedStyle(d).backgroundColor.match(/\d+/g).map(Number)) + 0.05);
       });
       assert(contrast >= 3, "daylight ring contrast " + contrast);
+      const marker = () => el("#orbit-chart").getAttribute("data-moon");
+      const initial = await marker();
+      assert(initial, "Moon marker missing");
+      assert.match(await el("#orbit-list").textContent(), /Moon around Earth.*km/);
       const start = await pixels();
       const time = await el("#orbit-when").textContent();
       await el("#orbit-forward").tap();
@@ -61,10 +93,12 @@ for (const engine of [chromium, webkit]) {
       const status = el("#orbit-dialog [role=status]");
       assert.equal(await status.count(), 1, "missing month announcement");
       assert.equal(await status.textContent(), await el("#orbit-when").textContent());
+      assert.notEqual(await marker(), initial, "Moon did not move");
       assert(start !== await pixels(), "calendar step left the diagram unchanged");
       await el("#orbit-back").press("Enter");
       assert.equal(await el("#orbit-when").textContent(), time);
       assert.equal(await status.textContent(), time);
+      assert.equal(await marker(), initial);
       assert(start === await pixels(), "round trip changed the diagram");
       await page.keyboard.press("Escape");
       await dialog.waitFor({ state: "hidden" });

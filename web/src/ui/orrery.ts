@@ -25,6 +25,22 @@ export function drawOrrery(ctx: CanvasRenderingContext2D, dots: readonly SceneOr
     ctx.fill();
     ctx.fillStyle = THEME.shadow;
     ctx.fillText(dot.number, dot.x, dot.y);
+    if (dot.inset) {
+      const { center, radius, x, y } = dot.inset;
+      ctx.beginPath();
+      ctx.arc(center, center, radius, 0, 2 * Math.PI);
+      ctx.stroke();
+      ctx.fillStyle = THEME.inkHi;
+      ctx.beginPath();
+      ctx.arc(center, center, 10.5, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.fillStyle = THEME.shadow;
+      ctx.fillText(dot.number, center, center);
+      ctx.fillStyle = THEME.inkHi;
+      ctx.beginPath();
+      ctx.arc(x, y, 6, 0, 2 * Math.PI);
+      ctx.fill();
+    }
   }
   ctx.restore();
 }

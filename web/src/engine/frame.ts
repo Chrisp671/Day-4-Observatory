@@ -13,6 +13,7 @@ import { brightLimb } from "./limb";
 import {
   Body,
   Ecliptic,
+  EclipticGeoMoon, KM_PER_AU,
   HelioVector,
   Equator,
   Horizon,
@@ -77,6 +78,8 @@ export interface EarthState {
 }
 
 export interface OrbitPosition {
+  /** Earth only. Geocentric ecliptic longitude of date in degrees. */
+  readonly moon?: { longitude: number; distanceKm: number };
   readonly name: string;
   /** Heliocentric ecliptic longitude east from the equinox of date. */
   readonly longitude: number;
@@ -143,7 +146,10 @@ export function frame(
     orbits: includeOrbits ? [Body.Mercury, Body.Venus, Body.Earth, Body.Mars,
       Body.Jupiter, Body.Saturn, Body.Uranus, Body.Neptune].map(name => {
       const position = HelioVector(name, date);
-      return { name, longitude: Ecliptic(position).elon, distanceAU: position.Length() };
+      const planet = { name, longitude: Ecliptic(position).elon, distanceAU: position.Length() };
+      if (name !== Body.Earth) return planet;
+      const moon = EclipticGeoMoon(date);
+      return { ...planet, moon: { longitude: moon.lon, distanceKm: moon.dist * KM_PER_AU } };
     }) : [],
     sun: {
       altitudeDeg: sunHor.altitude,

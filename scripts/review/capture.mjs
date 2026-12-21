@@ -150,7 +150,7 @@ export async function capture(url, output) {
           window.scrollTo({ left: 0, top: Math.round(top), behavior: 'instant' });
         }, ledgerFrame);
         await settle(page);
-        // Frame the Moon gauges in the open observing controls (DEC-067).
+        // Verify the gauge picker before opening the lunar inset frame.
         if (state === 'month') {
           assert(await page.locator('#gauge-body').evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 16),
             'gauge picker must keep its 16px focus size');

@@ -36,7 +36,7 @@ export function drawOrrery(ctx: CanvasRenderingContext2D, dots: readonly SceneOr
       ctx.fill();
       ctx.fillStyle = THEME.shadow;
       ctx.fillText(dot.number, center, center);
-      ctx.fillStyle = THEME.inkHi;
+      ctx.fillStyle = THEME.moonlight;
       ctx.beginPath();
       ctx.arc(x, y, 6, 0, 2 * Math.PI);
       ctx.fill();

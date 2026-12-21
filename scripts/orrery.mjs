@@ -7,6 +7,30 @@ assert(url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostn
 for (const engine of [chromium, webkit]) {
   const browser = await engine.launch();
   try {
+    // Exercise a real sentinel separately from the deterministic event-order tests.
+    if (engine === chromium) {
+      for (const [width, height] of [[390, 844], [820, 1180]]) {
+        const page = await browser.newPage({ viewport: { width, height }, hasTouch: true });
+        page.setDefaultTimeout(5000);
+        const session = await page.context().newCDPSession(page);
+        const { targetInfo } = await session.send("Target.getTargetInfo");
+        await session.send("Browser.setPermission", {
+          permission: { name: "screen-wake-lock" }, setting: "granted",
+          origin: url.origin, browserContextId: targetInfo.browserContextId,
+        });
+        await page.goto(url.href);
+        await page.locator("#observing-toggle").click();
+        const label = page.locator("#awake-label");
+        await label.tap();
+        await page.getByText("Screen will stay awake", { exact: true }).waitFor();
+        await label.evaluate(el => el.scrollIntoView({ block: "center" }));
+        await page.screenshot({ path: "web/.shots/awake-" + width + ".png" });
+        await label.tap();
+        assert(!await page.locator("#awake").isChecked());
+        assert.equal(await page.locator("#awake-status").textContent(), "");
+        await page.close();
+      }
+    }
     for (const [width, height] of [[844, 390], [320, 568], [390, 844], [820, 1180], [640, 320], [568, 320]]) {
       const page = await browser.newPage({ viewport: { width, height }, hasTouch: true, isMobile: true, timezoneId: "UTC" });
       page.setDefaultTimeout(5000);
@@ -78,6 +102,8 @@ for (const engine of [chromium, webkit]) {
       await el("#orbit-open").press("Enter");
       const dialog = el("#orbit-dialog");
       await dialog.waitFor();
+      assert.match(await dialog.locator(".guide").first().innerText(), /rings are evenly spaced.*planets are enlarged/i,
+        "explain the diagram scale separately from the measured distances");
       assert.equal(await el("#orbit-list li").count(), 8);
       assert.match(await el("#orbit-list").textContent(), /Earth · 270.1° · 1.02 AU/);
       assert.equal(await el("#orbit-chart").evaluate(c => getComputedStyle(c).touchAction), "manipulation");

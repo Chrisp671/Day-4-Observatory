@@ -1,0 +1,79 @@
+/* The keepsake screen (DEC-073). Content text 16px or more and controls 48px
+   tall: it is made for someone who is 60, on whatever phone they have. */
+dialog.keepsake{
+  width:min(1120px,100vw);max-width:none;height:auto;max-height:100dvh;margin:auto;padding:0 clamp(16px,3vw,36px) 32px;
+  overflow:auto;overscroll-behavior:contain;color:var(--ink-hi);border:1px solid var(--gold-soft);border-radius:10px;
+  background:radial-gradient(120% 90% at 50% 0,var(--print-1),var(--print-0));
+  font:500 19px/1.45 var(--serif)}
+dialog.keepsake::backdrop{background:rgba(4,10,22,.82)}
+.keepsake .ks-top{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:16px;
+  margin:0 calc(-1 * clamp(16px,3vw,36px));padding:12px clamp(16px,3vw,36px);background:var(--print-1);
+  border-bottom:1px solid var(--hair)}
+.keepsake h2{font:italic 600 clamp(24px,3.4vw,34px)/1.15 var(--serif);color:var(--scripture);text-wrap:balance}
+.keepsake h3{font:600 24px/1.2 var(--serif);color:var(--scripture);text-align:center}
+.keepsake :is(h2,h3):focus{outline:none}
+.keepsake .ks-lead{max-width:560px;margin:16px auto 20px}
+.keepsake.ks-made .ks-lead{max-width:60ch;text-align:center}
+.keepsake .ks-body{display:grid;gap:32px}
+.keepsake form{display:grid;gap:20px;align-content:start;min-width:0;width:100%;max-width:560px;margin:0 auto}
+.keepsake fieldset{border:0;min-width:0}
+.keepsake :is(legend,label){font-weight:600;color:var(--gold-soft)}
+.keepsake .ks-field{display:grid;gap:6px;min-width:0}
+.keepsake .ks-date{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr) minmax(0,1.2fr);gap:10px}
+.keepsake .ks-date label{font-size:17px;color:var(--ink-hi)}
+.keepsake :is(input:not([type=checkbox]),select){width:100%;min-width:0;min-height:50px;padding:8px 10px;
+  color:var(--ink-hi);background:var(--print-0);border:1px solid var(--ink-mid);border-radius:6px;
+  font:500 20px/1.3 var(--serif);color-scheme:dark}
+/* What is typed, and the places it finds, are set in the device's own serif: a
+   web font would ask its maker for the file of whichever alphabet was typed. */
+.keepsake :is(input,.ks-hits button){font-family:Georgia,'Times New Roman',serif}
+.keepsake option{font-size:20px}
+.keepsake input:disabled{opacity:.5}
+.keepsake input::placeholder{color:var(--ink-mid);font-style:italic;opacity:1}
+.keepsake [aria-invalid=true]{border:2px solid var(--sunlight)}
+.keepsake .ks-check{display:flex;align-items:center;gap:12px;min-height:50px;margin-top:4px;cursor:pointer;color:var(--ink-hi)}
+.keepsake .ks-check input{flex:none;width:26px;height:26px;accent-color:var(--sunlight)}
+.keepsake button{min-height:50px;padding:8px 20px;border:1px solid var(--gold-soft);border-radius:6px;cursor:pointer;
+  color:var(--scripture);background:transparent;font:600 19px/1.2 var(--serif)}
+.keepsake button:hover{background:var(--hair-soft)}
+.keepsake .ks-close{flex:none}
+.keepsake .ks-main{min-height:58px;color:var(--print-0);background:var(--gold-soft);font-size:22px}
+.keepsake .ks-main:hover{background:var(--sunlight)}
+.keepsake :is(button,input,select):focus-visible{outline:3px solid var(--sunlight);outline-offset:2px}
+.keepsake .ks-hits{list-style:none;margin-top:6px;border:1px solid var(--ink-mid);border-radius:6px;overflow:hidden}
+.keepsake [hidden]{display:none}
+.keepsake .ks-hits li+li{border-top:1px solid var(--hair)}
+.keepsake .ks-hits button{width:100%;border:0;border-radius:0;text-align:left;overflow-wrap:anywhere}
+.keepsake .ks-hits button:focus-visible{outline-offset:-3px}
+.keepsake .ks-help{margin-top:6px;font-size:17px}
+.keepsake .ks-verse{margin-top:8px;font-style:italic;color:var(--scripture)}
+.keepsake :is(.ks-error,.ks-said):empty{display:none}
+.keepsake .ks-error{margin-top:8px;font-weight:600;color:var(--sunlight)}
+.keepsake .ks-said{color:var(--gold-soft);text-align:center}
+.keepsake .ks-result{min-width:0;display:grid;gap:14px;align-content:start;scroll-margin-top:92px}
+.keepsake .ks-result[hidden]{display:none}
+.keepsake .ks-picture img{display:block;width:100%;max-width:620px;height:auto;margin:auto;box-shadow:0 6px 30px rgba(0,0,0,.45)}
+.keepsake .ks-actions{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+.keepsake .ks-actions button{flex:1 1 130px;max-width:220px}
+.keepsake .ks-words{max-width:60ch;margin:0 auto}
+@media (min-width:900px){
+  .keepsake.ks-made .ks-body{grid-template-columns:minmax(0,4fr) minmax(0,6fr)}
+}
+@media (max-width:480px){
+  dialog.keepsake{border:0;border-radius:0;min-height:100dvh}
+}
+
+/* Print the picture and nothing else, from the button or the browser's own menu. */
+@page keepsake{margin:6mm}
+@media print{
+  html:has(dialog.keepsake.ks-made[open]){background:none!important}
+  body:has(> dialog.keepsake.ks-made[open]){display:block!important;height:auto!important;min-height:0!important;
+    background:none!important;page:keepsake}
+  body:has(> dialog.keepsake.ks-made[open]) > *:not(dialog.keepsake){display:none!important}
+  dialog.keepsake.ks-made[open]{position:static;display:block;width:auto;height:auto;min-height:0;max-height:none;
+    margin:0;padding:0;border:0;overflow:visible;background:none}
+  dialog.keepsake.ks-made::backdrop{display:none}
+  .ks-made :is(.ks-top,.ks-lead,form,h3,.ks-actions,.ks-said,.ks-words){display:none!important}
+  .keepsake.ks-made :is(.ks-body,.ks-result){display:block}
+  .keepsake.ks-made .ks-picture img{width:auto;max-width:min(100%,8in);max-height:min(97vh,10in);box-shadow:none;break-inside:avoid}
+}

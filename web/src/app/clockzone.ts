@@ -11,12 +11,21 @@
 
 import { offsetMillisIn } from "../engine/civil";
 
-/** e.g. "CDT", "GMT+2" — whatever the device calls its own zone right now. */
+/**
+ * e.g. "CDT", "GMT+2" — whatever the device calls its own zone right now.
+ * With no locale asked for, American English is tried first because it knows
+ * CST and PDT, then British, which knows BST and CET: a reader in Chicago
+ * should see CST and not GMT-6.
+ */
 export function deviceZoneLabel(
   unixMillis: number,
-  locale = "en-GB",
+  locale?: string,
   timeZone?: string,
 ): string {
+  if (locale === undefined) {
+    const us = deviceZoneLabel(unixMillis, "en-US", timeZone);
+    return /^GMT[+-]/.test(us) ? deviceZoneLabel(unixMillis, "en-GB", timeZone) : us;
+  }
   const parts = new Intl.DateTimeFormat(locale, {
     hour: "2-digit",
     timeZoneName: "short",
@@ -58,7 +67,7 @@ export interface ZoneReport {
 export function zoneReport(
   unixMillis: number,
   stationLonDeg: number,
-  locale = "en-GB",
+  locale?: string,
 ): ZoneReport {
   const delta = deviceOffsetHours(unixMillis) - nominalOffsetHours(stationLonDeg);
   return {
@@ -102,7 +111,7 @@ export function stationClock(
   station: { readonly lon: number; readonly tz?: string; readonly city?: string },
 ): StationClock {
   if (station.tz !== undefined) {
-    const label = deviceZoneLabel(unixMillis, "en-GB", station.tz);
+    const label = deviceZoneLabel(unixMillis, undefined, station.tz);
     const delta = offsetMillisIn(station.tz, unixMillis) / 3_600_000 - deviceOffsetHours(unixMillis);
     const town = (station.city ?? "").split(",")[0]?.trim() || station.tz;
     const note = Math.abs(delta) < 1 / 120

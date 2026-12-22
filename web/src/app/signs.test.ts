@@ -163,6 +163,11 @@ describe("a new moon where it does not get dark (Sol, PR #83)", () => {
     const north = dailySign(at, { lat: 69.65, lon: 18.96, tz: "Europe/Oslo" });
     expect(north.title).toBe("New moon");
     expect(north.line).toMatch(/stays too light for faint stars/);
+    // Twilight all night: the sun goes below -6 there, and never below -12.
+    useZone("Europe/Helsinki");
+    const dusk = dailySign(at, { lat: 60.17, lon: 24.94, tz: "Europe/Helsinki" });
+    expect(dusk.title).toBe("New moon");
+    expect(dusk.line).toMatch(/stays too light for faint stars/);
     useZone("America/Chicago");
     const south = dailySign(at, { lat: 32.65, lon: -97.38, tz: "America/Chicago" });
     expect([north.line, south.title === "New moon" ? south.line : ""][1]).not.toMatch(/too light/);

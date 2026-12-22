@@ -76,7 +76,7 @@ const CONTENT_FLOOR = 16;
 const CONTENT = ".bay .v,.bay .s,#station-bay .v,.stationbar input,.city-opt .n,.city-opt .d,#station-status,.lrow .n,.lrow .d,.crow .n,.crow .d," +
   ".prow .pbtn .n,.ptimes,.pwhere,.pcap,.chart-sub,.chart-where,.focus-context,#trouble-text," +
   ".ringecho,.ringhint,.when,.hero i,.bay .k .phase,.timeentry input,.timeentry-note," +
-  "#guess-words,.guess button,#guess-status,#tonight-line,#tonight-sign,#tonight-begin,#darkened-open,.stepper label span,.stepper select";
+  "#guess-words,.guess button,#guess-status,#tonight-line,#tonight-sign,#tonight-begin,.finddoor,#darkened-open,.stepper label span,.stepper select";
 const DIAL_FLOOR = 320;
 /** How far the unit picker must stand from each arrow, in CSS px (DEC-073):
  *  room for a thumb to miss one without pressing the other. */
@@ -98,7 +98,7 @@ const EXPECTED = [
   // citysearch.mjs holds to 44px.
   "Search for a city or major airport code",
   // One stepper and its unit picker, the invitation, the darkened hours and the keepsake (DEC-073).
-  "Back one hour", "Forward one hour", "step-unit", "tonight-begin", "darkened-open", "keepsake-open",
+  "Back one hour", "Forward one hour", "step-unit", "tonight-begin", "findit-open", "darkened-open", "keepsake-open",
   "Return to the present", "Hold the clock where it is",
   // The sun bay's sunrise and sunset, each its jump (DEC-057, amended 2026-12-04).
   "rise", "set", "moon-rise", "moon-set",
@@ -219,7 +219,7 @@ const measure = (page) => page.evaluate((STEP) => {
   const CONTENT_SEL = ".bay .v,.bay .s,#station-bay .v,.stationbar input,.city-opt .n,.city-opt .d,#station-status,.lrow .n,.lrow .d,.crow .n,.crow .d," +
     ".prow .pbtn .n,.ptimes,.pwhere,.pcap,.chart-sub,.chart-where,.focus-context,#trouble-text," +
     ".ringecho,.ringhint,.when,.hero i,.bay .k .phase,.timeentry input,.timeentry-note," +
-  "#guess-words,.guess button,#guess-status,#tonight-line,#tonight-sign,#tonight-begin,#darkened-open,.stepper label span,.stepper select";
+  "#guess-words,.guess button,#guess-status,#tonight-line,#tonight-sign,#tonight-begin,.finddoor,#darkened-open,.stepper label span,.stepper select";
   const texts = [];
   for (const el of document.querySelectorAll("body *")) {
     if (["CANVAS", "SCRIPT", "STYLE", "IMG"].includes(el.tagName)) continue;

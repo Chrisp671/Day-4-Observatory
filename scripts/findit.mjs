@@ -1,0 +1,855 @@
+// Drive "Find it" (DEC-074) from its door to every way out, in Chromium and in
+// WebKit:
+//   1. at four sizes: a phone that only follows the words arrives at "Look
+//      here"; the words and the far arrow agree; nothing is clipped, small or
+//      over the middle; and in red light no pixel is anything but red;
+//   2. line it up: too far asks once more, a tap means it, a sensor gap says the
+//      line-up is lost, "Not now" is remembered, and an unsure compass keeps the
+//      arrow and shows no picture;
+//   3. the camera: off until asked, explained once, red from its first frame,
+//      every track ended on every way out, a refusal costs nothing;
+//   4. motion refused, no compass, and silence each say so and keep the words;
+//   5. sensors, camera and drawing stop on Close, Back, Escape, "I see it", a
+//      hidden page and pagehide; focus goes home;
+//   6. by day the Sun is warned about, and an empty sky and a guessed place are
+//      told kindly;
+//   7. over Begin tonight it closes alone and hands back what happened, once;
+//   8. the spoken line is quiet, hands may shake at an edge, and less motion
+//      means about one step a second;
+//   9. the truth: an iPhone and an Android whose compasses are wrong are lined up
+//      on the Moon and swept to Jupiter, and picture, arrow, ring and words are
+//      measured at every step against where the phone really points.
+//
+// The phone and, in WebKit, the camera are stand-ins. Only a real iPhone and a
+// real Android phone outdoors can prove that the picture lines up with the sky.
+//
+// usage: node scripts/findit.mjs [http://127.0.0.1:4173/] [folder for screenshots] [truth]
+// Uses the review pipeline's pinned Playwright (npm ci --prefix scripts/review).
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+
+const playwright = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
+
+const target = new URL(process.argv[2] ?? "http://127.0.0.1:4173/");
+assert(["localhost", "127.0.0.1"].includes(target.hostname) && target.protocol === "http:", "drive a local preview only");
+const shots = process.argv[3];
+if (shots) mkdirSync(shots, { recursive: true });
+
+/** 7 pm on 17 December 2026 near New York: a half Moon high in the south. */
+const DARK = "2026-12-18T00:00:00.000Z";
+const MOON = [196, 54];
+/** 2:30 pm the next day: the Moon is up in the east, the Sun in the southwest. */
+const DAY = "2026-12-18T19:30:00.000Z";
+const DAY_MOON = [97, 23], SUN = [217, 17];
+/** 11 am on 5 December: nothing but the Sun. */
+const BARE_DAY = "2026-12-05T16:00:00.000Z";
+/** Before dawn that day: Moon, Venus and Jupiter, so there is a choice. */
+const DAWN = "2026-12-05T10:30:00.000Z";
+const HERE = { lat: 40, lon: -74 };
+const SIZES = [[320, 568], [390, 844], [844, 390], [820, 1180]];
+
+/** Runs before the page: a held phone, counted listeners, a recorded camera. */
+function standIns({ station, sensor, cam }) {
+  localStorage.clear();
+  if (station) localStorage.setItem("day4-observatory.station", JSON.stringify(station));
+  let Sensor;
+  if (sensor !== "none") {
+    Sensor = class extends Event {};
+    if (sensor === "denied" || sensor === "granted") {
+      // iOS answers only inside a tap: note whether we were asked in one.
+      Sensor.requestPermission = () => { window.__askedInTap = window.__tapping === true; return Promise.resolve(sensor); };
+    }
+  }
+  Object.defineProperty(window, "DeviceOrientationEvent", { configurable: true, value: Sensor });
+  const live = window.__sensors = new Set();
+  const add = window.addEventListener.bind(window), remove = window.removeEventListener.bind(window);
+  window.addEventListener = (type, ...rest) => { if (/^deviceorientation/.test(type)) live.add(type); add(type, ...rest); };
+  window.removeEventListener = (type, ...rest) => { if (/^deviceorientation/.test(type)) live.delete(type); remove(type, ...rest); };
+  for (const type of ["deviceorientation", "deviceorientationabsolute"]) add(type, (e) => { if (e.isTrusted) e.stopImmediatePropagation(); });
+  add("click", () => { window.__tapping = true; }, true);
+  add("click", () => { window.__tapping = false; });
+
+  // Exactly these events instead, when a clause works out its own.
+  window.__events = null;
+  setInterval(() => {
+    for (const { type, ...fields } of window.__events ?? []) window.dispatchEvent(Object.assign(new Event(type), fields));
+  }, 33);
+
+  // A phone held toward (az, alt), about thirty times a second while held.
+  window.__pose = null;
+  window.__bad = false; // an iPhone whose compass says it may be 40 degrees off
+  window.__flat = 0;
+  let at = null;
+  setInterval(() => {
+    const to = window.__pose;
+    if (to === null) return;
+    // An arm sweeps. The tracker takes a leap for a sensor that started again.
+    const step = (from, by) => from + Math.max(-12, Math.min(12, by));
+    at = at === null ? to : [step(at[0], ((to[0] - at[0] + 540) % 360 + 360) % 360 - 180), step(at[1], to[1] - at[1])];
+    const p = at;
+    const e = new Event(window.__bad ? "deviceorientation" : "deviceorientationabsolute");
+    const heading = ((p[0] % 360) + 360) % 360;
+    Object.assign(e, { alpha: (360 - heading) % 360, beta: 90 + p[1], gamma: 0 });
+    if (!window.__bad) e.absolute = true;
+    else {
+      // Laid flat at first, which is when an iPhone's compass is believed.
+      if (window.__flat-- > 0) e.beta = 0;
+      Object.assign(e, { webkitCompassHeading: heading, webkitCompassAccuracy: 40 });
+    }
+    window.dispatchEvent(e);
+  }, 33);
+
+  const frames = window.__frames = { asked: 0 };
+  const raf = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (f) => { if (document.getElementById("findit")?.open) frames.asked++; return raf(f); };
+  window.__buzz = [];
+  Object.defineProperty(navigator, "vibrate", { configurable: true, value: (n) => { window.__buzz.push(n); return true; } });
+
+  const tracks = window.__tracks = [];
+  const real = navigator.mediaDevices?.getUserMedia?.bind(navigator.mediaDevices);
+  window.__camGate = null;
+  const getUserMedia = async (ask) => {
+    window.__camAsk = ask;
+    if (window.__camGate !== null) await window.__camGate;
+    if (cam === "denied") throw Object.assign(new Error("no"), { name: "NotAllowedError" });
+    if (cam === "missing") throw Object.assign(new Error("no"), { name: "NotFoundError" });
+    let stream;
+    if (cam === "real") stream = await real(ask);
+    else {
+      const track = { kind: "video", readyState: "live", stop() { this.readyState = "ended"; }, addEventListener() {}, removeEventListener() {} };
+      stream = { getTracks: () => [track], getVideoTracks: () => [track] };
+    }
+    tracks.push(...stream.getTracks());
+    return stream;
+  };
+  Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia } });
+  if (cam !== "real") {
+    // This engine has no pretend camera: a bright picture stands in for one.
+    let held = null;
+    Object.defineProperty(HTMLMediaElement.prototype, "srcObject", { configurable: true, get: () => held, set(v) {
+      held = v;
+      this.style.background = v === null ? "" : "linear-gradient(135deg,#fff,#0af 50%,#0f0)";
+    } });
+    HTMLMediaElement.prototype.play = async () => {};
+  }
+  window.__hidden = (hidden) => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (hidden ? "hidden" : "visible") });
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
+    document.dispatchEvent(new Event("visibilitychange"));
+  };
+}
+
+const done = async (page) => {
+  assert.deepEqual(page.errors, [], page.errors.join("\n"));
+  await page.context().close();
+};
+const text = (page, sel) => page.locator(sel).innerText();
+const words = (page) => page.locator(".fi-words").textContent();
+const stage = (page) => page.locator("#findit").getAttribute("data-stage");
+const wait = (page, ms) => page.evaluate((n) => new Promise((r) => setTimeout(r, n)), ms);
+const pose = async (page, at, ms = 800) => { await page.evaluate((p) => { window.__pose = p; }, at); await wait(page, ms); };
+const tap = (page, id) => page.locator(id).click();
+const until = (page, sel, re, timeout = 12000) =>
+  page.waitForFunction(([s, r]) => new RegExp(r).test(document.querySelector(s)?.textContent ?? ""), [sel, re.source], { timeout });
+const arrowShown = (page) => page.locator(".fi-arrow").evaluate((e) => e.style.opacity);
+const gone = (page) => page.locator("#findit").waitFor({ state: "hidden" });
+
+async function stopped(page, where) {
+  const left = await page.evaluate(async () => {
+    const before = window.__frames.asked;
+    await new Promise((r) => setTimeout(r, 200));
+    return {
+      sensors: [...window.__sensors], tracks: window.__tracks.map((t) => t.readyState),
+      video: document.querySelector(".fi-video").srcObject === null, frames: window.__frames.asked - before,
+    };
+  });
+  assert.deepEqual(left.sensors, [], `${where}: sensors still run`);
+  assert(left.tracks.every((t) => t === "ended"), `${where}: the camera still runs (${left.tracks})`);
+  assert(left.video, `${where}: the video still holds the camera`);
+  assert.equal(left.frames, 0, `${where}: it still draws`);
+}
+
+/** What must be true of every screen at every size. */
+async function fits(page, where) {
+  const wrong = await page.evaluate(() => {
+    const out = [], dialog = document.getElementById("findit"), box = dialog.getBoundingClientRect();
+    if (Math.abs(box.width - innerWidth) > 1 || Math.abs(box.height - innerHeight) > 1) out.push(`the screen is ${box.width}x${box.height}`);
+    const body = dialog.querySelector(".fi-body"), foot = dialog.querySelector(".fi-foot");
+    const all = [...dialog.querySelectorAll("button, h2, p, li, .fi-thing span")]
+      .filter((e) => e.getClientRects().length > 0 && !e.matches(".fi-status") && e.textContent.trim() !== "");
+    for (const e of all) {
+      const r = e.getBoundingClientRect(), name = `${e.tagName}.${e.className} "${e.textContent.slice(0, 30)}"`;
+      if (r.left < -0.5 || r.right > innerWidth + 0.5) out.push(`${name} leaves the screen: ${r.left}..${r.right}`);
+      if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline") out.push(`${name} is cut: ${e.scrollWidth} > ${e.clientWidth}`);
+      if (!body.contains(e) && (r.top < -0.5 || r.bottom > innerHeight + 0.5)) out.push(`${name} is off the screen: ${r.top}..${r.bottom}`);
+      if (parseFloat(getComputedStyle(e).fontSize) < 18) out.push(`${name} is ${getComputedStyle(e).fontSize}`);
+      if (e.tagName === "BUTTON" && (r.width < 47.9 || r.height < 47.9)) out.push(`${name} is ${r.width}x${r.height}`);
+    }
+    const own = all.filter((e) => !body.contains(e) && (e.tagName === "BUTTON" || e.matches(".fi-title, .fi-words, .fi-hint, .fi-steps li, .fi-notice p")));
+    const hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+    own.forEach((a, i) => own.slice(i + 1).forEach((b) => {
+      if (hit(a.getBoundingClientRect(), b.getBoundingClientRect())) out.push(`"${a.textContent.slice(0, 24)}" lies on "${b.textContent.slice(0, 24)}"`);
+    }));
+    if (["find", "line"].includes(dialog.dataset.screen)) {
+      const c = { left: innerWidth / 2 - 30, right: innerWidth / 2 + 30, top: innerHeight / 2 - 30, bottom: innerHeight / 2 + 30 };
+      for (const e of own) if (hit(e.getBoundingClientRect(), c)) out.push(`"${e.textContent.slice(0, 24)}" covers the middle`);
+    } else if (body.getBoundingClientRect().bottom > foot.getBoundingClientRect().top + 0.5) out.push("the list runs under the buttons");
+    if (body.scrollWidth > body.clientWidth) out.push("the list scrolls sideways");
+    return out;
+  });
+  assert.deepEqual(wrong, [], `${where}:\n  ${wrong.join("\n  ")}`);
+}
+
+/** Read the screenshot itself: red light may show nothing but red. */
+async function onlyRed(page, where) {
+  const png = (await page.screenshot()).toString("base64");
+  const worst = await page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const c = document.createElement("canvas");
+    c.width = image.width;
+    c.height = image.height;
+    const ctx = c.getContext("2d");
+    ctx.drawImage(image, 0, 0);
+    const d = ctx.getImageData(0, 0, c.width, c.height).data;
+    let bad = 0, sample = "", lit = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i] > 45) lit++;
+      if (Math.max(d[i + 1], d[i + 2]) > d[i] * 0.42 + 8) {
+        bad++;
+        sample ||= `rgb(${d[i]},${d[i + 1]},${d[i + 2]}) at ${(i / 4) % c.width},${Math.floor(i / 4 / c.width)}`;
+      }
+    }
+    return { bad, sample, lit, all: d.length / 4 };
+  }, png);
+  assert.equal(worst.bad, 0, `${where}: ${worst.bad} pixels in red light are not red, first ${worst.sample}`);
+  assert(worst.lit > 500, `${where}: red light shows almost nothing`);
+  return worst.lit / worst.all;
+}
+async function redToo(page, where) {
+  await tap(page, "#fi-red");
+  await wait(page, 150);
+  await onlyRed(page, where);
+  await tap(page, "#fi-red");
+}
+
+/* ————— the truth: a phone worked out here, sharing no code with the page ————— */
+
+const { Body, Equator, Horizon, Observer } = createRequire(new URL("../web/package.json", import.meta.url))("astronomy-engine");
+const RAD = Math.PI / 180;
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const plus = (a, p, b, q) => a.map((v, i) => v * p + b[i] * q);
+const unit = (a) => plus(a, 1 / Math.hypot(...a), a, 0);
+const turned = (v, axis, deg) => plus(plus(v, Math.cos(deg * RAD), cross(axis, v), Math.sin(deg * RAD)), 1, axis, dot(axis, v) * (1 - Math.cos(deg * RAD)));
+const apart = (a, b) => Math.acos(Math.max(-1, Math.min(1, dot(a, b)))) / RAD;
+const mod = (deg) => ((deg % 360) + 360) % 360;
+const signed = (deg) => mod(deg + 180) - 180;
+/** East, north, up. */
+function really(body) {
+  const when = new Date(DAWN), here = new Observer(HERE.lat, HERE.lon, 0);
+  const e = Equator(body, when, here, true, true), h = Horizon(when, here, e.ra, e.dec, "normal");
+  const level = Math.cos(h.altitude * RAD);
+  return [Math.sin(h.azimuth * RAD) * level, Math.cos(h.azimuth * RAD) * level, Math.sin(h.altitude * RAD)];
+}
+/** The screen as really held: camera along `forward`, leaning `roll` clockwise. */
+function held(forward, roll) {
+  const level = unit(cross(forward, [0, 0, 1]));
+  const right = turned(level, forward, roll);
+  return { forward, right, up: cross(right, forward) };
+}
+/** What the sensors make of that: W3C angles, from a gravity `tilt` degrees out,
+ * with the bearing `yaw` degrees too great. */
+function angles({ forward, right, up }, sideways, tilt, yaw) {
+  // On its side, turned to the left: the phone's own right edge is on top.
+  let x = sideways ? up : right, y = sideways ? right.map((v) => -v) : up, z = forward.map((v) => -v);
+  [x, y, z] = [x, y, z].map((v) => turned(turned(v, right, tilt), [0, 0, 1], -yaw));
+  let alpha = Math.atan2(-y[0], y[1]) / RAD, beta = Math.asin(Math.max(-1, Math.min(1, y[2]))) / RAD, gamma = Math.atan2(-x[2], z[2]) / RAD;
+  if (Math.abs(gamma) > 90) { alpha += 180; beta = 180 - beta; gamma -= Math.sign(gamma) * 180; }
+  return { alpha: mod(alpha), beta: signed(beta), gamma, top: mod(Math.atan2(y[0], y[1]) / RAD) };
+}
+/** Notes where the page really draws: planets, the ring, in CSS px. */
+function watchCanvas(angle) {
+  Object.defineProperty(screen, "orientation", { configurable: true, value: { angle, type: angle ? "landscape-primary" : "portrait-primary", addEventListener() {}, removeEventListener() {} } });
+  const p = CanvasRenderingContext2D.prototype, { arc, stroke, fill, fillText, setTransform } = p;
+  let frame = null, open = null;
+  const note = (c, x, y) => { const m = c.getTransform(), k = c.canvas.width / innerWidth; return [(m.a * x + m.c * y + m.e) / k, (m.b * x + m.d * y + m.f) / k]; };
+  window.__drawn = () => frame;
+  // One pass of the page's own drawing is one frame.
+  const raf = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (f) => raf((t) => { const was = frame; frame = { discs: [], rings: [], names: {} }; f(t); if (frame.discs.length === 0 && was !== null && !frame.touched) frame = was; });
+  p.setTransform = function (...a) { if (frame && this.canvas.matches(".fi-sky")) frame.touched = true; return setTransform.apply(this, a); };
+  p.arc = function (x, y, r, ...rest) { open = this.canvas.matches(".fi-sky") ? { at: note(this, x, y), r } : null; return arc.call(this, x, y, r, ...rest); };
+  p.fill = function (...a) { if (open && frame) frame.discs.push(open); return fill.apply(this, a); };
+  p.stroke = function (...a) { if (open && frame && open.r > 25) frame.rings.push(open); return stroke.apply(this, a); };
+  p.fillText = function (s, x, y) { if (frame && this.canvas.matches(".fi-sky")) frame.names[s] = note(this, x, y); return fillText.call(this, s, x, y); };
+}
+
+async function truth(page, kind, sideways, shot) {
+  const iphone = kind === "iphone", COMPASS = 24, TILT = 1.5, ZERO = 141;
+  const moon = really(Body.Moon), goal = really(Body.Jupiter), way = apart(moon, goal);
+  assert(way > 50 && way < 75, `the Moon and Jupiter should be about 60 degrees apart, not ${way.toFixed(1)}`);
+  const [w, h] = sideways ? [844, 390] : [390, 844];
+  const focal = Math.max(w, h) / 2 / Math.tan(34 * RAD);
+  /** After the line-up Android's compass is dragged off further still. */
+  let drag = 0;
+  let pose = null;
+  const hold = async (forward, roll, ms = 60) => {
+    pose = held(forward, roll);
+    const gyro = angles(pose, sideways, TILT, ZERO), compass = angles(pose, sideways, TILT, COMPASS + drag);
+    const strip = ({ alpha, beta, gamma }) => ({ alpha, beta, gamma });
+    const events = iphone
+      ? [{ type: "deviceorientation", ...strip(gyro), webkitCompassHeading: compass.top, webkitCompassAccuracy: 12 }]
+      : [{ type: "deviceorientation", absolute: false, ...strip(gyro) }, { type: "deviceorientationabsolute", absolute: true, ...strip(compass) }];
+    await page.evaluate((e) => { window.__events = e; }, events);
+    await wait(page, ms);
+  };
+  const sweep = async (from, to, rollFrom, rollTo, on = async () => {}) => {
+    const total = apart(from, to), axis = unit(cross(from, to)), steps = Math.max(1, Math.ceil(total / 5));
+    for (let i = 1; i <= steps; i++) {
+      const roll = rollFrom + (rollTo - rollFrom) * (i / steps);
+      await hold(turned(from, axis, (total * i) / steps), roll);
+      await on(i, steps);
+    }
+  };
+  /** Where a true direction falls on the glass of the phone as really held. */
+  const onGlass = (v) => {
+    const z = dot(v, pose.forward);
+    return { x: w / 2 + (focal * dot(v, pose.right)) / z, y: h / 2 - (focal * dot(v, pose.up)) / z, ahead: z > 0.1 };
+  };
+  /** Degrees between what is drawn at a pixel and the true thing. */
+  const wrongBy = ([x, y], v) => apart(unit(plus(plus(pose.forward, focal, pose.right, x - w / 2), 1, pose.up, h / 2 - y)), v);
+  const nearest = (list, v) => Math.min(...list.map((d) => wrongBy(d.at, v)));
+  const look = () => page.evaluate(() => {
+    const [x, y] = /translate\(([-\d.]+)px, ?([-\d.]+)px\)/.exec(document.querySelector(".fi-arrow").style.transform).slice(1).map(Number);
+    const arrow = document.querySelector(".fi-arrow");
+    return {
+      ...window.__drawn(), stage: document.getElementById("findit").dataset.stage, words: document.querySelector(".fi-words").textContent,
+      arrow: { x, y, turn: Number(/rotate\(([-\d.]+)deg/.exec(arrow.style.transform)[1]), shown: arrow.style.opacity === "1" },
+    };
+  });
+  const planets = (seen) => seen.discs.filter((d) => Math.abs(d.r - 4.6) < 0.01);
+
+  await tap(page, "#findit-open");
+  await tap(page, "#fi-planet-Jupiter");
+  // Laid flat, when an iPhone's compass is believed; then raised to Jupiter.
+  const low = unit([goal[0], goal[1], -Math.hypot(goal[0], goal[1]) * 4]);
+  await hold(low, 0, 1200);
+  await sweep(low, goal, 0, 4);
+  await wait(page, 1200);
+  // Before the line-up the picture is as wrong as the compass: the measure can fail.
+  const before = nearest(planets(await look()), goal);
+  assert(before > 10, `${kind}: a compass ${COMPASS} degrees out, and the picture only ${before.toFixed(1)} off: this test measures nothing`);
+
+  await sweep(goal, moon, 4, 6);
+  await tap(page, "#fi-line");
+  for (let i = 0; i < 5 && !/Put the Moon/.test(await page.locator(".fi-steps").textContent()); i++) await tap(page, "#fi-other");
+  await wait(page, 900);
+  await tap(page, "#fi-main");
+  assert.match(await text(page, ".fi-notice p"), /^Lined up/, `${kind}: the line-up did not take`);
+
+  const most = { picture: 0, arrow: 0, steps: 0 };
+  const agree = async (i, steps) => {
+    if (!iphone) drag = (40 * i) / steps;
+    await wait(page, 750);
+    const seen = await look(), where = `${kind}, step ${i} of ${steps}`, at = onGlass(goal);
+    const off = apart(pose.forward, goal);
+    // The way it lies on the glass, clockwise from straight up.
+    const truly = Math.atan2(dot(goal, pose.right), dot(goal, pose.up)) / RAD;
+    if (seen.stage === "found") {
+      assert(!seen.arrow.shown, `${where}: found, and the arrow still points`);
+      assert(off < 9.5, `${where}: it says found from ${off.toFixed(1)} degrees away`);
+      assert(seen.rings.length > 0, `${where}: found, with no ring`);
+      assert(nearest(seen.rings, goal) < 1.5, `${where}: the ring is ${nearest(seen.rings, goal).toFixed(1)} degrees from Jupiter`);
+    } else {
+      assert(off > 4, `${where}: ${off.toFixed(1)} degrees away, and not found`);
+      assert(seen.arrow.shown, `${where}: neither found nor led`);
+      assert.equal(seen.rings.length, 0, `${where}: a ring before it is found`);
+      const stray = Math.abs(signed(seen.arrow.turn - truly));
+      if (off > 32) {
+        // Far away it gives one plain movement at a time, so it may differ by half a right angle.
+        assert(stray < 60, `${where}: "${seen.words}", arrow at ${seen.arrow.turn}, Jupiter lies at ${truly.toFixed(0)}`);
+      } else if (off < 20) {
+        assert(stray < 12, `${where}: the arrow is ${stray.toFixed(0)} degrees from the way to Jupiter`);
+        most.arrow = Math.max(most.arrow, stray);
+        const gap = Math.hypot(seen.arrow.x - at.x, seen.arrow.y - at.y);
+        assert(gap > 80, `${where}: the arrow stands on the very thing it points at (${gap.toFixed(0)} px)`);
+      }
+      const right = /right/.test(seen.words) ? 1 : /left/.test(seen.words) ? -1 : 0;
+      const higher = /higher|raise/i.test(seen.words) ? 1 : /lower/i.test(seen.words) ? -1 : 0;
+      const turn = signed((Math.atan2(goal[0], goal[1]) - Math.atan2(pose.forward[0], pose.forward[1])) / RAD), lift = Math.asin(goal[2]) / RAD - Math.asin(pose.forward[2]) / RAD;
+      assert(right === 0 || right * turn > -1.5, `${where}: "${seen.words}", and Jupiter is the other way`);
+      assert(higher === 0 || higher * lift > -1.5, `${where}: "${seen.words}", and Jupiter is the other way`);
+      assert(right !== 0 || higher !== 0, `${where}: "${seen.words}" moves nobody`);
+    }
+    if (off < 20 && at.x > 10 && at.x < w - 10 && at.y > 10 && at.y < h - 10) {
+      const wrong = nearest(planets(seen), goal);
+      assert(wrong < 1.5, `${where}: Jupiter is drawn ${wrong.toFixed(1)} degrees from where it is`);
+      most.picture = Math.max(most.picture, wrong);
+      most.steps++;
+    }
+    if (i === steps - 3) await shot("close");
+  };
+  await sweep(moon, goal, 6, sideways ? 9 : -9, agree);
+  await wait(page, 700);
+  const end = await look(), middle = Math.hypot(...((d) => [d.at[0] - w / 2, d.at[1] - h / 2])(planets(end).sort((a, b) => wrongBy(a.at, goal) - wrongBy(b.at, goal))[0]));
+  const missed = Math.atan2(middle, focal) / RAD;
+  assert(missed < 1.5, `${kind}: pointed straight at Jupiter, it is drawn ${missed.toFixed(2)} degrees from the middle`);
+  assert.equal(end.stage, "found");
+  assert.equal(end.words, "Look here");
+  assert(most.steps >= 3, `${kind}: the picture was measured only ${most.steps} times`);
+  await shot("there");
+  return `${way.toFixed(0)} degrees from the Moon, Jupiter drawn ${missed.toFixed(2)} from the middle (${before.toFixed(0)} before the line-up); on the way at worst ${most.picture.toFixed(2)}, arrow ${most.arrow.toFixed(0)}`;
+}
+
+for (const engine of ["chromium", "webkit"]) {
+  const browser = await playwright[engine].launch({
+    // Desktop text smoothing lights single subpixels; phones do not use it.
+    args: engine === "chromium" ? ["--disable-lcd-text", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] : [],
+  });
+  const working = engine === "chromium" ? "real" : "pretend";
+  const say = (line) => console.log(`findit: ${engine} ${line}`);
+  const shot = async (page, name) => { if (shots) await page.screenshot({ path: join(shots, `${engine}-${name}.png`) }); };
+  async function visit({ size = [390, 844], at = DARK, station = HERE, sensor = "plain", cam = working, motion = "no-preference" } = {}) {
+    const context = await browser.newContext({
+      viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 2, hasTouch: true,
+      locale: "en-US", timezoneId: "America/New_York", reducedMotion: motion, serviceWorkers: "block",
+      ...(engine === "chromium" ? { permissions: ["camera"] } : {}),
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(15000);
+    page.errors = [];
+    page.on("pageerror", (e) => page.errors.push(e.message));
+    await page.clock.setFixedTime(new Date(at));
+    await page.addInitScript(standIns, { station, sensor, cam });
+    await page.goto(target.href, { waitUntil: "load" });
+    await page.evaluate(() => document.fonts.ready);
+    return page;
+  }
+  const open = async (options) => {
+    const page = await visit(options);
+    await tap(page, "#findit-open");
+    await page.locator("#findit[open]").waitFor();
+    return page;
+  };
+  /** On the Moon's screen, the offer to line up answered "Not now". */
+  const finding = async (options, at) => {
+    const page = await open(options);
+    await tap(page, "#fi-moon-Moon");
+    await pose(page, at);
+    if (await page.locator("#fi-no").isVisible()) await tap(page, "#fi-no");
+    await wait(page, 700);
+    return page;
+  };
+
+  try {
+    // ————— 9. the truth —————
+    for (const kind of ["iphone", "android", "android-sideways"]) {
+      const sideways = kind === "android-sideways";
+      const page = await visit({ at: DAWN, size: sideways ? [844, 390] : [390, 844], sensor: kind === "iphone" ? "granted" : "plain" });
+      await page.evaluate(watchCanvas, sideways ? 90 : 0);
+      const worst = await truth(page, kind, sideways, (name) => shot(page, `truth-${kind}-${name}`));
+      say(`truth, ${kind}: ${worst}`);
+      await done(page);
+    }
+    if (process.argv[4] === "truth") continue; // the clause to repeat while working on the tracker or the picture
+
+    // ————— 1. the way there —————
+    for (const size of SIZES) {
+      const name = size.join("x");
+      const page = await open({ size });
+      assert.equal(await text(page, "#fi-title"), "What would you like to find?");
+      assert.equal(await page.evaluate(() => document.activeElement?.id), "fi-title", "focus is not on the heading");
+      assert.equal(await page.evaluate(() => window.__sensors.size), 0, "sensors run before anyone asked");
+      assert.equal(await text(page, "#fi-moon-Moon .fi-name"), "The Moon");
+      await fits(page, `${name} list`);
+      await shot(page, `${name}-1-list`);
+      await redToo(page, `${name} list`);
+      await tap(page, "#fi-moon-Moon");
+      assert(await page.evaluate(() => window.__sensors.size > 0), "the tap on a row did not start the sensors");
+      await fits(page, `${name} starting`);
+      await pose(page, [20, -40]);
+      assert.match(await text(page, ".fi-notice p"), /Can you see the Moon/);
+      await fits(page, `${name} offer`);
+      await shot(page, `${name}-2-offer`);
+      await redToo(page, `${name} offer`);
+      await tap(page, "#fi-no");
+      let az = 20, alt = -40, moves = 0;
+      const seen = new Set();
+      for (; moves < 90; moves++) {
+        await pose(page, [az, alt], 550);
+        const now = await stage(page), w = await words(page);
+        if (now === "found") break;
+        const turn = await page.locator(".fi-arrow").evaluate((e) => Number(/rotate\(([-\d.]+)deg/.exec(e.style.transform)[1]));
+        assert.equal(await arrowShown(page), "1", `${name}: no arrow while "${w}"`);
+        if (now === "far") {
+          const says = /right/.test(w) ? 90 : /left/.test(w) ? -90 : /lower/i.test(w) ? 180 : 0;
+          const off = Math.abs((((turn - says) % 360) + 540) % 360 - 180);
+          assert(off < 30, `${name}: "${w}" but the arrow stands at ${turn}`);
+        }
+        if (!seen.has(now)) {
+          seen.add(now);
+          await fits(page, `${name} ${now}`);
+          await shot(page, `${name}-3-${now}`);
+          await redToo(page, `${name} ${now}`);
+        }
+        const by = /little/i.test(w) ? 5 : 22;
+        if (/right/.test(w)) az += by;
+        else if (/left/.test(w)) az -= by;
+        else if (/higher|raise/i.test(w)) alt += by;
+        else if (/lower/i.test(w)) alt -= by;
+        else assert.fail(`it said "${w}", which moves nobody`);
+      }
+      assert.deepEqual([...seen], ["far", "close"], "far, then close, then found");
+      assert.equal(await words(page), "Look here", "following the words does not arrive");
+      await wait(page, 1100);
+      assert.equal(await arrowShown(page), "0", "the arrow still points after arrival");
+      assert.match(await page.locator(".fi-words").evaluate((e) => getComputedStyle(e).textDecorationLine), /underline/, "arrival needs more than a colour");
+      assert.deepEqual(await page.evaluate(() => window.__buzz), [30], "one buzz on arrival");
+      await fits(page, `${name} found`);
+      await shot(page, `${name}-4-found`);
+      await tap(page, "#fi-red");
+      await wait(page, 200);
+      await onlyRed(page, `${name} found`);
+      await shot(page, `${name}-4-found-red`);
+      await tap(page, "#fi-main");
+      assert.match(await text(page, ".fi-seen"), /You found the Moon/);
+      await fits(page, `${name} list again`);
+      await tap(page, "#fi-close");
+      await gone(page);
+      await stopped(page, `${name} closed`);
+      assert.equal(await page.evaluate(() => document.activeElement?.id), "findit-open", "focus goes back to the door");
+      say(`${name}: the words arrive after ${moves} moves, everything fits, red is only red`);
+      await done(page);
+    }
+
+    // ————— 2. line it up —————
+    for (const size of SIZES) {
+      const name = size.join("x");
+      const page = await open({ size });
+      await tap(page, "#fi-moon-Moon");
+      await pose(page, [20, 52], 800);
+      await tap(page, "#fi-yes");
+      assert.equal((await page.locator(".fi-steps li").allTextContents()).join(" "), "Put the Moon in the middle of the screen, then tap below.");
+      const mid = await page.locator(".fi-cross").boundingBox();
+      assert(Math.abs(mid.x + mid.width / 2 - size[0] / 2) < 1 && Math.abs(mid.y + mid.height / 2 - size[1] / 2) < 1, "the crosshair is not in the middle");
+      assert.equal(await page.locator(".fi-arrow").evaluate((e) => getComputedStyle(e).opacity), "0", "the arrow lies on the crosshair");
+      await fits(page, `${name} line up`);
+      await shot(page, `${name}-5-line`);
+      await redToo(page, `${name} line up`);
+      await tap(page, "#fi-main");
+      assert.match(await words(page), /surely the Moon/);
+      assert.equal(await text(page, "#fi-main"), "Yes, that is the Moon");
+      // The second half of a double tap is not a second opinion.
+      await page.locator("#fi-main").dispatchEvent("click");
+      assert.equal(await page.locator("#findit").getAttribute("data-screen"), "line", "a bounce was taken for a yes");
+      await fits(page, `${name} too far`);
+      await shot(page, `${name}-6-too-far`);
+      await wait(page, 750);
+      await tap(page, "#fi-main");
+      assert.equal(await text(page, ".fi-notice p"), "Lined up. The arrow and the picture will follow.");
+      await wait(page, 700);
+      assert.equal(await stage(page), "found", "lined up on it, and not found");
+      await fits(page, `${name} lined up`);
+      await shot(page, `${name}-7-lined`);
+      // The correction carries: from here the phone turned 60 degrees right.
+      await pose(page, [80, 52], 900);
+      assert.equal(await words(page), "Turn left");
+      // A sensor gap breaks it. It says so, and never shows it as good.
+      await page.evaluate(() => { window.__pose = null; });
+      await wait(page, 1300);
+      await pose(page, [20, 52], 800);
+      await until(page, ".fi-notice p", /The line-up was lost. Do it again\?/);
+      assert.notEqual(await stage(page), "found", "a lost line-up is still believed");
+      await fits(page, `${name} lost`);
+      await shot(page, `${name}-8-lost`);
+      await tap(page, "#fi-yes");
+      await pose(page, [MOON[0] + 12, MOON[1]], 900);
+      await tap(page, "#fi-main");
+      assert.match(await text(page, ".fi-notice p"), /^Lined up/, "a plain line-up works at the first tap");
+      await done(page);
+    }
+    {
+      // Aimed at the feet there is nothing to be sure about: say what to do.
+      const page = await finding({ size: [320, 568] }, [20, -60]);
+      await tap(page, "#fi-line");
+      await tap(page, "#fi-main");
+      assert.match(await words(page), /points at the ground/);
+      assert.equal(await text(page, "#fi-main"), "It is in the middle", "it asks whether the ground is the Moon");
+      await fits(page, "aimed at the ground");
+      await shot(page, "line-ground");
+      await pose(page, MOON, 1200);
+      await tap(page, "#fi-main");
+      assert.match(await text(page, ".fi-notice p"), /^Lined up/);
+      await done(page);
+    }
+    {
+      // A choice of lights, and "Not now" for good.
+      const page = await open({ at: DAWN, size: [320, 568] });
+      await tap(page, "#fi-planet-Mars");
+      await pose(page, [100, 20]);
+      await tap(page, "#fi-line");
+      const all = new Set([await page.locator(".fi-steps").textContent()]);
+      assert.match(await text(page, "#fi-other"), /^Use .* instead$/);
+      await fits(page, "a choice of lights");
+      await shot(page, "line-choice");
+      await redToo(page, "a choice of lights");
+      for (let i = 0; i < 3; i++) { await tap(page, "#fi-other"); all.add(await page.locator(".fi-steps").textContent()); }
+      assert.equal(all.size, 4, `three lights and Mars itself: ${[...all]}`);
+      await tap(page, "#fi-line");
+      assert(!(await page.locator(".fi-notice").isVisible()), "it asks again after Not now");
+      await tap(page, "#fi-close");
+      await tap(page, "#fi-planet-Jupiter");
+      await wait(page, 400);
+      assert(!(await page.locator(".fi-notice").isVisible()), "it asks again for the next thing");
+      await done(page);
+    }
+    {
+      // A compass that owns up to being poor: the arrow stays, the picture does not come.
+      const page = await open({ sensor: "granted", size: [320, 568] });
+      await page.evaluate(() => { window.__bad = true; window.__flat = 12; });
+      await tap(page, "#fi-moon-Moon");
+      assert(await page.evaluate(() => window.__askedInTap), "permission was not asked inside the tap");
+      await pose(page, [MOON[0] - 32, MOON[1]], 1800);
+      assert.equal(await text(page, ".fi-notice p"), "Your phone’s compass is unsure. Move away from metal, or line it up.");
+      assert.equal(await arrowShown(page), "1");
+      await fits(page, "unsure");
+      await shot(page, "unsure");
+      await pose(page, MOON, 1200);
+      assert.equal(await words(page), "Look around here");
+      assert.match(await text(page, ".fi-hint"), /should be somewhere near here/, "unsure, and it claims to know");
+      const bright = await page.locator(".fi-sky").evaluate((c) =>
+        c.getContext("2d").getImageData(0, 0, c.width, c.height).data.reduce((n, v, i) => n + (i % 4 === 0 && v > 120 ? 1 : 0), 0));
+      assert.equal(bright, 0, "an unsure compass still puts lights on the sky");
+      await shot(page, "unsure-found");
+      await redToo(page, "unsure and near");
+      await tap(page, "#fi-line");
+      await tap(page, "#fi-main");
+      await wait(page, 700);
+      assert.equal(await words(page), "Look here");
+      await done(page);
+    }
+    say("line-up: too far, meant, carried, lost and done again; choices; unsure keeps the arrow and no picture");
+
+    // ————— 3. the camera —————
+    for (const size of SIZES) {
+      const name = size.join("x");
+      const page = await finding({ size }, [MOON[0] - 24, MOON[1]]);
+      assert.equal(await page.evaluate(() => window.__camAsk === undefined), true, "the camera was asked for before the viewer asked");
+      // Red from before the first frame, through the start, and after.
+      await tap(page, "#fi-red");
+      await page.evaluate(() => { window.__camGate = new Promise((r) => { window.__camGo = r; }); });
+      await tap(page, "#fi-camera");
+      assert.equal(await text(page, ".fi-notice p"), "The camera picture stays on this phone. It is not recorded.");
+      await onlyRed(page, `${name} camera starting`);
+      await page.evaluate(() => window.__camGo());
+      for (let i = 0; i < 5; i++) await onlyRed(page, `${name} camera, moment ${i}`);
+      await page.locator("#findit.cam").waitFor();
+      await wait(page, 400);
+      const lit = await onlyRed(page, `${name} camera on`);
+      assert(lit > 0.15, `${name}: the camera picture is not there to be reddened (${lit})`);
+      assert.equal(await page.evaluate(() => window.__camAsk.audio), false, "it asked for sound");
+      await fits(page, `${name} camera`);
+      await shot(page, `${name}-9-camera-red`);
+      await tap(page, "#fi-red");
+      await wait(page, 150);
+      await shot(page, `${name}-9-camera`);
+      await until(page, ".fi-notice p", /camera shows little/);
+      await fits(page, `${name} camera in the dark`);
+      await tap(page, "#fi-yes");
+      assert.deepEqual(await page.evaluate(() => window.__tracks.map((t) => t.readyState)), ["ended"], "turned off, and still running");
+      assert.equal(await page.locator("#fi-camera").getAttribute("aria-pressed"), "false");
+      // Closed while it was still starting: a late yes must not turn it on.
+      await page.evaluate(() => { window.__camGate = new Promise((r) => { window.__camGo = r; }); });
+      await tap(page, "#fi-camera");
+      assert(!(await page.locator(".fi-notice").isVisible()), "explained more than once");
+      await page.keyboard.press("Escape");
+      await gone(page);
+      await page.evaluate(() => window.__camGo());
+      await wait(page, 500);
+      await stopped(page, `${name} closed while the camera started`);
+      await done(page);
+    }
+    for (const [cam, line] of [["denied", /was not allowed/], ["missing", /No camera/]]) {
+      const page = await finding({ cam, size: [320, 568] }, [MOON[0] - 24, MOON[1]]);
+      await tap(page, "#fi-camera");
+      await until(page, ".fi-notice p", line);
+      assert.equal(await page.locator("#fi-camera").getAttribute("aria-pressed"), "false");
+      assert.equal(await stage(page), "close", "a refused camera must cost nothing");
+      await fits(page, `camera ${cam}`);
+      await shot(page, `camera-${cam}`);
+      await done(page);
+    }
+    say("camera: off until asked, explained once, only red in red light, ended every time, a refusal costs nothing");
+
+    // ————— 4. no sensors —————
+    for (const [sensor, title] of [["denied", /not allowed/], ["none", /No compass/], ["plain", /quiet/]]) {
+      for (const size of [[320, 568], [844, 390]]) {
+        const page = await open({ size, sensor });
+        await tap(page, "#fi-moon-Moon");
+        await until(page, ".fi-words", title);
+        assert.match(await text(page, ".fi-hint"), /South, high in the sky/, "the words are what is left, so they must be there");
+        assert.equal(await arrowShown(page), "0", `${sensor}: an arrow with nothing behind it`);
+        assert.match(await page.locator(".fi-status").textContent(), title);
+        await fits(page, `sensor ${sensor}`);
+        await shot(page, `sensor-${sensor}-${size[0]}`);
+        await redToo(page, `sensor ${sensor}`);
+        await tap(page, "#fi-main");
+        assert.match(await text(page, ".fi-seen"), /You found/);
+        await done(page);
+      }
+    }
+    say("motion refused, no compass and silence each say so and keep the words");
+
+    // ————— 5. every way out —————
+    {
+      const page = await finding({}, [MOON[0] - 24, MOON[1]]);
+      const away = {
+        hidden: () => page.evaluate(() => window.__hidden(true)),
+        pagehide: () => page.evaluate(() => { window.dispatchEvent(new Event("pagehide")); }),
+      };
+      for (const [how, go] of Object.entries(away)) {
+        await tap(page, "#fi-camera");
+        await page.locator("#findit.cam").waitFor();
+        await go();
+        await stopped(page, how);
+        await page.evaluate(() => window.__hidden(false));
+        await wait(page, 300);
+        await stopped(page, `${how}, and back`);
+        assert.equal(await text(page, "#fi-main"), "Start again");
+        await fits(page, how);
+        await shot(page, `paused-${how}`);
+        await tap(page, "#fi-main");
+        await page.waitForFunction(() => window.__sensors.size > 0 && document.getElementById("findit").dataset.stage === "close");
+      }
+      await tap(page, "#fi-camera");
+      await page.locator("#findit.cam").waitFor();
+      await tap(page, "#fi-close");
+      assert.equal(await text(page, "#fi-title"), "What would you like to find?", "Back goes to the list");
+      assert(await page.evaluate(() => window.__tracks.every((t) => t.readyState === "ended")), "the camera runs behind the list");
+      await page.keyboard.press("Escape");
+      await gone(page);
+      await stopped(page, "Escape");
+      // And it opens again as new.
+      await tap(page, "#findit-open");
+      await tap(page, "#fi-moon-Moon");
+      await page.waitForFunction(() => document.getElementById("findit").dataset.stage === "close");
+      await done(page);
+      say("a hidden page, pagehide, Back and Escape stop everything; coming back asks for a tap");
+    }
+
+    // ————— 6. by day, and a guessed place —————
+    for (const size of SIZES) {
+      const page = await finding({ at: DAY, size }, [DAY_MOON[0] + 24, DAY_MOON[1]]);
+      assert.equal(await stage(page), "close");
+      await shot(page, `day-${size[0]}-moon`);
+      await pose(page, [SUN[0] - 18, SUN[1]], 1200);
+      assert.equal(await text(page, ".fi-notice p"), "The Sun is close to here. Do not look at it.");
+      assert.match(await page.locator(".fi-status").textContent(), /The Sun is close/);
+      await fits(page, "the Sun");
+      await shot(page, `day-${size[0]}-sun`);
+      await redToo(page, "the Sun");
+      await tap(page, "#fi-line");
+      assert.equal(await text(page, ".fi-notice p"), "The Sun is close to here. Do not look at it.", "the warning stops while lining up");
+      await fits(page, "the Sun, lining up");
+      await pose(page, [SUN[0] - 40, SUN[1]], 1500);
+      assert(!(await page.locator(".fi-notice").isVisible()), "the warning does not go away");
+      await done(page);
+    }
+    {
+      const page = await open({ at: BARE_DAY, size: [320, 568] });
+      assert.match(await text(page, ".fi-kind"), /Come back when it is dark/);
+      assert.equal(await page.locator(".fi-thing").count(), 0);
+      await fits(page, "nothing by day");
+      await shot(page, "day-nothing");
+      await done(page);
+    }
+    {
+      // No choice made yet: a guess from the time zone, and it says so.
+      const page = await open({ station: null, size: [320, 568] });
+      assert.match(await text(page, ".fi-guess"), /We are guessing you are near New York/);
+      await fits(page, "a guessed place");
+      await page.locator("#fi-place").scrollIntoViewIfNeeded();
+      await shot(page, "guessed");
+      await tap(page, "#fi-place");
+      await gone(page);
+      await stopped(page, "gone to set a place");
+      await done(page);
+    }
+    say("the Sun is warned about at every size; day and a guess are told kindly");
+
+    // ————— 7. over Begin tonight —————
+    {
+      const page = await visit();
+      await tap(page, "#tonight-begin");
+      await tap(page, "#exp-next");
+      await tap(page, "#exp-help");
+      await page.locator("#findit[open]").waitFor();
+      assert(await page.evaluate(() => window.__sensors.size > 0), "with a target, sensors start in the opening tap");
+      const name = await text(page, "#fi-title");
+      await tap(page, "#fi-red");
+      await page.keyboard.press("Escape");
+      await gone(page);
+      await stopped(page, "Escape over the walk");
+      assert(await page.locator("#experience[open]").isVisible(), "Escape took the walk away too");
+      assert.equal(await page.locator("#exp-red").getAttribute("aria-pressed"), "true", "the red light did not come back with the viewer");
+      await page.waitForFunction(() => document.activeElement?.id === "exp-help");
+      await tap(page, "#exp-help");
+      assert.equal(await page.locator("#fi-red").getAttribute("aria-pressed"), "true", "the red light did not go along");
+      await wait(page, 100);
+      await onlyRed(page, "over the walk");
+      await tap(page, "#fi-main");
+      await gone(page);
+      await page.locator(".exp-verse").waitFor();
+      assert.equal(await text(page, "#exp-title"), name, "seeing it leads on to its story, one step and no further");
+      say("over the walk: it closes alone, answers once, and carries the red light both ways");
+      await done(page);
+    }
+
+    // ————— 8. quiet, steady, calm —————
+    {
+      const page = await finding({}, [MOON[0], MOON[1] - 27]);
+      const count = await page.evaluate(async ([az, alt]) => {
+        const screen = document.getElementById("findit");
+        let spoken = 0, flips = 0;
+        const a = new MutationObserver((l) => { spoken += l.length; });
+        a.observe(document.querySelector(".fi-status"), { childList: true, characterData: true, subtree: true });
+        let was = screen.dataset.stage;
+        // A hand shaking two degrees about the edge of "close".
+        for (let i = 0; i < 24; i++) {
+          window.__pose = [az, alt + (i % 2 ? 2 : -2)];
+          await new Promise((r) => setTimeout(r, 170));
+          if (screen.dataset.stage !== was) { was = screen.dataset.stage; flips++; }
+        }
+        a.disconnect();
+        return { spoken, flips };
+      }, [MOON[0], MOON[1] - 25]);
+      assert(count.spoken <= 3, `the spoken line chattered: ${count.spoken} changes in four seconds`);
+      assert.equal(count.flips, 1, `at its edge it changed ${count.flips} times`);
+      await done(page);
+      const calm = await finding({ motion: "reduce" }, [MOON[0] - 100, 30]);
+      const pace = await calm.evaluate(async () => {
+        let n = 0;
+        const o = new MutationObserver(() => { n++; });
+        o.observe(document.querySelector(".fi-words"), { childList: true, characterData: true, subtree: true });
+        const before = window.__frames.asked, began = performance.now();
+        for (let i = 0; i < 40; i++) { window.__pose = [window.__pose[0] + 5, 30]; await new Promise((r) => setTimeout(r, 100)); }
+        o.disconnect();
+        return { moves: n, frames: window.__frames.asked - before, seconds: (performance.now() - began) / 1000 };
+      });
+      // Four seconds of sweeping, or longer on a busy machine: the pace is the promise.
+      assert(pace.frames <= pace.seconds + 2, `less motion, and still ${pace.frames} frames in ${pace.seconds.toFixed(1)} seconds`);
+      assert(pace.moves >= 1, "less motion must not mean no guidance");
+      await pose(calm, [MOON[0] + 60, MOON[1]], 2500);
+      assert.match(await words(calm), /left/, "the arrow is of no use with less motion");
+      say("quiet, steady at an edge, and one step a second for less motion");
+      await done(calm);
+    }
+  } finally {
+    await browser.close();
+  }
+}
+console.log("findit: all good");

@@ -3,9 +3,12 @@
 //   1. every screen of the walk at four sizes, by night and in red: nothing
 //      clipped, nothing sideways, text and targets over the floors, and no
 //      blue or white pixel anywhere in red mode, focus ring included;
-//   2. the finder: a phone that only follows the words must arrive at "Look
-//      here"; refusal, no compass and silence each say so and keep the words;
-//   3. sensors stop on leaving, on closing and when the page is hidden;
+//   2. "Help me find it" opens Find it (DEC-074) on that very thing and in the
+//      same light; "I see it" goes on to the story, any other way out comes
+//      back to the same screen, and the light chosen there comes back too;
+//   3. the other three doors to Find it: always on Stargazer, and beside a
+//      planet or a pattern only while it is well up in a dark sky, live. Each
+//      gets its focus back. Find it itself is driven by its own script;
 //   4. read aloud is off until asked for, and is cancelled by every step,
 //      by hiding and by closing;
 //   5. by day the walk can be looked through but the finder is not offered,
@@ -84,7 +87,7 @@ function standIns({ station, sensor }) {
   };
 }
 
-async function open(browser, { size = [390, 844], at = DARK, station = HERE, sensor = "plain", motion = "reduce", zone = "America/New_York", place = null } = {}) {
+async function open(browser, { begin = true, size = [390, 844], at = DARK, station = HERE, sensor = "plain", motion = "reduce", zone = "America/New_York", place = null } = {}) {
   const context = await browser.newContext({
     viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 2, hasTouch: true,
     locale: "en-US", timezoneId: zone, reducedMotion: motion, serviceWorkers: "block",
@@ -105,8 +108,10 @@ async function open(browser, { size = [390, 844], at = DARK, station = HERE, sen
   }
   await page.goto(target.href, { waitUntil: "load" });
   if (place !== null) await page.locator("#guess-locate").click();
-  await page.locator("#tonight-begin").click();
-  await page.locator("#experience[open]").waitFor();
+  if (begin) {
+    await page.locator("#tonight-begin").click();
+    await page.locator("#experience[open]").waitFor();
+  }
   await page.evaluate(() => document.fonts.ready);
   return page;
 }
@@ -117,6 +122,18 @@ const done = async (page) => {
 const text = (page, sel) => page.locator(sel).innerText();
 const settle = (page) => page.evaluate(() => new Promise((r) => setTimeout(r, 120)));
 const sensors = (page) => page.evaluate(() => window.__sensors.size);
+const focused = (page) => page.evaluate(() => document.activeElement?.id);
+const pressed = async (page, sel) => await page.locator(sel).getAttribute("aria-pressed") === "true";
+/** Find it is up, over whatever opened it, on the thing named. */
+async function lookingFor(page, title, where) {
+  await page.locator("#findit[open]").waitFor();
+  assert.equal(await text(page, "#fi-title"), title, `${where}: Find it is looking for something else`);
+}
+async function foundOut(page, where) {
+  await page.locator("#findit").waitFor({ state: "hidden" });
+  await settle(page);
+  assert.equal(await sensors(page), 0, `${where}: sensors still run after Find it has closed`);
+}
 const voice = (page) => page.evaluate(() => ({ ...window.__voice }));
 
 /** What must be true of every screen at every size. */
@@ -300,98 +317,155 @@ for (const engine of ["chromium", "webkit"]) {
       await done(page);
     }
 
-    // ————— 2 and 3. the finder —————
+    // ————— 2. help me find it, and back —————
     for (const size of SIZES) {
+      const at = `${engine} ${size.join("x")}`;
       const page = await open(browser, { size, sensor: "granted" });
       await page.locator("#exp-next").click();
-      const where = await text(page, ".exp-where");
+      const [name, count] = [await text(page, "#exp-title"), await text(page, ".exp-count")];
       assert.equal(await sensors(page), 0, "sensors run before anyone asked");
-      await page.locator("#exp-help").click();
-      await page.waitForFunction(() => window.__sensors.size > 0);
-      assert.match(await text(page, ".exp-turn"), /Starting/);
-      await fits(page, "finder starting");
-      let az = 10, alt = 80, words = "", moves = 0;
-      const announced = new Set();
-      for (; moves < 60; moves++) {
-        await page.evaluate(([a, h]) => window.__hold(a, h), [az, alt]);
-        words = await text(page, ".exp-turn");
-        announced.add(await page.locator(".exp-status").textContent());
-        if (moves === 0) {
-          await fits(page, "finder guiding");
-          await shot(page, `${size.join("x")}-finder`);
-        }
-        if (words === "Look here") break;
-        const by = /little/i.test(words) ? 9 : 24;
-        if (/right/.test(words)) az += by;
-        else if (/left/.test(words)) az -= by;
-        else if (/higher|raise/i.test(words)) alt += by;
-        else if (/lower/i.test(words)) alt -= by;
-        else assert.fail(`the finder said "${words}", which moves nobody`);
-      }
-      assert.equal(words, "Look here", "following the words does not arrive");
-      await settle(page);
-      assert(await page.locator(".exp-arrow .dot").isVisible(), "arrival needs a shape, not only a colour");
-      assert(!(await page.locator(".exp-arrow .arrow").isVisible()), "the arrow still points after arrival");
-      assert.match(await text(page, ".exp-finder .exp-note"), /off.*Search the sky all around/);
-      assert.equal(await text(page, ".exp-finder .exp-where"), where, "the words must stay beside the arrow");
-      await fits(page, "finder near");
-      await shot(page, `${size.join("x")}-near`);
       await page.locator("#exp-red").click();
-      await settle(page);
-      await onlyRed(page, "finder near");
-      await shot(page, `${size.join("x")}-near-red`);
-      // The spoken line: polite, and far quieter than the sensor.
-      assert.equal(await page.locator(".exp-status").getAttribute("role"), "status");
-      const changes = await page.evaluate(async ([a, h]) => {
-        let n = 0;
-        const seen = new MutationObserver((l) => { n += l.length; });
-        seen.observe(document.querySelector(".exp-status"), { childList: true, characterData: true, subtree: true });
-        for (let i = 0; i < 6; i++) await window.__hold(a + (i % 2) * 50, h);
-        seen.disconnect();
-        return n;
-      }, [az, alt]);
-      assert(changes <= 2, `the status line chattered: ${changes} changes in about two and a half seconds`);
-
-      assert.equal(await text(page, "#exp-next"), "I see it");
-      await page.locator("#exp-next").click();
-      assert.equal(await sensors(page), 0, "sensors still run after the stop is left");
-      assert(await page.locator(".exp-verse").isVisible(), "seeing it leads to its story");
-      await page.locator("#exp-back").click();
       await page.locator("#exp-help").click();
+      await lookingFor(page, name, at);
       await page.waitForFunction(() => window.__sensors.size > 0);
-      await page.locator("#exp-back").click();
-      assert.equal(await sensors(page), 0, "sensors still run after Back");
-      assert.equal(await page.evaluate(() => document.activeElement?.id), "exp-help", "Back returns to the finder's button");
+      assert(await pressed(page, "#fi-red"), `${at}: Find it opened out of the red light`);
+      await onlyRed(page, `${at}: Find it from the walk`);
+      await shot(page, `${size.join("x")}-help-red`);
+      // Not found: the same screen, in the light chosen there.
+      await page.locator("#fi-red").click();
+      await page.locator("#fi-close").click();
+      await foundOut(page, at);
+      assert(!await pressed(page, "#exp-red"), `${at}: the light chosen in Find it was lost`);
+      assert.deepEqual([await text(page, "#exp-title"), await text(page, ".exp-count")], [name, count], `${at}: closing Find it lost the place`);
+      assert.equal(await focused(page), "exp-help", `${at}: closing Find it gives focus back to its button`);
+      await fits(page, `${at}: back from Find it`);
+      // Escape closes the top screen only.
       await page.locator("#exp-help").click();
-      await page.waitForFunction(() => window.__sensors.size > 0);
-      await page.evaluate(() => window.__hidden(true));
-      assert.equal(await sensors(page), 0, "sensors still run on a hidden page");
-      await page.evaluate(() => window.__hidden(false));
-      assert(await page.locator("#exp-help").isVisible(), "a hidden page returns to the same stop");
-      await page.locator("#exp-help").click();
-      await page.waitForFunction(() => window.__sensors.size > 0);
+      await lookingFor(page, name, at);
+      await page.locator("#fi-red").click();
       await page.keyboard.press("Escape");
-      await page.locator("#experience").waitFor({ state: "hidden" });
-      await page.waitForFunction(() => window.__sensors.size === 0);
-      say(`${size.join("x")}: the finder's words arrive after ${moves} moves; sensors stop every way out`);
+      await foundOut(page, `${at} Escape`);
+      assert(await page.locator("#exp-help").isVisible(), `${at}: Escape closed the walk as well`);
+      assert.equal(await focused(page), "exp-help");
+      assert(await pressed(page, "#exp-red"), `${at}: red light did not come back`);
+      // Found: on to its story.
+      await page.locator("#exp-help").click();
+      await lookingFor(page, name, at);
+      await page.locator("#fi-main").click();
+      await foundOut(page, `${at} found`);
+      assert(await page.locator(".exp-verse").isVisible(), `${at}: seeing it leads to its story`);
+      assert.deepEqual([await text(page, "#exp-title"), await text(page, ".exp-count")], [name, count]);
+      assert.equal(await focused(page), "exp-title");
+      assert(await pressed(page, "#exp-red"));
+      await onlyRed(page, `${at}: the story after Find it`);
       await done(page);
     }
-    for (const [sensor, title] of [["denied", /not allowed/], ["none", /No compass/], ["plain", /quiet/]]) {
+    for (const sensor of ["denied", "none", "plain"]) {
       const page = await open(browser, { size: [320, 568], sensor });
       await page.locator("#exp-next").click();
       const where = await text(page, ".exp-where");
       await page.locator("#exp-help").click();
-      await page.waitForFunction((t) => new RegExp(t).test(document.querySelector(".exp-turn").textContent), title.source);
-      assert(!(await page.locator(".exp-arrow").isVisible()), `${sensor}: an arrow with nothing behind it`);
-      assert.equal(await text(page, ".exp-finder .exp-where"), where);
-      assert.match(await page.locator(".exp-status").textContent(), title);
-      await fits(page, `finder ${sensor}`);
-      await shot(page, `finder-${sensor}`);
+      await page.locator("#fi-close").click();
+      await foundOut(page, sensor);
+      assert.equal(await text(page, ".exp-where"), where, `${sensor}: the words must be there without the compass`);
       await page.locator("#exp-next").click();
-      assert(await page.locator(".exp-verse").isVisible(), `${sensor}: the walk goes on without the finder`);
+      assert(await page.locator(".exp-verse").isVisible(), `${sensor}: the walk goes on without the compass`);
       await done(page);
     }
-    say("refusal, no compass and silence each say so and keep the words");
+    say("Help me find it: found goes on to the story, anything else comes back; the light goes both ways");
+
+    // ————— 3. the other doors —————
+    for (const size of SIZES) {
+      const at = `${engine} ${size.join("x")}`;
+      const EVENING = "2026-12-04T01:00:00.000Z";
+      const page = await open(browser, { begin: false, size, at: EVENING, sensor: "granted", station: { lat: 41.88, lon: -87.63, tz: "America/Chicago" } });
+      const top = await page.evaluate(() => ["#tonight-begin", "#findit-open", "#sky"].map((s) => document.querySelector(s).getBoundingClientRect()).map((r) => [r.top, r.bottom, r.height, r.left, r.right]));
+      const [go, find, dial] = top;
+      assert(go[2] >= 48 && find[2] >= 48, `${at}: a door under 48px`);
+      assert.equal(Math.round(go[0]), Math.round(find[0]), `${at}: the two doors must share a row, or the dial is pushed down`);
+      assert(find[1] <= dial[0] + 1 && find[4] <= size[0] && find[3] >= go[4] + 6, `${at}: the doors collide`);
+      if (size[0] === 390) assert(dial[0] <= 330, `${at}: the dial starts at ${dial[0]}px`);
+      await page.locator("#findit-open").click();
+      await page.locator("#findit[open]").waitFor();
+      assert.equal(await sensors(page), 0, `${at}: a list needs no sensors`);
+      assert.match(await text(page, "#findit"), /Saturn/);
+      await page.locator("#fi-close").click();
+      await foundOut(page, at);
+      assert.equal(await focused(page), "findit-open", `${at}: focus did not come back to Find something`);
+
+      await page.locator("#tab-planets").click();
+      const saturn = page.locator('[data-find="Saturn"]');
+      if (!await saturn.isVisible()) await page.locator('.pbtn[data-planet="Saturn"]').click();
+      assert.match(await text(page, "#planet-detail-saturn .pvis"), /Up now and the sky is dark/);
+      const box = await saturn.boundingBox();
+      assert(box.height >= 48 && box.width >= 48, `${at}: Find it is ${box.width}x${box.height}`);
+      await saturn.click();
+      await lookingFor(page, "Saturn", at);
+      await page.locator("#fi-close").click();
+      await foundOut(page, at);
+      assert.equal(await page.evaluate(() => document.activeElement?.dataset?.find), "Saturn", `${at}: focus did not come back to Saturn's door`);
+      // Venus is down: the sentence is there, and the door is not.
+      await page.locator('.pbtn[data-planet="Venus"]').click();
+      assert.match(await text(page, "#planet-detail-venus .pvis"), /Below the horizon/);
+      assert(!await page.locator('[data-find="Venus"]').isVisible(), `${at}: a door to a planet that is down`);
+      await page.locator('.pbtn[data-planet="Saturn"]').click();
+
+      await page.locator("#tab-constellations").click();
+      const door = page.locator("#chart-find");
+      const name = await door.getAttribute("data-find");
+      assert.match(await text(page, "#chart-vis"), /Up now and the sky is dark/);
+      await door.click();
+      await page.locator("#findit[open]").waitFor();
+      await page.waitForFunction(() => window.__sensors.size > 0);
+      await page.locator("#fi-close").click();
+      await foundOut(page, at);
+      assert.equal(await focused(page), "chart-find", `${at}: focus did not come back to ${name}'s door`);
+
+      // A held clock and a moved one show another sky.
+      const shut = async (why) => {
+        await page.locator("#tab-planets").click();
+        assert(!await saturn.isVisible(), `${at}: Find it is offered ${why}`);
+        await page.locator("#tab-constellations").click();
+        assert(!await door.isVisible(), `${at}: Find it is offered for a pattern ${why}`);
+        await page.locator("#tab-day4").click();
+      };
+      await page.locator("#tab-day4").click();
+      await page.locator("#freeze").click();
+      await shut("on a held clock");
+      await page.locator("#now").click();
+      await page.locator("#tab-planets").click();
+      assert(await saturn.isVisible(), `${at}: the door did not come back with the present`);
+      await page.locator("#tab-day4").click();
+      await page.locator("#steppers button").last().click();
+      await shut("for another hour");
+      await done(page);
+    }
+    {
+      const page = await open(browser, { begin: false, at: NOON });
+      for (const tab of ["#tab-planets", "#tab-constellations"]) {
+        await page.locator(tab).click();
+        assert.equal(await page.locator(".finddoor:visible").count(), 0, "a door to a thing in daylight");
+      }
+      await done(page);
+      // "Set my location" inside Find it must reach the page under the walk.
+      const lost = await open(browser, { station: null, sensor: "granted" });
+      await lost.locator("#exp-next").click();
+      await lost.locator("#exp-help").click();
+      await lost.evaluate(() => window.__hold(0, 40));
+      await lost.locator("#fi-yes", { hasText: /Set my location|Yes, line it up/ }).waitFor();
+      if (/line/.test(await text(lost, "#fi-yes"))) await lost.locator("#fi-no").click();
+      await lost.locator("#fi-yes", { hasText: "Set my location" }).click();
+      await lost.locator("#experience").waitFor({ state: "hidden" });
+      await lost.waitForFunction(() => document.activeElement?.id === "city-in");
+      await done(lost);
+      const unknown = await open(browser, { begin: false, station: null, zone: "UTC" });
+      for (const tab of ["#tab-planets", "#tab-constellations"]) {
+        await unknown.locator(tab).click();
+        assert.equal(await unknown.locator(".finddoor:visible").count(), 0, "a door in a sky over nobody");
+      }
+      await done(unknown);
+    }
+    say("three more doors: open only to what is up, dark and live, and each gets its focus back");
 
     // ————— 4. the voice —————
     {
@@ -410,6 +484,12 @@ for (const engine of ["chromium", "webkit"]) {
         assert.equal(after.said[before.said.length], await text(page, "#exp-title"), "the new step is read from its title");
         assert.equal(after.queue, after.said.length - before.said.length, "old words are still queued");
       }
+      // Quiet while Find it is up, and the words again on the way back.
+      while (await page.locator("#exp-help").count() === 0) await page.locator("#exp-back").click();
+      await page.locator("#exp-help").click();
+      assert.equal((await voice(page)).queue, 0, "it talks over Find it");
+      await page.locator("#fi-close").click();
+      await page.waitForFunction(() => window.__voice.queue > 0);
       await page.evaluate(() => window.__hidden(true));
       assert.equal((await voice(page)).queue, 0, "a hidden page is still talking");
       await page.evaluate(() => window.__hidden(false));
@@ -541,6 +621,21 @@ for (const engine of ["chromium", "webkit"]) {
       await open2.waitForFunction((w) => document.querySelector(".exp-where").textContent !== w, before);
       await done(open2);
 
+      // The walk waits under Find it, and catches up on the way out.
+      const under = await open(browser, { at: evening, station: CHICAGO, sensor: "granted" });
+      await find(under, "Saturn");
+      await under.locator("#exp-help").click();
+      await lookingFor(under, "Saturn", "an hour in Find it");
+      await still(under);
+      await under.clock.setFixedTime(new Date("2026-12-04T09:00:00.000Z"));
+      await under.waitForTimeout(1300);
+      assert.equal(await under.evaluate(() => window.__stirs), 0, "the walk stirs under Find it");
+      await under.locator("#fi-close").click();
+      await under.locator(".exp-why").waitFor();
+      assert.match(await text(under, ".exp-why"), /Saturn can no longer be seen well/);
+      assert.equal(await active(under), "exp-title");
+      await done(under);
+
       // A step taken late is a step into the sky of that minute.
       const late = await open(browser, { at: evening, station: CHICAGO });
       await late.evaluate(() => { window.setInterval = () => 0; });
@@ -564,11 +659,11 @@ for (const engine of ["chromium", "webkit"]) {
         await moved.evaluate(() => window.__answer());
         if (finding) {
           await moved.waitForTimeout(1500);
-          assert.equal(await sensors(moved) > 0, true, "the finder stopped though its target is still up");
-          assert.match(await text(moved, ".exp-finding"), /Saturn/);
-          const words = await text(moved, ".exp-where");
-          await moved.locator("#exp-back").click();
-          assert.equal(await text(moved, ".exp-find .exp-where"), words, "the finder and the walk give two directions");
+          assert.equal(await sensors(moved) > 0, true, "Find it stopped though its target is still up");
+          await lookingFor(moved, "Saturn", "a late location");
+          await moved.locator("#fi-close").click();
+          await foundOut(moved, "a late location");
+          assert.equal(await text(moved, "#exp-title"), "Saturn");
           for (let i = 0; i < 6 && await moved.locator("#exp-back").count() > 0; i++) await moved.locator("#exp-back").click();
         } else {
           await moved.waitForFunction(() => !/guessing/.test(document.querySelector(".exp-place").textContent));

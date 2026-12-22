@@ -691,16 +691,12 @@ function dialClock(hours: number): string {
   return `${h % 12 === 0 ? 12 : h % 12}:${String(minutes % 60).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
 }
 
-/**
- * Whether the band's span belongs to the day after the displayed one. Once the
- * sun has set the band already shows the daylight to come (engine/frame.ts),
- * and calling that "today" would give the wrong day's times.
- */
+/** Once the sun has set, the band shows the daylight to come: the next day's. */
 export function darkenedNextDay(at: number, lat: number, lon: number): boolean {
   return safely(() => {
     const { sun } = frame(at, lat, lon);
     const span = passionHours(sun.dayRiseUnixMillis, sun.daySetUnixMillis);
-    return span !== null && civilDayKey(span.fromUnixMillis) > civilDayKey(at);
+    return span !== null && span.fromUnixMillis > at && civilDayKey(span.fromUnixMillis) !== civilDayKey(at);
   }, false);
 }
 
@@ -716,9 +712,8 @@ export function darkenedWords(
   travelled: boolean,
   nextDay = false,
 ): string {
-  // No sunrise is a fact about the displayed day itself.
-  const ahead = nextDay && passion !== null;
-  const day = travelled ? (ahead ? "On the day after the date shown" : "On the date shown") : ahead ? "Tomorrow" : "Today";
+  const next = nextDay && passion !== null;
+  const day = travelled ? `On the ${next ? "day after the " : ""}date shown` : next ? "Tomorrow" : "Today";
   if (passion === null) {
     return `${day} in ${place} the sun does not both rise and set, so there is no sunrise to count the hours from.`;
   }

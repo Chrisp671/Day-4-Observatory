@@ -89,7 +89,16 @@ for (const engine of [chromium, webkit]) {
         assert.match(await el("#ks-place-help").innerText(), /Keep typing/);
         await el("#ks-place").fill("76133");
         assert.match(await el("#ks-place-help").innerText(), /Looking up/);
+        // It may arrive while the dialog is closed: opening it again must ask again.
+        const shut = name === "webkit";
+        if (shut) await el(".ks-close").click();
         await arrive();
+        if (shut) {
+          await page.waitForLoadState("networkidle");
+          await page.waitForTimeout(500);
+          await page.locator("#keepsake-open").evaluate((b) => b.click());
+          assert.equal(await el("#ks-place").inputValue(), "76133", "the words are kept");
+        }
         await page.locator(".ks-hits button", { hasText: "Fort Worth, Texas, US 76133" }).waitFor({ timeout: 8000 });
         await el("#ks-place").fill("00000");
         assert.match(await el("#ks-place-help").innerText(), /No US ZIP code 00000/);

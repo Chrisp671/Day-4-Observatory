@@ -2,9 +2,9 @@
  * Star addresses carried from the catalogue's epoch to another date.
  *
  * The charts give J2000 positions, but sidereal time and the engine's Sun, Moon
- * and planets stand in the equator of the date asked for. Between the two the
- * sky's pole swings about a degree and a half in a century, so a picture of 1900
- * or 2100 that skipped this would set its stars beside the wrong horizon.
+ * and planets stand in the equator and equinox of the date asked for. That frame
+ * precesses about 1.4 degrees a century, so a picture of 1900 or 2100 that
+ * skipped this would set its stars well off beside the planets.
  */
 import { MakeTime, RotateVector, Rotation_EQJ_EQD, Vector } from "astronomy-engine";
 

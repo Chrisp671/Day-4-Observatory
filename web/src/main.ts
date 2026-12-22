@@ -78,6 +78,12 @@ useZone(station.tz);
 let cities: CityIndex | null = null;
 /** The last search's cities, which a pick refers to by index. */
 let cityResults: readonly City[] = [];
+let citiesLost = false;
+/** A list has arrived, or will not: whatever is being typed is asked again. */
+const searchAgain = (): void => {
+  shell.searchAgain();
+  keepsake.searchAgain();
+};
 /** US ZIP codes (DEC-077): fetched once, whole, when a digit is first typed. */
 let zips: ZipState = "loading";
 let zipsAsked = false;
@@ -87,8 +93,7 @@ function wantZips(): void {
   zips = "loading";
   void loadZips().then((list) => {
     zips = list ?? "failed";
-    shell.searchAgain();
-    keepsake.searchAgain();
+    searchAgain();
     // A lost connection is worth another try at the next digit.
     if (list === null) zipsAsked = false;
   });
@@ -482,7 +487,8 @@ const keepsake = mountKeepsake(document, {
     const typed = zipTyped(query);
     const answer = typed === null ? null : (wantZips(), answerZip(typed, zips));
     if (answer !== null) return "city" in answer ? [hitFor(answer.city, answer.zip)] : answer.note;
-    return (cities?.search(query, 6) ?? []).map((c) => hitFor(c));
+    if (cities === null) return citiesLost ? "The city list could not be loaded. Try again later." : "Looking up that place…";
+    return cities.search(query, 6).map((c) => hitFor(c));
   },
 });
 
@@ -628,8 +634,13 @@ void loadCities().then((list) => {
   // No list: the file did not arrive (the app was opened, then the network
   // went) or did not pass its check. Coordinates still name the station and
   // still set it; nothing is broken.
-  if (list === null) return;
+  if (list === null) {
+    citiesLost = true;
+    searchAgain();
+    return;
+  }
   cities = cityIndex(list);
+  searchAgain();
   refine();
   nameStation();
   sayGuess();

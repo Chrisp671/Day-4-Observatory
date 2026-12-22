@@ -579,6 +579,13 @@ export const mountExperience: MountExperience = (doc, host) => {
   }
   const known = (): boolean => placeKnown(host.placeName(), host.guessed());
   const sayStep = (): void => say([...(why === "" ? [] : [why]), ...spoken(step(), plan, host.live(), host.placeName(), host.guessed())]);
+  function nameAloud(hasVoice: boolean): void {
+    aloud.textContent = hasVoice ? "Read aloud" : "No voice here";
+    if (hasVoice) aloud.removeAttribute("aria-label");
+    else aloud.setAttribute("aria-label", NO_VOICE);
+    aloud.title = hasVoice ? "" : NO_VOICE;
+  }
+
   function setAloud(on: boolean): void {
     // Whatever was asked before, this asking replaces it.
     dropVoiceWait?.();
@@ -601,11 +608,13 @@ export const mountExperience: MountExperience = (doc, host) => {
         aloud.setAttribute("aria-pressed", "true");
         return;
       }
-      aloud.textContent = "No voice here";
-      aloud.setAttribute("aria-label", NO_VOICE);
-      aloud.title = NO_VOICE;
+      nameAloud(false);
       status.textContent = NO_VOICE;
       on = false;
+    } else if (on) {
+      // It may have been told there was none, before the device had listed it.
+      nameAloud(true);
+      if (status.textContent === NO_VOICE) status.textContent = "";
     }
     reading = on;
     aloud.setAttribute("aria-pressed", String(on));

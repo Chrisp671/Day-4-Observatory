@@ -456,6 +456,20 @@ for (const engine of ["chromium", "webkit"]) {
         await done(twice);
       }
 
+      // Told there is none, and then the device lists one after all.
+      const slow = await open(browser, { sensor: "granted", voices: "held" });
+      const named = () => slow.locator("#exp-aloud").evaluate((b) => [b.textContent, b.getAttribute("aria-label"), b.title, b.getAttribute("aria-pressed")]);
+      await slow.locator("#exp-aloud").click();
+      await slow.waitForFunction(() => document.querySelector("#exp-aloud").textContent === "No voice here", null, { timeout: 5000 });
+      await slow.evaluate(() => window.__listVoices());
+      await slow.locator("#exp-aloud").click();
+      assert.deepEqual(await named(), ["Read aloud", null, "", "true"], "it speaks while saying it cannot");
+      assert((await voice(slow)).said.length > 0);
+      await slow.locator("#exp-aloud").click();
+      assert.deepEqual(await named(), ["Read aloud", null, "", "false"]);
+      assert.equal((await voice(slow)).queue, 0);
+      await done(slow);
+
       for (const size of [[320, 568], [844, 390]]) {
         const none = await open(browser, { size, sensor: "granted", voices: "away" });
         await none.locator("#exp-aloud").click();

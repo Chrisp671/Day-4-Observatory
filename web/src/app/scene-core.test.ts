@@ -46,11 +46,25 @@ describe("sceneLight", () => {
   it("keeps every scalar in 0..1 and every colour a hex string", () => {
     for (const t of [MIDNIGHT, NOON, NOON + 7 * HOUR]) {
       const l = sceneLight(at(t));
-      for (const v of [l.stars, l.horizonGlow, l.ground, l.axis]) {
+      for (const v of [l.stars, l.horizonGlow, l.ground, l.axis, l.night]) {
         expect(v).toBeGreaterThanOrEqual(0);
         expect(v).toBeLessThanOrEqual(1);
       }
       for (const c of [l.field, l.deep, l.sunColor]) expect(c).toMatch(/^#[0-9a-f]{6}$/);
+    }
+  });
+});
+
+describe("the hand-over from sun to moon (DEC-073)", () => {
+  it("is one number everywhere, and it follows the real solar altitude", () => {
+    for (let k = 0; k < 24; k++) {
+      const i = at(NOON + k * HOUR);
+      const { night } = sceneLight(i);
+      expect(sceneMoon(i).night).toBe(night);
+      expect(sceneMarks(i).night).toBe(night);
+      expect(sceneSun(i).day).toBeCloseTo(1 - night, 12);
+      if (i.frame.sun.altitudeDeg >= 0) expect(night).toBe(0);
+      if (i.frame.sun.altitudeDeg <= -12) expect(night).toBe(1);
     }
   });
 });

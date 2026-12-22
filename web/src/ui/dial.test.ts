@@ -10,9 +10,9 @@ import { describe, expect, it } from "vitest";
 import { bandArcs, dialNumeral, NUMERAL_FLOOR_PX, numeralFontPx, tickRank } from "./dial";
 
 describe("dialNumeral — a human clock, not a military one (REQ-012)", () => {
-  it("reads midnight and noon as twelve on the right side of the day", () => {
-    expect(dialNumeral(0)).toBe("12");
-    expect(dialNumeral(12)).toBe("12");
+  it("writes out midnight and noon, so nobody has to know which twelve is which (DEC-073)", () => {
+    expect(dialNumeral(0)).toBe("MIDNIGHT");
+    expect(dialNumeral(12)).toBe("NOON");
   });
 
   it("gives the two sixes their half of the day", () => {
@@ -26,7 +26,7 @@ describe("dialNumeral — a human clock, not a military one (REQ-012)", () => {
       const h = i / 2;
       if (tickRank(h) === "major") said.add(dialNumeral(h));
     }
-    expect([...said].sort()).toEqual(["12", "6 AM", "6 PM"]);
+    expect([...said].sort()).toEqual(["6 AM", "6 PM", "MIDNIGHT", "NOON"]);
   });
 
   it("marks exactly eight majors, and they are the sixes and the twelves", () => {

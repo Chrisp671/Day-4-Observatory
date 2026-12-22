@@ -33,12 +33,11 @@ export function pointOnCircle(angleRad: number, radius: number): Point {
 export const FACE = {
   dialOuter: 0.985,
   dialInner: 0.875,
-  numerals: 0.82,
-  moonOrbit: 0.66, // the interior holds only earth, axis and moon
+  moonOrbit: 0.56, // inside every numeral, so the moon can never cover one (DEC-073)
   sunAnnotationInner: 0.32,
   earth: 0.3, // WI-005
-  sunDisc: 0.03,
-  sunGlow: 0.085,
+  sunDisc: 0.045,
+  sunGlow: 0.13,
   /** The rete (DEC-036): first ring outside the band, and the step between rings. */
   ringBase: 1.14,
   ringStep: 0.042,

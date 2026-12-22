@@ -1,0 +1,213 @@
+/**
+ * Where the dial's words go (DEC-073): NOON, MIDNIGHT, the two sixes, and the
+ * names SUN and MOON. Pure geometry in canvas px, with no canvas, so every
+ * hour of the day can be checked by test rather than by eye.
+ *
+ * Coordinates are upright: the origin is the dial's centre, y grows downward,
+ * and the page is never upside down. A painter inside the turned dial undoes
+ * its rotation before writing.
+ *
+ * Two of the three collisions are impossible by construction. A numeral hangs
+ * wholly inside the band, and the Moon's orbit is wholly inside the numerals.
+ * Only the names move: MOON rides the orbit beside its disc, and SUN takes the
+ * nearest free place inside the band.
+ */
+import { FACE, hourToAngle } from "./clockface";
+
+/** An upright rectangle by its centre and half-extents. */
+export interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly halfW: number;
+  readonly halfH: number;
+}
+export interface Word extends Box {
+  readonly text: string;
+}
+
+/** The smallest any word on the dial may be, in CSS px (DEC-053). */
+export const LABEL_FLOOR_PX = 12;
+
+/** 7.2% of the face, floored in the reader's own pixels. */
+export function labelFontPx(R: number, dpr: number): number {
+  return Math.max(Math.round(LABEL_FLOOR_PX * dpr), Math.round(R * 0.072));
+}
+
+/** Cinzel 600 advance widths in em, measured in Chromium. Held as data so the
+ * layout is the same before the web font arrives, and testable without a canvas. */
+const EM: Readonly<Record<string, number>> = {
+  NOON: 3.42, MIDNIGHT: 5.61, "6": 0.61, AM: 1.67, PM: 1.56, SUN: 2.19, MOON: 3.51,
+};
+const CAP = 0.74;
+
+/** Clear space kept round every word, in CSS px. */
+const AIR = 2.5;
+/** A name keeps further from a numeral, or "NOON / SUN" reads as one phrase. */
+const SUN_APART = 7;
+const MOON_APART = 5;
+
+/** 0, 1, -1, 2, -2 … degrees: nearest first, so a search settles early. */
+const fan = (limit: number): readonly number[] =>
+  Array.from({ length: 2 * limit + 1 }, (_, i) => (i % 2 === 1 ? (i + 1) / 2 : -i / 2));
+const MOON_FAN = fan(80);
+const SUN_FAN = fan(50);
+
+const word = (text: string, x: number, y: number, font: number): Word =>
+  ({ text, x, y, halfW: ((EM[text] ?? text.length) * font) / 2, halfH: (CAP * font) / 2 });
+
+export function overlaps(a: Box, b: Box, air = 0): boolean {
+  return Math.abs(a.x - b.x) < a.halfW + b.halfW + air && Math.abs(a.y - b.y) < a.halfH + b.halfH + air;
+}
+
+export function touchesDisc(b: Box, x: number, y: number, r: number): boolean {
+  return Math.hypot(Math.max(0, Math.abs(x - b.x) - b.halfW), Math.max(0, Math.abs(y - b.y) - b.halfH)) < r;
+}
+
+/** The furthest corner of a box from the dial's centre. */
+export const reach = (b: Box): number => Math.hypot(Math.abs(b.x) + b.halfW, Math.abs(b.y) + b.halfH);
+
+/** Inside the band's line, and inside the long ticks that overshoot it. */
+const innerLimit = (R: number, dpr: number): number => R * (FACE.dialInner - 0.012) - AIR * dpr;
+
+export const screenAngle = (hours: number, midnight: boolean): number =>
+  hourToAngle(hours) + (midnight ? Math.PI : 0);
+
+/** The words at one six-hour mark. The sixes stand on two lines, "6" over
+ * "AM", so that they fit between the band and the Moon's path. */
+export function numeralWords(h: 0 | 6 | 12 | 18, R: number, dpr: number, midnight: boolean): readonly Word[] {
+  const font = labelFontPx(R, dpr);
+  const limit = innerLimit(R, dpr);
+  if (h === 0 || h === 12) {
+    const w = word(h === 12 ? "NOON" : "MIDNIGHT", 0, 0, font);
+    const y = Math.min(limit, Math.sqrt(limit * limit - w.halfW * w.halfW)) - w.halfH;
+    return [{ ...w, y: (h === 12) === midnight ? y : -y }];
+  }
+  const half = h === 6 ? "AM" : "PM";
+  const right = (h === 18) !== midnight;
+  const row = font * 0.52;
+  const halfW = word(half, 0, 0, font).halfW;
+  const edge = Math.sqrt(limit * limit - (row + (CAP * font) / 2) ** 2);
+  const x = (right ? 1 : -1) * (edge - halfW);
+  return [word("6", x, -row, font), word(half, x, row, font)];
+}
+
+export function allNumerals(R: number, dpr: number, midnight: boolean): readonly Word[] {
+  return ([0, 6, 12, 18] as const).flatMap((h) => numeralWords(h, R, dpr, midnight));
+}
+
+/** The axis, as the painter draws it. Its foot stops short of whichever numeral
+ * stands below, which matters only on the smallest phones. */
+export function crossStrokes(R: number, dpr: number): { head: number; foot: number; arm: number; armY: number; upright: Box; beam: Box } {
+  const below = numeralWords(0, R, dpr, false)[0] as Word;
+  const head = -R * 0.6;
+  const foot = Math.min(R * 0.74, below.y - below.halfH - 2 * AIR * dpr);
+  const arm = R * 0.47;
+  const armY = -R * 0.2;
+  const half = R * 0.008;
+  return {
+    head, foot, arm, armY,
+    upright: { x: 0, y: (head + foot) / 2, halfW: half, halfH: (foot - head) / 2 },
+    beam: { x: 0, y: armY, halfW: arm, halfH: half },
+  };
+}
+
+export const MOON_DISC = 0.075;
+
+export function moonSpot(R: number, moonHours: number, midnight: boolean, orbit: number = FACE.moonOrbit): { x: number; y: number; r: number } {
+  const a = screenAngle(moonHours, midnight);
+  return { x: Math.cos(a) * R * orbit, y: Math.sin(a) * R * orbit, r: R * MOON_DISC };
+}
+
+/** MOON, centred on the Moon's own path beside the disc, like a height on a
+ * contour line: the nearest clear place, on the path itself where it can be
+ * and a little off it where the cross's beam or a six is in the way. */
+export function moonName(R: number, dpr: number, moonHours: number, midnight: boolean, orbit: number = FACE.moonOrbit): Word {
+  const font = labelFontPx(R, dpr);
+  const moon = moonSpot(R, moonHours, midnight, orbit);
+  const a = screenAngle(moonHours, midnight);
+  const cross = crossStrokes(R, dpr);
+  const numerals = allNumerals(R, dpr, midnight);
+  const air = AIR * dpr;
+  let best: Word | null = null;
+  let bestCost = Infinity;
+  for (const deg of MOON_FAN) {
+    const at = a + (deg * Math.PI) / 180;
+    for (const off of [0, 0.04, -0.04, 0.08, -0.08]) {
+      const r = R * (orbit + off);
+      const w = word("MOON", Math.cos(at) * r, Math.sin(at) * r, font);
+      const cost = Math.hypot(w.x - moon.x, w.y - moon.y) + 2 * R * Math.abs(off);
+      if (cost >= bestCost) continue;
+      if (touchesDisc(w, moon.x, moon.y, moon.r + air) || touchesDisc(w, 0, 0, R * FACE.earth + air)) continue;
+      if (numerals.some((s) => overlaps(w, s, MOON_APART * dpr)) || overlaps(w, cross.upright, air) || overlaps(w, cross.beam, air)) continue;
+      best = w;
+      bestCost = cost;
+    }
+  }
+  return best ?? word("MOON", moon.x, moon.y, font);
+}
+
+/** SUN, just inside the band beneath the disc: the nearest place that touches
+ * no numeral, no part of the Moon or its name, and no stroke of the cross. */
+export function sunName(R: number, dpr: number, sunHours: number, moonHours: number, midnight: boolean, orbit: number = FACE.moonOrbit): Word {
+  const font = labelFontPx(R, dpr);
+  const a = screenAngle(sunHours, midnight);
+  const rSun = (R * (FACE.dialOuter + FACE.dialInner)) / 2;
+  const sun = { x: Math.cos(a) * rSun, y: Math.sin(a) * rSun };
+  const moon = moonSpot(R, moonHours, midnight, orbit);
+  const cross = crossStrokes(R, dpr);
+  const numerals = allNumerals(R, dpr, midnight);
+  const solid = [moonName(R, dpr, moonHours, midnight, orbit), cross.upright, cross.beam];
+  const air = AIR * dpr;
+  const limit = innerLimit(R, dpr);
+  const base = word("SUN", 0, 0, font);
+  let best: Word | null = null;
+  let bestGap = Infinity;
+  for (const deg of SUN_FAN) {
+    const at = a + (deg * Math.PI) / 180;
+    const cx = Math.abs(Math.cos(at));
+    const cy = Math.abs(Math.sin(at));
+    // Push outward along this ray until the outer corner meets the limit.
+    const b = cx * base.halfW + cy * base.halfH;
+    const out = -b + Math.sqrt(b * b + limit * limit - base.halfW ** 2 - base.halfH ** 2);
+    for (let inward = 0; inward <= 6; inward++) {
+      const r = out - inward * 0.03 * R;
+      const w = { ...base, x: Math.cos(at) * r, y: Math.sin(at) * r };
+      const gap = Math.hypot(w.x - sun.x, w.y - sun.y);
+      if (gap >= bestGap) continue;
+      if (touchesDisc(w, moon.x, moon.y, moon.r + air) || touchesDisc(w, 0, 0, R * FACE.earth + air)) continue;
+      if (numerals.some((s) => overlaps(w, s, SUN_APART * dpr)) || solid.some((s) => overlaps(w, s, air))) continue;
+      best = w;
+      bestGap = gap;
+    }
+  }
+  return best ?? base;
+}
+
+const KEEL = "rgba(4,10,22,0.7)";
+
+/** Write one word in its box, on a dark keel so that no star eats a letter.
+ * The caller has already turned the context upright. */
+export function writeWord(ctx: CanvasRenderingContext2D, w: Word, font: string, dpr: number, fill: string | CanvasGradient): void {
+  ctx.font = font;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 3 * dpr;
+  ctx.strokeStyle = KEEL;
+  ctx.strokeText(w.text, w.x, w.y + w.halfH);
+  ctx.fillStyle = fill;
+  ctx.fillText(w.text, w.x, w.y + w.halfH);
+}
+
+/** Keep the next strokes off these words: a line breaks for its label. The
+ * caller saves and restores. */
+export function sparing(ctx: CanvasRenderingContext2D, R: number, dpr: number, words: readonly Box[]): void {
+  for (const w of words) {
+    ctx.beginPath();
+    ctx.rect(-2 * R, -2 * R, 4 * R, 4 * R);
+    const x = w.halfW + AIR * dpr;
+    const y = w.halfH + AIR * dpr;
+    ctx.rect(w.x - x, w.y - y, 2 * x, 2 * y);
+    ctx.clip("evenodd");
+  }
+}

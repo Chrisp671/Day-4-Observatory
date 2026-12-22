@@ -2,21 +2,34 @@
  * CHK-002 — moon dial positioning conventions, and the terminator the disc draws.
  */
 import { describe, expect, it } from "vitest";
-import { drawMoon, terminatorHalfWidth, moonDialHours } from "./moon";
+import { drawMoon, moonGlow, terminatorHalfWidth, moonDialHours } from "./moon";
 
 it("rotates the orbit without turning the phase disc upside down", () => {
   let angle = Math.PI;
   const ctx = {
     save() {}, restore() {}, beginPath() {}, fill() {}, arc() {},
+    rect() {}, clip() {}, stroke() {}, strokeText() {},
+    // The name, too, is written upright.
+    fillText(text: string) { expect(text).toBe("MOON"); expect(angle).toBeCloseTo(0, 12); },
     translate() { expect(angle).toBe(Math.PI); },
     rotate(delta: number) { angle += delta; },
-    ellipse() { expect(angle).toBeCloseTo(0.75, 12); },
+    ellipse() { expect(angle).toBeCloseTo(0.75, 12); angle = Math.PI; },
   } as unknown as CanvasRenderingContext2D;
-  expect.assertions(2);
+  expect.assertions(4);
   drawMoon(ctx, 160, 1, {
     hours: 18, phaseAngleDeg: 90, illuminatedFraction: 0.5, waxing: true,
-    orbit: 0.6, upArc: null, brightLimbRad: 0.75,
+    orbit: 0.6, upArc: null, brightLimbRad: 0.75, night: 0,
   }, Math.PI);
+});
+
+describe("the moon's soft light (DEC-073)", () => {
+  it("grows with its lit fraction, and only as the night does", () => {
+    expect(moonGlow(1, 1)).toBe(1);
+    expect(moonGlow(1, 0)).toBe(0);
+    expect(moonGlow(0, 1)).toBe(0);
+    expect(moonGlow(1, 0.8)).toBeGreaterThan(moonGlow(1, 0.3));
+    expect(moonGlow(0.6, 0.8)).toBeGreaterThan(moonGlow(0.2, 0.8));
+  });
 });
 
 describe("moonDialHours", () => {

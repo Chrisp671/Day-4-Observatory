@@ -14,6 +14,7 @@
  * this file's; a null passion means the sky gives no such hours here.
  */
 import { FACE, hourToAngle, pointOnCircle, TAU } from "./clockface";
+import { crossStrokes } from "./labels";
 import { goldLeaf } from "./theme";
 import type { SceneBand, SceneLight } from "../app/scene";
 
@@ -31,18 +32,19 @@ export function drawAxis(
   light: SceneLight,
 ): void {
   const strength = light.axis;
+  const { head, foot, arm, armY } = crossStrokes(R, dpr);
   ctx.save();
   ctx.lineCap = "butt";
   ctx.shadowColor = `rgba(247,222,147,${0.8 * strength})`;
   ctx.shadowBlur = R * 0.075;
-  ctx.strokeStyle = `rgba(247,222,147,${0.42 * strength})`;
+  ctx.strokeStyle = `rgba(247,222,147,${0.55 * strength})`;
   // R is already in device pixels; scaling by dpr again would double-count it.
   ctx.lineWidth = R * 0.016;
   ctx.beginPath();
-  ctx.moveTo(0, -R * 0.60);
-  ctx.lineTo(0, R * 0.74);
-  ctx.moveTo(-R * 0.47, -R * 0.20);
-  ctx.lineTo(R * 0.47, -R * 0.20);
+  ctx.moveTo(0, head);
+  ctx.lineTo(0, foot);
+  ctx.moveTo(-arm, armY);
+  ctx.lineTo(arm, armY);
   ctx.stroke();
   ctx.restore();
 }
@@ -139,10 +141,13 @@ export function drawPassionHours(
   ctx.restore();
 }
 
+/** The well's strength: low by day, coming up through dusk (DEC-073). */
+export const wellAlpha = (night: number): number => 0.08 + 0.1 * night;
+
 /** A light-well behind the world, so the axis reads as glow and not as a scratch. */
-export function drawWell(ctx: CanvasRenderingContext2D, R: number): void {
+export function drawWell(ctx: CanvasRenderingContext2D, R: number, light?: SceneLight): void {
   const well = ctx.createRadialGradient(0, 0, R * FACE.earth * 0.9, 0, 0, R * 0.62);
-  well.addColorStop(0, "rgba(247,222,147,0.13)");
+  well.addColorStop(0, `rgba(247,222,147,${wellAlpha(light?.night ?? 0.5)})`);
   well.addColorStop(1, "rgba(247,222,147,0)");
   ctx.fillStyle = well;
   ctx.beginPath();

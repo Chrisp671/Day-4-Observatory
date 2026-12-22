@@ -32,13 +32,15 @@ export function drawFiducial(
   // than beneath it, so neither obscures the other.
   const band = rOut - rIn;
   const centre = pointOnCircle(a, rOut + band * 0.62);
-  const arm = band * 0.5;
+  const arm = band * 0.56;
 
   ctx.save();
   ctx.translate(centre.x, centre.y);
   ctx.rotate(a + Math.PI / 2); // the gnomon points along the radius
   ctx.fillStyle = travelled ? THEME.sunlight : THEME.inkHi;
-  ctx.globalAlpha = travelled ? 0.95 : 0.7;
+  // Full strength by day, when now is the brightest thing; at night it yields
+  // a little to the moon (DEC-073).
+  ctx.globalAlpha = 1 - 0.2 * marks.night;
 
   // A plain index: a wedge aimed at the hour it marks.
   ctx.beginPath();

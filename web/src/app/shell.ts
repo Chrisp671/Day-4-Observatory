@@ -246,7 +246,9 @@ export interface ShellHandlers {
   /** Cities for what was typed in the station's search (DEC-060), best first;
    * [] when nothing matches; null when the list is not in (its file failed
    * to load), which is not the same as no match. */
-  readonly searchCities: (query: string) => readonly CityOption[] | null;
+  /** A string is something to say instead of a list: a ZIP code half typed, or
+   * unknown (DEC-077). */
+  readonly searchCities: (query: string) => readonly CityOption[] | string | null;
   /** The viewer picked one of those cities, by its option id. */
   readonly onCity: (id: number) => void;
   /** The viewer tapped a planet row, a key button or a ring on the dial
@@ -280,6 +282,8 @@ export interface Stage {
 }
 
 export interface Shell {
+  /** Ask again for what is typed in the city search: more is known now. */
+  readonly searchAgain: () => void;
   /** Size the canvases to the stage; returns the new geometry. */
   fit(): Stage;
   /** Write the whole Scene to the DOM. */
@@ -1439,7 +1443,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
       return;
     }
     const found = handlers.searchCities(query);
-    cityOptions = found ?? [];
+    cityOptions = typeof found === "string" ? [] : found ?? [];
     activeOption = -1;
     if (found === null) {
       closeCities();
@@ -1448,7 +1452,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     }
     if (cityOptions.length === 0) {
       closeCities();
-      stationStatus(`no city matches “${query}”`);
+      stationStatus(typeof found === "string" ? found : `no city matches “${query}”`);
       return;
     }
     stationStatus("");
@@ -1770,7 +1774,9 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     }).observe(stage);
   }
 
-  return { fit, paint, isFoldOpen, showPreview, showStation, stationStatus, showGuess, guessStatus, chooseLocation, isChoosing, showInvitation, setLocating, jumpNote, clearJumpNotes, showMode, showFrozen, showTrouble, showReport, reportCopied, chartStatus, showHint };
+  return {
+    searchAgain: () => { if (cityIn !== null && cityIn.value.trim() !== "") searchCities(); },
+    fit, paint, isFoldOpen, showPreview, showStation, stationStatus, showGuess, guessStatus, chooseLocation, isChoosing, showInvitation, setLocating, jumpNote, clearJumpNotes, showMode, showFrozen, showTrouble, showReport, reportCopied, chartStatus, showHint };
 }
 
 /* ————— the darkened arc: where a tap asks about it (DEC-073) ————— */

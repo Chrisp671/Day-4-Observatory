@@ -352,7 +352,7 @@ describe("the city search is a full-size road into the station editor (DEC-060)"
     parseFloat(new RegExp(`${prop}\\s*:\\s*([\\d.]+)px`).exec(decls)?.[1] ?? "0");
 
   it("is a labelled combobox over a listbox, with a polite status for no match", () => {
-    expect(indexHtml).toMatch(/<input id="city-in"[^>]*role="combobox"[^>]*aria-controls="city-list"[^>]*aria-label="Search for a city or major airport code"/);
+    expect(indexHtml).toMatch(/<input id="city-in"[^>]*role="combobox"[^>]*aria-controls="city-list"[^>]*aria-label="Search for a city, US ZIP code or major airport code"/);
     expect(indexHtml).toMatch(/<ul id="city-list" role="listbox"/);
     expect(indexHtml).toMatch(/<span id="station-status" role="status" aria-live="polite">/);
   });

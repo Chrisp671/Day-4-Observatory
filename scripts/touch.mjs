@@ -96,7 +96,7 @@ const EXPECTED = [
   // The city search (DEC-060). Its GeoNames credit is a link, which
   // legible-spec.mjs holds to the 24px floor; its results are options, which
   // citysearch.mjs holds to 44px.
-  "Search for a city or major airport code",
+  "Search for a city, US ZIP code or major airport code",
   // One stepper and its unit picker, the invitation, the darkened hours and the keepsake (DEC-073).
   "Back one hour", "Forward one hour", "step-unit", "tonight-begin", "findit-open", "darkened-open", "keepsake-open",
   "Return to the present", "Hold the clock where it is",

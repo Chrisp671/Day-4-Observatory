@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { separationDeg } from "../engine/nightsky";
 import { useZone } from "../engine/civil";
 import { frame } from "../engine/frame";
 import { nextEventOf } from "../engine/events";
@@ -194,4 +195,26 @@ describe("a kept pattern whose companion has gone (Sol, PR #83)", () => {
     expect(refused).toBeGreaterThan(0);
     expect(kept).toBeGreaterThan(0);
   });
+});
+
+describe("a kept pattern the light has drowned (Sol, PR #83)", () => {
+  it("lets the Pleiades go at dawn and beside a bright Moon, by the planner's own rule", () => {
+    const chi = { lat: 41.85, lon: -87.65, tz: "America/Chicago" };
+    useZone(chi.tz);
+    const pleiades = { target: { kind: "constellation", name: "Pleiades" }, verse: { text: "v", reference: "Psalm 19:1" } } as const;
+    let dusk = 0, glare = 0, kept = 0;
+    for (let t = Date.UTC(2026, 6, 1); t < Date.UTC(2027, 3, 1); t += 97 * 60_000) {
+      const here = locate(pleiades.target, t, chi);
+      if (here.altitudeDeg < 12) continue;
+      const f = frame(t, chi.lat, chi.lon);
+      if (f.sun.altitudeDeg > -6.5) continue;
+      const near = separationDeg(here, locate({ kind: "moon", name: "Moon" }, t, chi));
+      const bright = f.moon.illuminatedFraction > 0.52 && f.moon.altitudeDeg > 0.5;
+      const again = stopAgain(pleiades, t, chi);
+      if (f.sun.altitudeDeg > -11.5) { dusk++; expect(again, new Date(t).toISOString()).toBeNull(); }
+      else if (bright && near < 14) { glare++; expect(again, new Date(t).toISOString()).toBeNull(); }
+      else if (f.sun.altitudeDeg < -12.5 && near > 16) { kept++; expect(again, new Date(t).toISOString()).not.toBeNull(); }
+    }
+    expect(Math.min(dusk, glare, kept)).toBeGreaterThan(0);
+  }, 30_000);
 });

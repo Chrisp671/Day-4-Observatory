@@ -86,6 +86,24 @@ export function parseZips(text: string): ZipIndex | null {
   return { size: byZip.size, find: (zip) => byZip.get(zip) ?? null };
 }
 
+/** A body as text, or null once more than `max` bytes have come: a length may be
+ * missing, or be that of a compressed body, so what arrives is counted. */
+async function textUpTo(body: ReadableStream<Uint8Array<ArrayBuffer>>, max: number): Promise<string | null> {
+  const reader = body.getReader();
+  const decode = new TextDecoder("utf-8", { fatal: true });
+  let text = "", size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return text + decode.decode();
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel();
+      return null;
+    }
+    text += decode.decode(value, { stream: true });
+  }
+}
+
 /** Fetch and check the ZIP file; null when it cannot be had. Never rejects. */
 export async function loadZips(
   url: string = ZIP_FILE,
@@ -93,8 +111,9 @@ export async function loadZips(
 ): Promise<ZipIndex | null> {
   try {
     const res = await get(url);
-    if (!res.ok || Number(res.headers.get("content-length") ?? "0") > MAX_ZIP_CHARS) return null;
-    return parseZips(await res.text());
+    if (!res.ok || res.body === null || Number(res.headers.get("content-length") ?? "0") > MAX_ZIP_CHARS) return null;
+    const text = await textUpTo(res.body, MAX_ZIP_CHARS);
+    return text === null ? null : parseZips(text);
   } catch {
     return null;
   }

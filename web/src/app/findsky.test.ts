@@ -437,3 +437,18 @@ describe("the bright-star file", () => {
     for (const name of Object.keys(PATTERNS)) if (name !== "Pleiades") expect(names.has(name), name).toBe(true);
   });
 });
+
+it("behind the daylight stands the same sky, and the Sun is still told of", async () => {
+  vi.stubGlobal("fetch", async () => new Response(raw));
+  const s = findSky();
+  await s.load();
+  const noon = Date.UTC(2026, 11, 22, 18);
+  expect(s.moment(noon, DALLAS).stars).toHaveLength(0);
+  const behind = s.behind(noon, DALLAS);
+  expect(behind.stars.length).toBeGreaterThan(20);
+  expect(behind.figures.length).toBeGreaterThan(2);
+  expect(behind.sun).not.toBeNull();
+  // Asking for one never changes the other.
+  expect(s.moment(noon, DALLAS).stars).toHaveLength(0);
+  vi.unstubAllGlobals();
+});

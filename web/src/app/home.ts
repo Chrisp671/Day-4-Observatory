@@ -121,7 +121,10 @@ export function mountHome(doc: Document, host: HomeHost): Home {
     put(title, picked === null ? plan.headline : picked.title);
     put(line, picked === null ? "" : `${picked.where}. ${firstSentence(picked.lookFor)}`);
     // Pointing the phone only helps once the thing is really up there.
-    go.textContent = picked !== null && live ? `Show me ${picked.title.replace(/^The /, "the ")}` : "Begin tonight";
+    const showing = picked !== null && live;
+    go.textContent = showing ? "Show me where" : "Begin tonight";
+    if (showing) go.setAttribute("aria-label", `Show me where ${picked!.title.replace(/^The /, "the ")} is`);
+    else go.removeAttribute("aria-label");
     quiet(picked !== null);
     for (const b of chips.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset["name"] === picked?.target.name));
   }
@@ -292,6 +295,8 @@ export function mountHome(doc: Document, host: HomeHost): Home {
     if (picked !== null && plan?.state === "dark") host.findIt.open({ target: picked.target });
     else host.begin();
   });
+  // Straight from the tap: a phone gives its camera and its compass to nothing later.
+  need("home-camera").addEventListener("click", () => host.findIt.open({ look: true }));
   need("home-place").addEventListener("click", () => host.chooseLocation());
   win.addEventListener("resize", () => { fit(); wake(); });
   const sizes = new win.ResizeObserver(() => { fit(); wake(); });

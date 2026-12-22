@@ -153,6 +153,8 @@ export interface SkyPicture {
   readonly lens: Lens;
   readonly moment: SkyMoment;
   readonly target: SkyThing | null;
+  /** Nothing is sought: every figure is drawn plainly and named. */
+  readonly survey?: boolean;
   readonly trust: Trust;
   /** 0 far away (arrow only) to 1 (picture fully in). */
   readonly closeness: number;
@@ -186,6 +188,8 @@ export interface FindItHost {
 export interface FindItOptions {
   /** Straight to finding this. Omitted: the list of what is up now. */
   readonly target?: SkyTarget;
+  /** Look around with the camera: everything named, nothing sought. */
+  readonly look?: boolean;
   readonly red?: boolean;
   /** Called once on the way out. `found` when the viewer said "I see it". */
   readonly onDone?: (result: { readonly found: boolean; readonly red: boolean }) => void;

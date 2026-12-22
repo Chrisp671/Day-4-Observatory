@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { contrastRatio } from "../ui/contrast";
 import {
+  clearSky, facingWords, underMiddle,
   aimOf, anchorsFor, atTheGround, blocked, cameraNews, CAMERA_WORDS, finderTrouble, inline, LINED_UP, lineUpWords, listLine, LOST_WORDS, moveWords,
   doubtDeg, nearestTurn, noticeFor, offDeg, offered, stageAt, steady, sunNear, SUN_MAYBE_WORDS, SUN_WORDS, thingBlocked, TOO_LOW_WORDS, trustKeeper, UNSURE_WORDS, vecOf, wordDeg,
   type NoticeInput, type Stage,
@@ -321,5 +322,28 @@ describe("the stylesheet", () => {
     expect(css).toMatch(/\.fi\.red \.fi-redden\{display:block\}/);
     expect(css).toMatch(/\.fi-redden\{[^}]*mix-blend-mode:multiply/);
     expect(css).toMatch(/\.fi-cam\{isolation:isolate/);
+  });
+});
+
+describe("looking around", () => {
+  const star = (name: string, direction: SkyDirection) => ({ name, mag: 1, direction });
+  const orion = { name: "Orion", title: "Orion", lines: [[d(100, 40), d(104, 44)]] };
+  it("names a world before a star, and a star before its shape", () => {
+    const planet = { ...thing("Saturn", d(101, 41)), target: { kind: "planet" as const, name: "Saturn" } };
+    const all = sky({ things: [planet], stars: [star("Rigel", d(100, 40))], figures: [orion] });
+    expect(underMiddle(held(100, 40), all)?.title).toBe("Saturn");
+    expect(underMiddle(held(100, 40), { ...all, things: [] })?.title).toBe("Rigel");
+    expect(underMiddle(held(100, 40), { ...all, things: [], stars: [] })?.title).toBe("Orion");
+    expect(underMiddle(held(250, 40), all)).toBeNull();
+  });
+  it("puts no name near the Sun", () => {
+    const all = sky({ sun: d(110, 40), stars: [star("Rigel", d(100, 40)), star("Vega", d(300, 40))], figures: [orion] });
+    expect(clearSky(all).stars.map((s) => s.name)).toEqual(["Vega"]);
+    expect(clearSky(all).figures).toEqual([]);
+    expect(clearSky({ ...all, sun: null }).stars).toHaveLength(2);
+  });
+  it("says which way", () => {
+    expect(facingWords(held(359, 20))).toBe("north");
+    expect(facingWords(held(224, 20))).toBe("southwest");
   });
 });

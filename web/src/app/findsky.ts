@@ -231,16 +231,20 @@ class Instant {
   private readonly moonFraction: number;
   private readonly lst: number;
   private readonly limit: number;
+  private readonly dark: boolean;
   private readonly known = new Map<string, SkyThing | null>();
   private made: SkyMoment | null = null;
   private places: readonly SkyDirection[] | null = null;
 
-  constructor(readonly at: number, readonly station: Station, readonly sky: BrightSky | null) {
+  constructor(readonly at: number, readonly station: Station, readonly sky: BrightSky | null, readonly behind = false) {
     this.sun = sunPlace(at, station.lat, station.lon);
     this.moon = locate({ kind: "moon", name: "Moon" }, at, station);
     this.moonFraction = moonLight(at).fraction;
     this.lst = localSidereal(at, station.lon);
-    this.limit = faintestSeen(this.sun.altitudeDeg, this.moonFraction, this.moon.altitudeDeg);
+    // Behind the daylight: the same sky, were the Sun not lighting the air.
+    const sunAlt = behind ? Math.min(-30, this.sun.altitudeDeg) : this.sun.altitudeDeg;
+    this.dark = isDarkEnough(sunAlt);
+    this.limit = faintestSeen(sunAlt, this.moonFraction, this.moon.altitudeDeg);
   }
 
   private star([raDeg, decDeg]: Point): SkyDirection {
@@ -262,7 +266,7 @@ class Instant {
       const name = planetName(target.name);
       return name !== null && this.shows(magnitude(name, this.at), d);
     }
-    if (!isDarkEnough(this.sun.altitudeDeg)) return false;
+    if (!this.dark) return false;
     const alone = ALONE[target.name];
     if (alone !== undefined) return this.shows(alone, d);
     const shape = CENTRED[target.name] ?? BESIDE[target.name];
@@ -330,7 +334,7 @@ class Instant {
       if (shape?.stars.some((p) => this.star(p).altitudeDeg < FLOOR_DEG)) continue;
       offer({ kind: "constellation", name }, words.ease);
     }
-    return out.sort((a, b) => b.ease - a.ease).slice(0, MAX_THINGS).map(({ thing }) => thing);
+    return out.sort((a, b) => b.ease - a.ease).slice(0, this.behind ? out.length : MAX_THINGS).map(({ thing }) => thing);
   }
 
   /** Where every star, then every bare point, of the file stands. */
@@ -394,7 +398,7 @@ class Instant {
 
   moment(): SkyMoment {
     if (this.made !== null) return this.made;
-    const dark = isDarkEnough(this.sun.altitudeDeg);
+    const dark = this.dark;
     const drawn = dark ? this.sky : null;
     this.made = {
       dark,
@@ -411,19 +415,22 @@ class Instant {
  * faint to be among `moment().figures`. Null until the file is in. */
 export interface FindSkyWithFigures extends FindSky {
   figure(name: string, at: number, station: Station): SkyFigure | null;
+  /** All that is up, daylight or not. `sun` still says where the Sun is. */
+  behind(at: number, station: Station): SkyMoment;
 }
 
 /** `base` is the directory of brightsky.json, relative to the page. */
 export function findSky(base = "sky/"): FindSkyWithFigures {
   let sky: BrightSky | null = null;
   let loading: Promise<boolean> | null = null;
-  let last: Instant | null = null;
+  const lasts: [Instant | null, Instant | null] = [null, null];
 
-  const instant = (at: number, station: Station): Instant => {
+  const instant = (at: number, station: Station, behind = false): Instant => {
+    let last = lasts[behind ? 1 : 0];
     const start = Math.floor(at / BUCKET_MS) * BUCKET_MS;
     if (last === null || last.at !== start || last.sky !== sky ||
       last.station.lat !== station.lat || last.station.lon !== station.lon) {
-      last = new Instant(start, station, sky);
+      last = lasts[behind ? 1 : 0] = new Instant(start, station, sky, behind);
     }
     return last;
   };
@@ -454,6 +461,7 @@ export function findSky(base = "sky/"): FindSkyWithFigures {
       return loading;
     },
     moment: (at, station) => safely(() => instant(at, station).moment(), EMPTY),
+    behind: (at, station) => safely(() => instant(at, station, true).moment(), EMPTY),
     thing: (target, at, station) => safely(() => instant(at, station).thing(target), null),
     figure: (name, at, station) => safely(() => instant(at, station).figure(name), null),
   };

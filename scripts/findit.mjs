@@ -448,7 +448,7 @@ for (const engine of ["chromium", "webkit"]) {
   const working = engine === "chromium" ? "real" : "pretend";
   const say = (line) => console.log(`findit: ${engine} ${line}`);
   const shot = async (page, name) => { if (shots) await page.screenshot({ path: join(shots, `${engine}-${name}.png`) }); };
-  async function visit({ size = [390, 844], at = DARK, station = HERE, sensor = "plain", cam = working, motion = "no-preference" } = {}) {
+  async function visit({ size = [390, 844], at = DARK, station = HERE, sensor = "plain", cam = working, motion = "no-preference", front = false } = {}) {
     const context = await browser.newContext({
       viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 2, hasTouch: true,
       locale: "en-US", timezoneId: "America/New_York", reducedMotion: motion, serviceWorkers: "block",
@@ -462,6 +462,8 @@ for (const engine of ["chromium", "webkit"]) {
     await page.addInitScript(standIns, { station, sensor, cam });
     await page.goto(target.href, { waitUntil: "load" });
     await page.evaluate(() => document.fonts.ready);
+    // The front door is the sky; "Find something" stands with the clock.
+    if (!front) await page.locator("#bar [data-go=day4]").click();
     return page;
   }
   const open = async (options) => {
@@ -483,7 +485,7 @@ for (const engine of ["chromium", "webkit"]) {
 
   try {
     // ————— 9. the truth —————
-    for (const kind of process.argv[4] === "fair" ? [] : ["iphone", "android", "android-sideways"]) {
+    for (const kind of ["fair", "look"].includes(process.argv[4]) ? [] : ["iphone", "android", "android-sideways"]) {
       const sideways = kind === "android-sideways";
       const page = await visit({ at: DAWN, size: sideways ? [844, 390] : [390, 844], sensor: kind === "iphone" ? "granted" : "plain" });
       await page.evaluate(watchCanvas, sideways ? 90 : 0);
@@ -491,6 +493,85 @@ for (const engine of ["chromium", "webkit"]) {
       say(`truth, ${kind}: ${worst}`);
       await done(page);
     }
+    // ————— 12. look around: the camera, and a name for everything in it —————
+    if (process.argv[4] !== "fair") {
+      const names = (page) => page.evaluate(() => Object.keys(window.__drawn()?.names ?? {}));
+      const looking = async (options, at) => {
+        const page = await visit({ ...options, front: true });
+        await page.evaluate(watchCanvas, 0);
+        assert.equal(await page.evaluate(() => window.__camAsk === undefined && window.__sensors.size === 0), true, "asked before the tap");
+        await tap(page, "#home-camera");
+        await page.locator("#findit.cam").waitFor();
+        await pose(page, at, 1800);
+        return page;
+      };
+      for (const size of SIZES) {
+        const name = size.join("x");
+        const page = await looking({ size, sensor: "granted" }, MOON);
+        assert.equal(await page.evaluate(() => window.__askedInTap), true, "an iPhone gives its sensors only inside the tap");
+        await until(page, ".fi-words", /^The Moon$/);
+        await fits(page, `${name} looking`);
+        await shot(page, `${name}-look-moon`);
+        await pose(page, [300, 38], 3500);
+        await shot(page, `${name}-look-away`);
+        assert.doesNotMatch(await words(page), /Move slowly|The Moon/, `${name}: a shape in the middle, and no name`);
+        // The smallest glass may have room only for the large word.
+        if (size[0] > 320) assert((await names(page)).length >= 1, `${name}: a sky with no names`);
+        await tap(page, "#fi-main");
+        assert.match(await text(page, "#fi-title"), /What would you like to find/);
+        assert(await page.evaluate(() => window.__tracks.every((t) => t.readyState === "ended")), "the camera runs behind the list");
+        await tap(page, "#fi-close");
+        await page.locator("#findit.cam").waitFor();
+        await page.keyboard.press("Escape");
+        await gone(page);
+        await stopped(page, `${name} looking, closed`);
+        await done(page);
+      }
+      const day = await looking({ at: DAY }, DAY_MOON);
+      await until(day, ".fi-words", /^The Moon$/);
+      await pose(day, [30, 50], 1500);
+      assert((await names(day)).length >= 1, "by day the hidden stars are named too");
+      await shot(day, "look-day");
+      await pose(day, SUN, 2500);
+      assert.match(await text(day, ".fi-notice p"), /Sun .*close.*Do not look/);
+      assert.equal((await names(day)).length, 0, "a name beside the Sun leads an eye to it");
+      await shot(day, "look-sun");
+      await done(day);
+
+      const android = await visit({ front: true });
+      await android.evaluate(() => { window.__android = true; });
+      await android.evaluate(watchCanvas, 0);
+      await tap(android, "#home-camera");
+      await pose(android, MOON, 1800);
+      assert((await names(android)).length >= 1, "Android: a camera with no names on it");
+      await until(android, ".fi-notice p", /Line up on .* the names will be truer/);
+      await shot(android, "look-android");
+      await tap(android, "#fi-yes");
+      await wait(android, 300);
+      await tap(android, "#fi-main");
+      assert.match(await text(android, ".fi-notice p"), /^Lined up. The names will follow/);
+      await android.evaluate(() => { window.__hidden(true); window.__hidden(false); });
+      await until(android, ".fi-words", /Paused/);
+      await tap(android, "#fi-main");
+      await until(android, ".fi-words", /^The Moon$/);
+      await done(android);
+
+      for (const cam of ["denied", "missing"]) {
+        const page = await visit({ cam, front: true });
+        await tap(page, "#home-camera");
+        await pose(page, MOON, 1500);
+        await until(page, ".fi-words", /^The Moon$/);
+        await shot(page, `look-camera-${cam}`);
+        await done(page);
+      }
+      const desk = await visit({ sensor: "none", front: true });
+      await tap(desk, "#home-camera");
+      await until(desk, ".fi-hint", /Find something/);
+      await fits(desk, "looking with no compass");
+      await done(desk);
+      say("look around: camera and names from one tap, by night and by day, never by the Sun, on both kinds of phone");
+    }
+    if (process.argv[4] === "look") continue;
     if (process.argv[4] === "truth") continue; // the clause to repeat while working on the tracker or the picture
 
     if (process.argv[4] !== "fair") {

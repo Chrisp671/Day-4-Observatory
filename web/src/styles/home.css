@@ -2,7 +2,7 @@
 html[data-home] body{overflow:hidden!important;height:100dvh!important;min-height:0!important}
 html[data-home] :is(body>header,body>main,body>footer,#firmament){display:none!important}
 /* The invitation and the tabs live on the front door and the bar now. */
-#modes,#invite{display:none!important}
+#modes,#invite :is(#tonight-line,#tonight-begin){display:none!important}
 body{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
 
 #home{position:fixed;inset:0;color:#F3ECDA;font-family:var(--serif);overflow:hidden;background:#050B16}
@@ -35,9 +35,13 @@ body{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
 #home-names button{flex:none;min-height:46px;padding:0 17px;border-radius:23px;border:1.5px solid #8FA9C6;background:#12233C;color:#F3ECDA;
   font:700 19px/1 var(--serif);cursor:pointer;transition:background .2s,color .2s}
 #home-names button[aria-pressed="true"]{background:#F3ECDA;border-color:#F3ECDA;color:#0A1526}
-#home-go{width:min(calc(100% - 40px),520px);min-height:60px;margin-top:8px;border:0;border-radius:30px;background:#F0B310;color:#0A1526;
-  font:700 24px/1.1 var(--serif);cursor:pointer;transition:transform .16s cubic-bezier(.2,.9,.3,1)}
-#home-go:active{transform:scale(.975)}
+.home-acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:8px 16px 0}
+.home-acts button{min-height:62px;padding:6px 10px;border:0;border-radius:31px;background:#F0B310;color:#0A1526;
+  font:700 21px/1.05 var(--serif);cursor:pointer;transition:transform .16s cubic-bezier(.2,.9,.3,1)}
+#home-camera{display:flex;align-items:center;justify-content:center;gap:8px;text-align:left}
+#home-camera svg{width:30px;height:30px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round}
+#home-go#home-go{background:#F3ECDA}
+.home-acts button:active{transform:scale(.975)}
 
 #bar{position:fixed;inset:auto 0 0;z-index:40;display:flex;justify-content:center;padding:5px 8px calc(7px + env(safe-area-inset-bottom));
   background:#071222;border-top:1px solid rgba(155,185,214,.28)}
@@ -51,14 +55,14 @@ html[data-home] #bar{background:none;border-color:transparent}
 
 @media (max-width:350px){#home-place{font-size:18px} #home-place svg{display:none} .home-row img{height:26px}}
 @media (max-height:640px){
-  .home-say{min-height:76px} #home-title{font-size:24px} #home-go{min-height:52px}
+  .home-say{min-height:76px} #home-title{font-size:24px} .home-acts button{min-height:54px;font-size:19px}
   #home-verse{font-size:18px}
 }
 @media (max-height:500px) and (orientation:landscape){
   .home-word{max-width:none;margin-top:0}
   #home-ground{grid-template-columns:1fr auto;align-items:center;padding:0 16px;column-gap:14px;bottom:60px}
   #home-ground>*{width:auto} .home-say{grid-column:1/-1;min-height:34px} #home-names{padding-inline:0;min-width:0;justify-self:stretch}
-  #home-go{margin:0;padding:0 26px;min-height:48px}
+  .home-acts{padding:0} .home-acts button{min-height:48px;padding:0 18px}
   #bar button{min-height:48px;display:flex;align-items:center;justify-content:center;gap:8px}
 }
 @media (min-width:700px) and (min-height:700px){
@@ -66,4 +70,4 @@ html[data-home] #bar{background:none;border-color:transparent}
 
   .home-top{padding-inline:28px} .home-row img{height:38px} #home-title{font-size:38px} .home-say{min-height:108px}
 }
-@media (prefers-reduced-motion:reduce){#home-go,#home-names button{transition:none}}
+@media (prefers-reduced-motion:reduce){.home-acts button,#home-names button{transition:none}}

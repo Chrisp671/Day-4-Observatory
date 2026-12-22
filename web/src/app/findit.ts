@@ -95,6 +95,38 @@ export function wordDeg(words: string, view: View): number {
   return Math.hypot(view.right[2], view.up[2]) < 0.25 ? plain : plain + Math.atan2(view.right[2], view.up[2]) / RAD;
 }
 
+/* ————— looking around ————— */
+
+/** What stands in the middle of the glass, or null for open sky. A world wins
+ * over a star, and a star over the shape it belongs to, when both are near. */
+export function underMiddle(view: View, m: SkyMoment): { readonly target: SkyTarget | null; readonly title: string } | null {
+  let best: { readonly target: SkyTarget | null; readonly title: string } | null = null, least = 1;
+  const offer = (target: SkyTarget | null, title: string, off: number, within: number): void => {
+    if (off / within < least) { least = off / within; best = { target, title }; }
+  };
+  for (const t of m.things) if (t.target.kind !== "constellation") offer(t.target, t.title, offDeg(view, t.direction), 8);
+  if (best !== null) return best;
+  for (const s of m.stars) if (s.name !== "") offer(null, s.name, offDeg(view, s.direction), 3.5);
+  if (best !== null) return best;
+  for (const f of m.figures) {
+    const to = f.lines.flat().map((d) => offDeg(view, d));
+    if (to.length > 0) offer({ kind: "constellation", name: f.name }, f.title, Math.min(...to), 6);
+  }
+  return best;
+}
+
+/** By day the names stop well short of the Sun, so that none leads to it. */
+export function clearSky(m: SkyMoment): SkyMoment {
+  if (m.sun === null) return m;
+  const ok = (d: SkyDirection): boolean => clearOfSun(d, m.sun);
+  return { ...m, things: offered(m), stars: m.stars.filter((s) => ok(s.direction)), figures: m.figures.filter((f) => f.lines.every((l) => l.every(ok))) };
+}
+
+const FACING = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"] as const;
+export const facingWords = (view: View): string => FACING[Math.round((((aimOf(view).azimuthDeg % 360) + 360) % 360) / 45) % 8]!;
+export const DAYLIGHT_WORDS = "It is up there now, hidden behind the daylight.";
+export const LOOK_LINED_UP = "Lined up. The names will follow.";
+
 /** Bad news about the compass is believed at once; good news has to last. */
 export function trustKeeper(): (now: number, trust: Trust) => Trust {
   let shown: Trust | null = null;
@@ -401,7 +433,7 @@ export const mountFindIt: MountFindIt = (doc, host) => {
   const title = el("h2", "fi-title");
   title.id = "fi-title";
   title.tabIndex = -1;
-  const shut = button("fi-close", "fi-plain", "Close", () => (screen === "line" ? endLine() : back ? toList() : leave()));
+  const shut = button("fi-close", "fi-plain", "Close", () => (screen === "line" ? endLine() : back ? toList() : fromLook && screen === "list" ? startLook() : leave()));
   const head = el("div", "fi-head");
   head.append(title, shut);
   // The status line speaks for these, on change only; the eye sees them live.
@@ -452,7 +484,11 @@ export const mountFindIt: MountFindIt = (doc, host) => {
   /* — what a visit remembers — */
   let session: { readonly onDone: FindItOptions["onDone"]; found: boolean } | null = null;
   /** "stop" is a kind reason and nothing else: no sensors run behind it. */
-  let screen: "list" | "find" | "line" | "stop" = "list";
+  let screen: "list" | "find" | "line" | "look" | "stop" = "list";
+  /** What lining up, or a pause, goes back to. */
+  let over: "find" | "look" = "find";
+  /** The list was reached from looking around, so its way back is there. */
+  let fromLook = false;
   let target: SkyTarget | null = null;
   let thing: SkyThing | null = null;
   /** Came from the list, so the way out of finding is back to it. */
@@ -532,6 +568,7 @@ export const mountFindIt: MountFindIt = (doc, host) => {
   }
   const known = (): boolean => !host.guessed() || host.placeName() !== "";
   const now = (): number => win.performance.now();
+  const aiming = (): boolean => screen === "find" || screen === "line" || screen === "look";
   const tell = (text: string): void => {
     put(status, text);
   };
@@ -585,7 +622,7 @@ export const mountFindIt: MountFindIt = (doc, host) => {
   }
   /** Draw soon, and only while there is something to follow. */
   function wake(): void {
-    if (frame !== 0 || paused || !dialog.open || (screen !== "find" && screen !== "line")) return;
+    if (frame !== 0 || paused || !dialog.open || !aiming()) return;
     // Less motion means one step a second, not none.
     if (calm.matches && now() - lastDraw < 950) return;
     frame = win.requestAnimationFrame(() => {
@@ -619,7 +656,7 @@ export const mountFindIt: MountFindIt = (doc, host) => {
   function show(next: typeof screen): void {
     screen = next;
     dialog.dataset["screen"] = next;
-    const working = next === "find" || next === "line";
+    const working = next === "find" || next === "line" || next === "look";
     body.hidden = working;
     words.hidden = hint.hidden = !working;
     steps.hidden = next !== "line";
@@ -662,7 +699,7 @@ export const mountFindIt: MountFindIt = (doc, host) => {
     show("list");
     target = thing = null;
     put(title, "What would you like to find?");
-    put(shut, "Close");
+    put(shut, fromLook ? "Back" : "Close");
     listed = "";
     fillList();
     tell(seenIt);
@@ -714,9 +751,30 @@ export const mountFindIt: MountFindIt = (doc, host) => {
     // Going from one thing to the next keeps a good line-up.
     if (tracker === null || sensor === "denied" || sensor === "unsupported" || sensor === "silent") startSensors();
     startFinding();
+    // Whoever came with the camera on goes on with it.
+    if (fromLook && camState === "off") toggleCamera();
+    focusTitle();
+  }
+  /** The camera, and the name of everything in it. Inside the tap, as `find` is. */
+  function startLook(): void {
+    target = thing = null;
+    over = "look";
+    fromLook = back = false;
+    const b = blocked(host.live(), known());
+    if (b !== null) return toStop(b);
+    if (tracker === null || sensor !== "running") startSensors();
+    show("look");
+    arrow.style.opacity = ring.style.opacity = "0";
+    shown = steady(300);
+    heard = steady(900, 2600);
+    saidNotice = "";
+    put(shut, "Close");
+    if (camState !== "on" && camState !== "starting") toggleCamera();
+    draw();
     focusTitle();
   }
   function startFinding(): void {
+    over = "find";
     show("find");
     stage = "far";
     shownClose = slid = slideTo = 0;
@@ -756,7 +814,7 @@ export const mountFindIt: MountFindIt = (doc, host) => {
     // Leaving without lining up is an answer, whatever was asked.
     if (trust !== "lined-up") decline();
     sureOf = null;
-    show("find");
+    show(over);
     draw();
     focusTitle();
   }
@@ -789,9 +847,9 @@ export const mountFindIt: MountFindIt = (doc, host) => {
       wasLined = true;
       trust = "lined-up";
       keep = trustKeeper();
-      show("find");
+      show(over);
       stage = "far";
-      tellNews(LINED_UP);
+      tellNews(over === "look" ? LOOK_LINED_UP : LINED_UP);
       saidNotice = "";
       focusTitle();
     } else {
@@ -803,12 +861,20 @@ export const mountFindIt: MountFindIt = (doc, host) => {
   function pressMain(): void {
     if (paused) {
       // This tap is what lets an iPhone start its sensors again.
+      paused = false;
+      if (over === "look") return startLook();
       startSensors();
       startFinding();
       focusTitle();
       return;
     }
     if (screen === "line") return tapMiddle();
+    if (screen === "look") {
+      toList();
+      fromLook = dialog.dataset["screen"] === "list";
+      put(shut, fromLook ? "Back" : "Close");
+      return;
+    }
     if (session !== null) session.found = true;
     if (!back) return leave();
     // More to find: the line-up is still good, so the sensors are left alone.
@@ -848,18 +914,19 @@ export const mountFindIt: MountFindIt = (doc, host) => {
   };
 
   function showNotice(m: SkyMoment): void {
-    const inFind = screen === "find";
+    const looking = screen === "look", inFind = screen === "find" || looking;
     const light = inFind ? chosen() : null;
     const n = noticeFor({
       sun: near ? "near" : maybe ? "maybe" : "",
       news: inFind && now() < newsUntil ? news : screen === "line" && news === cameraNews(camState) ? news : "",
       lost: inFind && lost && reading !== null,
       trust: inFind && reading !== null ? trust : "compass",
-      cameraInTheDark: camState === "on" && m.dark && !camKept && now() - camSince > DARK_CAMERA_MS,
+      // Black or not, a camera is what they asked for here.
+      cameraInTheDark: !looking && camState === "on" && m.dark && !camKept && now() - camSince > DARK_CAMERA_MS,
       poor: reading !== null && reading.accuracyDeg !== null,
       declined,
       light: light === null ? "" : inline(light.light),
-      offer: reading !== null && stage !== "found" && light?.anchor === true,
+      offer: !looking && reading !== null && stage !== "found" && light?.anchor === true,
       guessed: inFind && host.guessed() && !placeOk ? host.placeName() : "",
     });
     notice.hidden = n === null;
@@ -869,7 +936,8 @@ export const mountFindIt: MountFindIt = (doc, host) => {
     }
     const held = notice.contains(doc.activeElement);
     notice.dataset["id"] = n.id;
-    put(noticeText, n.text);
+    const saying = looking ? n.text.replace("the arrow will be", "the names will be") : n.text;
+    put(noticeText, saying);
     put(noticeYes, n.yes);
     put(noticeNo, n.no);
     noticeYes.hidden = n.yes === "";
@@ -894,8 +962,77 @@ export const mountFindIt: MountFindIt = (doc, host) => {
     line.hidden = camera.hidden = true;
   }
 
+  /** Everything named where it stands, and the middle of the glass in large words. */
+  function drawLook(): void {
+    const t = now();
+    lastDraw = t;
+    const m = moment();
+    const w = dialog.clientWidth, h = dialog.clientHeight;
+    const ctx = sized(w, h);
+    if (paused) {
+      blank(ctx);
+      return drawPaused();
+    }
+    const trouble = finderTrouble(sensor === "running" && reading === null ? "starting" : sensor);
+    line.hidden = trouble !== null || anchors().length === 0;
+    put(line, "Line it up");
+    camera.hidden = false;
+    near = reading !== null && trust !== "unsure" && sunNear(near, reading.view, m.sun);
+    maybe = reading !== null && sunNear(maybe, reading.view, m.sun, doubtDeg(trust, reading.accuracyDeg));
+    showNotice(m);
+    put(title, "Look around");
+    put(main, "Find something");
+    if (trouble !== null || reading === null) {
+      blank(ctx);
+      dialog.dataset["stage"] = sensor === "running" ? "starting" : sensor;
+      if (trouble === null) return;
+      put(words, trouble.title);
+      put(hintText, sensor === "starting" ? trouble.line : "Names need to know where the phone points. Tap “Find something” and we will tell you where to look.");
+      if (t >= quietUntil) tell(`${trouble.title}. ${hintText.textContent ?? ""}`);
+      return;
+    }
+    dialog.dataset["stage"] = "looking";
+    const { view } = reading;
+    const all = surveyed();
+    const hit = underMiddle(view, all);
+    low = atTheGround(view, low);
+    dialog.classList.toggle("low", low);
+    const said = low ? "Hold it up" : hit?.title ?? "Move slowly";
+    put(words, calm.matches ? said : shown(t, said));
+    const name = words.textContent;
+    if (low) put(hintText, "Hold the phone up, like taking a picture.");
+    else if (hit === null || name !== hit.title) put(hintText, `You are facing ${facingWords(view)}. Names appear as you turn.`);
+    else if (hit.target === null) put(hintText, m.dark ? "A star, and a sun of its own." : DAYLIGHT_WORDS);
+    else {
+      const it = hit.target;
+      const plain = it.kind === "moon" || m.things.some((x) => sameTarget(x.target, it)) || (m.dark && it.kind === "constellation");
+      put(hintText, plain ? sky.thing(it, host.at(), host.station())?.lookFor ?? "" : m.dark ? "It is there, but faint or low tonight." : DAYLIGHT_WORDS);
+    }
+    if (ctx !== null) {
+      const lens = defaultLens(w, h, camState === "on", { width: video.videoWidth, height: video.videoHeight });
+      paintSky(ctx, {
+        view, lens, moment: all, target: null, survey: true,
+        // A poor compass is said in words, above; a blank glass would say less.
+        trust: trust === "unsure" ? "compass" : trust,
+        closeness: 1, found: false, red, overCamera: camState === "on",
+      }, dpr(), t, calm.matches, moonLook(), roomLeft(w, h));
+    }
+    if (t >= quietUntil) tell(heard(t, name ?? ""));
+    if (!calm.matches) wake();
+  }
+  let survey: { readonly of: SkyMoment; readonly clear: SkyMoment } | null = null;
+  function surveyed(): SkyMoment {
+    const of = sky.behind(host.at(), host.station());
+    if (survey?.of !== of) survey = { of, clear: clearSky(of) };
+    return survey.clear;
+  }
+
   function draw(): void {
-    if (!dialog.open || (screen !== "find" && screen !== "line") || thing === null) return;
+    if (dialog.open && screen === "look") return drawLook();
+    if (!dialog.open || (screen !== "find" && screen !== "line")) return;
+    // Lining up from a look around seeks nothing but the light itself.
+    const goal = thing ?? (screen === "line" ? chosen() : null);
+    if (goal === null) return screen === "line" ? endLine() : undefined;
     const t = now(), dt = Math.min(200, t - lastDraw);
     lastDraw = t;
     const m = moment();
@@ -936,10 +1073,10 @@ export const mountFindIt: MountFindIt = (doc, host) => {
       other.hidden = all.length < 2;
       if (all.length > 1) put(other, `Use ${inline(all[(all.indexOf(it) + 1) % all.length]!.light)} instead`);
     } else {
-      put(title, thing.title);
+      put(title, goal.title);
       put(shut, back ? "Back" : "Close");
       // Named, so that it cannot be taken for a yes to anything else.
-      put(main, `I see ${inline(thing.title)}`);
+      put(main, `I see ${inline(goal.title)}`);
       words.hidden = hint.hidden = false;
     }
 
@@ -949,14 +1086,14 @@ export const mountFindIt: MountFindIt = (doc, host) => {
       dialog.dataset["stage"] = sensor === "running" ? "starting" : sensor;
       if (lining || trouble === null) return;
       put(words, trouble.title);
-      put(hintText, sensor === "starting" ? trouble.line : `${trouble.line} ${thing.where}. ${thing.lookFor}`);
+      put(hintText, sensor === "starting" ? trouble.line : `${trouble.line} ${goal.where}. ${goal.lookFor}`);
       if (t >= quietUntil) tell(`${trouble.title}. ${hintText.textContent ?? ""}`);
       return;
     }
 
     const { view } = reading;
     const lens = defaultLens(w, h, camState === "on", { width: video.videoWidth, height: video.videoHeight });
-    const off = offDeg(view, thing.direction);
+    const off = offDeg(view, goal.direction);
     const was = stage;
     stage = stageAt(stage, off, trust);
     // While lining up, a drawn Moon beside the real one would only mislead.
@@ -968,7 +1105,7 @@ export const mountFindIt: MountFindIt = (doc, host) => {
     const paint = (room?: Room): void => {
       if (ctx === null) return;
       paintSky(ctx, {
-        view, lens, moment: pictured(m), target: lining ? null : thing, trust, closeness: shownClose,
+        view, lens, moment: pictured(m), target: lining ? null : goal, trust, closeness: shownClose,
         found: !lining && stage === "found", red, overCamera: camState === "on",
       }, dpr(), t, calm.matches, moonLook(), room);
     };
@@ -986,17 +1123,17 @@ export const mountFindIt: MountFindIt = (doc, host) => {
         // A phone that will not buzz still says "Look here".
       }
     }
-    const live = moveWords(view, thing.direction, stage, trust, words.textContent ?? "");
+    const live = moveWords(view, goal.direction, stage, trust, words.textContent ?? "");
     // With less motion there is one look a second, so a word is as steady as it
     // needs to be; waiting for a second look would leave it behind for good.
     put(words, stage === "found" || was === "found" || calm.matches ? live : shown(t, live));
     low = stage === "far" && atTheGround(view, low);
     dialog.classList.toggle("low", low);
     put(hintText, stage === "found"
-      ? trust === "lined-up" ? thing.lookFor
-        : trust === "unsure" ? `${thing.title} should be somewhere near here. Look all around.`
-        : `${thing.title} is near here. Look to each side too: a compass shows magnetic north.`
-      : stage === "close" ? trust === "unsure" && declined ? `Your compass is unsure. ${thing.lookFor}` : thing.lookFor
+      ? trust === "lined-up" ? goal.lookFor
+        : trust === "unsure" ? `${goal.title} should be somewhere near here. Look all around.`
+        : `${goal.title} is near here. Look to each side too: a compass shows magnetic north.`
+      : stage === "close" ? trust === "unsure" && declined ? `Your compass is unsure. ${goal.lookFor}` : goal.lookFor
         : low ? "Hold the phone up, like taking a picture."
           : trust === "unsure" ? "Follow the arrow. Your compass is unsure, so it may be off." : "Follow the arrow.");
     // Every word is in place now, so what is left over is the sky's.
@@ -1096,7 +1233,7 @@ export const mountFindIt: MountFindIt = (doc, host) => {
     const b = blocked(host.live(), known());
     if (b !== null) return toStop(b);
     if (screen === "list") return fillList();
-    if (target === null) return;
+    if (target === null) return draw();
     const fresh = sky.thing(target, host.at(), host.station());
     const gone = thingBlocked(fresh, moment());
     if (gone !== null) return toStop(gone);
@@ -1135,8 +1272,8 @@ export const mountFindIt: MountFindIt = (doc, host) => {
     if (!dialog.open) return;
     backdrop.stop();
     stopSensors();
-    if (screen !== "find" && screen !== "line") return;
-    show("find");
+    if (!aiming()) return;
+    show(over);
     paused = true;
     draw();
     tell("");
@@ -1167,7 +1304,10 @@ export const mountFindIt: MountFindIt = (doc, host) => {
       anchor = null;
       seenIt = news = "";
       setRed(options.red ?? false);
+      fromLook = false;
+      over = "find";
       if (options.target !== undefined) find(options.target);
+      else if (options.look === true) startLook();
       else toList();
       void sky.load().then(() => {
         if (dialog.open) tick();

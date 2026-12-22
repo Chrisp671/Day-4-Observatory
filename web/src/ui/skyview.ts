@@ -434,12 +434,21 @@ export function paintSky(
       mine = moment.figures.findIndex((g) => g.name === target.target.name);
     }
     // One path for all the others: barely there, and unnamed.
-    ctx.strokeStyle = ink.other;
-    ctx.lineWidth = 1;
-    ctx.globalAlpha = (overCamera ? 0.2 : 0.22) * shown;
+    // Looking around, every one is plain to see and has its name.
+    const survey = picture.survey === true;
+    ctx.strokeStyle = survey ? ink.gold : ink.other;
+    ctx.lineWidth = survey ? 1.8 : 1;
+    ctx.globalAlpha = (survey ? 0.75 : overCamera ? 0.2 : 0.22) * shown;
     for (let i = 0; i < kept.figures.length; i++) {
       if (i === mine || !moment.dark) continue;
-      if (strokeFigure(kept.figures[i]!, 6)) ctx.stroke();
+      const box = strokeFigure(kept.figures[i]!, 6, survey);
+      if (box === null) continue;
+      ctx.stroke();
+      // Named at the foot of as much of it as the open glass shows.
+      const x0 = Math.max(box.x0, 0), x1 = Math.min(box.x1, w), y0 = Math.max(box.y0, room.top), y1 = Math.min(box.y1, h - room.bottom - 34);
+      if (survey && x1 - x0 > 30 && y1 > y0) {
+        asks.push({ text: moment.figures[i]!.title, px: NAME_PX, color: ink.goldText, x: (x0 + x1) / 2, y: y1, halfW: 0, halfH: 6 });
+      }
     }
 
     let figure: Rect | null = null;

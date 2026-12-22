@@ -45,6 +45,12 @@
 .fi[data-screen=line] .fi-cross{opacity:1}
 /* Two things in the middle at once would be one too many, even fading. */
 .fi[data-screen=line] .fi-arrow{transition:none}
+/* Looking around: a small mark for "the middle", which is what gets named. */
+.fi[data-stage=looking] .fi-cross{opacity:.6;--x:110px}
+.fi[data-stage=looking] .fi-cross path{display:none}
+/* The sky is what was asked for; the way to something else stands back. */
+.fi[data-screen=look] .fi-foot .fi-go.fi-go{min-height:50px;font-size:21px;background:var(--f-card);color:var(--f-text)}
+.fi[data-stage=looking] .fi-hint{min-height:2.56em}
 .fi[data-stage=paused] .fi-cross{opacity:0}
 
 /* ————— buttons ————— */

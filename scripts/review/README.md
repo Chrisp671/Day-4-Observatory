@@ -341,7 +341,8 @@ rendered-size judgement. Text and links in model output are escaped before being
 published. Policy changes in a PR do not override the trusted rubric.
 
 The owner confirmed the existing hour markings, including AM/PM suffixes, are
-allowed. Other canvas dial words/labels are BLOCKING. The owner also confirmed
+allowed, and on 2026-12-22 allowed four words: NOON, MIDNIGHT, SUN and MOON
+(DEC-075). Other canvas dial words/labels are BLOCKING. The owner also confirmed
 proceeding with the five architecture principles without supplying the full profile.
 
 ## Deployment verification

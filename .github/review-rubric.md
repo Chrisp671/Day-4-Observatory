@@ -55,14 +55,17 @@ rendered size; enlarged or high-DPI images do not establish phone legibility.
   the picture is not live ("not how it looks tonight"); the credit links to
   NASA's own page in a new tab with `rel="noopener noreferrer"`. The photo table
   is presentation data beside the theme; the Scene is untouched (DEC-037) and no
-  word reaches the dial (DEC-038). Five naked-eye planets ship now; Sun, Moon,
+  photo caption or planet name reaches the dial (DEC-038, DEC-075). Five naked-eye planets ship now; Sun, Moon,
   Uranus and Neptune wait for their own tickets. Judged for legibility like any
   detail content, not forbidden by the canvas rule.
 - Canvas rule: words, planet names and descriptive labels drawn on the clock dial
   canvas (manifest entries prefixed `sky:`) are BLOCKING at phone size. Existing
   hour numerals are the narrow exception explicitly preserved by DEC-036,
-  including their existing AM/PM suffixes; they must remain legible and
-  uncrowded. No new dial labels may hide under this exception. The constellation
+  including their existing AM/PM suffixes. DEC-075 adds exactly four words by the
+  owner's decision: NOON and MIDNIGHT in place of the two 12s, and SUN and MOON
+  beside their own marks. All of these must remain legible and uncrowded, and
+  none may cover or be covered by another mark. No other dial label may hide
+  under these exceptions. The constellation
   chart canvas (manifest entries prefixed `chart:`) is the dedicated view DEC-038
   reserves for readable names: star names and the N/E/W corner marks are expected
   there and are judged for legibility, not forbidden. An owner's actual phone

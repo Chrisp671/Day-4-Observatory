@@ -683,7 +683,7 @@ export function darkenedNextDay(at: number, lat: number, lon: number): boolean {
   return safely(() => {
     const { sun } = frame(at, lat, lon);
     const span = passionHours(sun.dayRiseUnixMillis, sun.daySetUnixMillis);
-    return span !== null && civilDayKey(span.fromUnixMillis) > civilDayKey(at);
+    return span !== null && span.fromUnixMillis > at && civilDayKey(span.fromUnixMillis) !== civilDayKey(at);
   }, false);
 }
 

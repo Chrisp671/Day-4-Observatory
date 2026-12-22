@@ -409,9 +409,9 @@ describe("the darkened hours in words (DEC-073)", () => {
   });
   it("names tomorrow once the sun has set, and today again after midnight", () => {
     useZone("America/Chicago");
-    const next = ["22T18", "23T01", "23T07"].map((h) => darkenedNextDay(Date.parse(`2026-12-${h}:00Z`), 41.88, -87.63));
+    const next = ["12-22T18", "12-23T01", "12-23T07", "12-10T01", "10-01T01"].map((h) => darkenedNextDay(Date.parse(`2026-${h}:00Z`), 41.88, -87.63));
     useZone(null);
-    expect(next).toEqual([false, true, false]); // noon, 7 pm, 1 am
+    expect(next).toEqual([false, true, false, true, true]); // noon, 7 pm, 1 am, and the 9th to the 10th, September to October
     const day = (travelled: boolean) => darkenedWords({ fromHours: 11.8, toHours: 14.1 }, "Chicago", travelled, true).split(" in ")[0];
     expect([day(false), day(true)]).toEqual(["Tomorrow", "On the day after the date shown"]);
   });

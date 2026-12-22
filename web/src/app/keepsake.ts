@@ -378,15 +378,17 @@ export const mountKeepsake: MountKeepsake = (doc: Document, host: KeepsakeHost) 
   close.addEventListener("click", () => { dialog.close(); });
   dialog.addEventListener("close", () => { turn++; said.textContent = ""; showHits([]); });
 
+  // Only for words still waiting on a place: a choice made is left alone.
+  const searchAgain = (): void => { if (dialog.open && chosen === null && place.value.trim() !== "") search(); };
   return {
     open: () => {
       if (dialog.open) return;
       if (own) choose(here(), true); // follow the page's station until told otherwise
       dialog.showModal();
+      searchAgain(); // a list may have arrived while this was closed
       heading.focus();
       dialog.scrollTop = 0;
     },
-    // Only for words still waiting on a place: a choice made is left alone.
-    searchAgain: () => { if (dialog.open && chosen === null && place.value.trim() !== "") search(); },
+    searchAgain,
   };
 };

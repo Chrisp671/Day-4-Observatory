@@ -679,6 +679,19 @@ function dialClock(hours: number): string {
 }
 
 /**
+ * Whether the band's span belongs to the day after the displayed one. Once the
+ * sun has set the band already shows the daylight to come (engine/frame.ts),
+ * and calling that "today" would give the wrong day's times.
+ */
+export function darkenedNextDay(at: number, lat: number, lon: number): boolean {
+  return safely(() => {
+    const { sun } = frame(at, lat, lon);
+    const span = passionHours(sun.dayRiseUnixMillis, sun.daySetUnixMillis);
+    return span !== null && civilDayKey(span.fromUnixMillis) > civilDayKey(at);
+  }, false);
+}
+
+/**
  * The sixth hour to the ninth in this place's own time, for the dialog that
  * explains them (DEC-073). From the same span the band darkens, so the words
  * and the dial agree; null is polar day or night, where there is no sunrise
@@ -688,8 +701,11 @@ export function darkenedWords(
   passion: { readonly fromHours: number; readonly toHours: number } | null,
   place: string,
   travelled: boolean,
+  nextDay = false,
 ): string {
-  const day = travelled ? "On the date shown" : "Today";
+  // No sunrise is a fact about the displayed day itself.
+  const ahead = nextDay && passion !== null;
+  const day = travelled ? (ahead ? "On the day after the date shown" : "On the date shown") : ahead ? "Tomorrow" : "Today";
   if (passion === null) {
     return `${day} in ${place} the sun does not both rise and set, so there is no sunrise to count the hours from.`;
   }

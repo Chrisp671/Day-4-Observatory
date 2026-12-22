@@ -28,13 +28,19 @@ async function drive(engine, webFont) {
       if (!webFont) await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
       await page.addInitScript(() => {
         localStorage.setItem("day4-observatory.station", JSON.stringify({ lat: 40, lon: -74 }));
-        window.words = {};
+        window.words = [];
+        // Each paint starts by wiping the dial, so the list is always the last one's.
+        const wipe = CanvasRenderingContext2D.prototype.clearRect;
+        CanvasRenderingContext2D.prototype.clearRect = function (...args) {
+          if (this.canvas.id === "sky") window.words = [];
+          return wipe.apply(this, args);
+        };
         const write = CanvasRenderingContext2D.prototype.fillText;
         CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...rest) {
           if (this.canvas.id === "sky") {
             const m = this.measureText(text);
-            window.words[text] = { px: parseFloat(/([\d.]+)px/.exec(this.font)[1]), left: x - m.actualBoundingBoxLeft, right: x + m.actualBoundingBoxRight,
-              top: y - m.actualBoundingBoxAscent, bottom: y + m.actualBoundingBoxDescent, x, y };
+            window.words.push({ text, px: parseFloat(/([\d.]+)px/.exec(this.font)[1]), left: x - m.actualBoundingBoxLeft, right: x + m.actualBoundingBoxRight,
+              top: y - m.actualBoundingBoxAscent, bottom: y + m.actualBoundingBoxDescent, x, y });
           }
           return write.call(this, text, x, y, ...rest);
         };
@@ -53,22 +59,25 @@ async function drive(engine, webFont) {
       const seen = new Set();
       for (const time of TIMES) {
         await page.clock.setFixedTime(new Date(time));
-        await page.evaluate(() => { window.words = {}; dispatchEvent(new Event("resize")); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); });
+        await page.evaluate(() => { window.words = []; dispatchEvent(new Event("resize")); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); });
+        // Every writing, not every word: there are two sixes.
         const words = await page.evaluate(() => window.words);
-        seen.add(JSON.stringify([words.SUN?.x, words.MOON?.x]));
+        const find = (name) => words.find((w) => w.text === name);
+        seen.add(JSON.stringify([find("SUN")?.x, find("MOON")?.x]));
         const at = `${engine.name()} ${width}px ${webFont ? "Cinzel" : "fallback"} ${time}`;
         // By the new moon SUN may have no clear place; at the quarter and the full it must.
-        for (const name of NAMES) assert(words[name] || (name === "SUN" && time.startsWith("2027-01-08")), `${at}: ${name} was not written`);
-        for (const [text, w] of Object.entries(words)) {
+        for (const name of NAMES) assert(find(name) || (name === "SUN" && time.startsWith("2027-01-08")), `${at}: ${name} was not written`);
+        assert.equal(words.filter((w) => w.text === "6").length, 2, `${at}: both sixes are measured`);
+        for (const w of words) {
+          const { text } = w;
           assert(EM[text], `${at}: "${text}" is not a word the dial may carry (DEC-075)`);
           // One CSS px of grace: the boxes keep 2.5 clear between them.
           const half = (EM[text] * w.px) / 2 + 2, tall = CAP * w.px + 2;
           assert(w.x - w.left <= half && w.right - w.x <= half, `${at}: ${text} is wider than its box: ${(w.right - w.left).toFixed(1)} over ${(EM[text] * w.px).toFixed(1)}`);
           assert(w.y - w.top <= tall && w.bottom - w.y <= 2, `${at}: ${text} is taller than its box`);
         }
-        const all = Object.entries(words);
-        all.forEach(([a, p], i) => all.slice(i + 1).forEach(([b, q]) =>
-          assert(p.right <= q.left || q.right <= p.left || p.bottom <= q.top || q.bottom <= p.top, `${at}: ${a} meets ${b}`)));
+        words.forEach((p, i) => words.slice(i + 1).forEach((q) =>
+          assert(p.right <= q.left || q.right <= p.left || p.bottom <= q.top || q.bottom <= p.top, `${at}: ${p.text} meets ${q.text}`)));
       }
       assert.equal(seen.size, TIMES.length, `${width}: the dial did not follow the clock`);
       await page.close();

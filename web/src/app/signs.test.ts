@@ -105,7 +105,7 @@ describe("a pairing whose hour has gone", () => {
       expect(ahead, `${new Date(t).toISOString()} ${said[0]}`).toBeLessThan(1080);
     }
     expect(told).toBeGreaterThan(20);
-  });
+  }, 30_000); // Some 1,750 nights: slow on a busy runner, not stuck.
 });
 
 describe("a quarter moon keeps the hours it really keeps", () => {

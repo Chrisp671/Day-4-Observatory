@@ -493,7 +493,7 @@ describe("sceneConstellation (REQ-015)", () => {
 
   it("says plainly when a constellation never rises from the station", () => {
     const out = sceneConstellation(withChart(NIGHT, "Crux"));
-    expect(out?.status).toBe("Never rises from this station");
+    expect(out?.status).toBe("Never rises from this location");
     expect(out?.where).toBe("");
     expect(out?.visibility).toMatch(/never clears the horizon/);
   });

@@ -77,11 +77,11 @@ export function zoneReport(
   };
 }
 
-/** "2h behind the station" / "1h ahead of the station" — for the mismatch note. */
+/** "2h behind this location" / "1h ahead of this location" — for the mismatch note. */
 export function mismatchPhrase(offsetDeltaHours: number): string {
   const whole = Math.round(Math.abs(offsetDeltaHours));
   const hours = `${whole}h`;
-  return offsetDeltaHours < 0 ? `${hours} behind the station` : `${hours} ahead of the station`;
+  return offsetDeltaHours < 0 ? `${hours} behind this location` : `${hours} ahead of this location`;
 }
 
 /** "15h", "5h 30m", "45m" — a clock difference in plain words. */

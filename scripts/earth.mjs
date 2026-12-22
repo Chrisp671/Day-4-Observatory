@@ -86,7 +86,7 @@ for (const engine of [chromium, webkit]) {
         await el(choice === "keep" ? "#preview-keep" : "#preview-revert").click();
         assert(await el("#station").evaluate(e => e === document.activeElement));
         assert.equal(await el("#preview-notice").textContent(),
-          choice === "keep" ? "Using the previewed station." : "Station and clock restored.");
+          choice === "keep" ? "Using the previewed location." : "Location and clock restored.");
         if (choice !== "keep") {
           assert.equal(await el("#when").innerText(), prior, "Revert lost the travelled clock");
           assert.equal(await el("#freeze").getAttribute("aria-pressed"), String(choice === "held"));

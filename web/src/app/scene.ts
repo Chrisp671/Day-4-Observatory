@@ -298,7 +298,7 @@ export interface SceneConstellation {
   readonly name: string;
   /** The star the position describes: "tracked by Rigel". */
   readonly tracked: string;
-  /** "Up now · sets in 3h 40m" / "Rises in 2h 14m" / "Up all night" / "Never rises from this station". */
+  /** "Up now · sets in 3h 40m" / "Rises in 2h 14m" / "Up all night" / "Never rises from this location". */
   readonly status: string;
   /** "34° up, southeast"; "" while below the horizon. */
   readonly where: string;

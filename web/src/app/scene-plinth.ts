@@ -463,7 +463,7 @@ export function sceneTonight(input: PlinthInput): SceneTonight {
     const { frame: s, request: r } = input;
     const lst = s.siderealHours + r.station.lon / 15;
 
-    // A constellation that never rises from this station is not news; drop it.
+    // A constellation that never rises from this location is not news; drop it.
     // The glance board holds three headliners; the full sky lives behind the
     // TONIGHT fold (DEC-028's pattern: the label is the control).
     const notable = tonightBoard(lst, r.station.lat, CONSTELLATIONS.filter((c) => c.notable === true))
@@ -541,7 +541,7 @@ function visibilityLine(p: PlanetTimes, r: SceneRequest, sunAltitudeDeg: number,
     }
     return `Up now in daylight, ${alt}° up in the ${dir}; visible after dark.`;
   }
-  if (p.riseUnixMillis === null) return "Below the horizon, and it does not rise from this station on this date.";
+  if (p.riseUnixMillis === null) return "Below the horizon, and it does not rise from this location on this date.";
   const season = seasonNote(p.name, r);
   const when = `Below the horizon; rises in ${formatCountdown(p.riseUnixMillis - t)}, at ${fmt12(p.riseUnixMillis)}.`;
   return season === "" ? when : `${when} Evening ${season}.`;
@@ -552,8 +552,8 @@ function arcNoteFor(p: PlanetTimes, day: PlanetDay | undefined, r: SceneRequest)
   if (day !== undefined && day.riseUnixMillis !== null && day.setUnixMillis !== null) return "";
   if (p.riseUnixMillis === null && p.setUnixMillis === null) {
     return p.upNow
-      ? "No ring today: from this station it stays above the horizon all day and night, so there is no rise or set to draw."
-      : "No ring today: from this station it stays below the horizon, so there is no rise or set to draw.";
+      ? "No ring today: from this location it stays above the horizon all day and night, so there is no rise or set to draw."
+      : "No ring today: from this location it stays below the horizon, so there is no rise or set to draw.";
   }
   if (day === undefined || day.riseUnixMillis === null) {
     return p.riseUnixMillis === null
@@ -633,7 +633,7 @@ export function sceneConstellation(input: PlinthInput): SceneConstellation | nul
 
     const status =
       e.status === "circumpolar" ? "Up all night"
-      : e.status === "never" ? "Never rises from this station"
+      : e.status === "never" ? "Never rises from this location"
       : (e.untilMillis ?? 0) < 60_000 ? (up ? "Setting now" : "Rising now")
       : e.status === "up" ? `Up now · sets in ${formatCountdown(e.untilMillis ?? 0)}`
       : `Rises in ${formatCountdown(e.untilMillis ?? 0)}`;

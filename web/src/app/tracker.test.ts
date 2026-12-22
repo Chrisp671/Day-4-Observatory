@@ -211,10 +211,16 @@ describe("smoothing", () => {
 });
 
 describe("trust before any line-up", () => {
-  it("Android gives no error, and is taken as an ordinary compass", () => {
+  it("Android gives no error, so it is unsure until lined up: it may be 40 degrees out", () => {
     const p = phone();
-    p.send(absolute(held(10, 30)), ABS);
-    expect(p.last()).toMatchObject({ trust: "compass", accuracyDeg: null });
+    for (let i = 0; i < 80; i++) p.send(absolute(held(156, 54), 40), ABS);
+    expect(p.last()).toMatchObject({ trust: "unsure", accuracyDeg: null });
+    expect(p.tracker.lineUp(at(156, 54))).toBe("ok");
+    p.send(absolute(held(156, 54), 40), ABS);
+    expect(p.last().trust).toBe("lined-up");
+    p.tracker.clearLineUp();
+    p.both(held(156, 54), 40);
+    expect(p.last().trust).toBe("unsure");
   });
 
   it.each([[10, "compass"], [20, "compass"], [21, "unsure"], [null, "unsure"]] as const)(
@@ -366,17 +372,17 @@ describe("lineUp", () => {
       expect(p.tracker.lineUp(at(80, truthAlt), true)).toBe("too-high");
       p.both(held(80, phoneAlt), 10);
       expectVec(p.last().view.forward, before.view.forward, 0.01);
-      expect(p.last().trust).toBe("compass");
+      expect(p.last().trust).toBe("unsure");
     }
   });
 
   it("refuses the wrong light until forced", () => {
-    for (const truth of [at(300, 40), at(20 + 61, 40), at(20 - 61, 40), at(20, 65), at(20, 15)]) {
+    for (const truth of [at(300, 40), at(20 + 61, 40), at(20 - 61, 40), at(300, 25)]) {
       const p = phone();
       settle(p, held(20, 40));
       expect(p.tracker.lineUp(truth)).toBe("too-far");
       p.both(held(20, 40));
-      expect(p.last().trust).toBe("compass");
+      expect(p.last().trust).toBe("unsure");
       expectVec(p.last().view.forward, dir(20, 40), 0.01);
       expect(p.tracker.lineUp(truth, true)).toBe("ok");
       p.both(held(20, 40));
@@ -389,10 +395,15 @@ describe("lineUp", () => {
     expect(p.tracker.lineUp(at(79, 40))).toBe("ok");
   });
 
-  it("refuses a phone lying on its back, even forced", () => {
-    const p = phone();
-    settle(p, held(20, -90));
-    expect(p.tracker.lineUp(at(20, 30), true)).toBe("too-far");
+  it("refuses a light at the wrong height however sure the viewer is", () => {
+    for (const [phoneAlt, truthAlt] of [[10, 54], [40, 65], [40, 15], [-90, 30]] as const) for (const az of [20, 300]) {
+      const p = phone();
+      settle(p, held(20, phoneAlt));
+      for (const force of [false, true]) expect(p.tracker.lineUp(at(az, truthAlt), force), `${phoneAlt} ${truthAlt}`).toBe("wrong-height");
+      p.both(held(20, phoneAlt));
+      expect(p.last().trust).toBe("unsure");
+      if (phoneAlt > 0) expectVec(p.last().view.forward, dir(20, phoneAlt), 0.01);
+    }
   });
 
   it("has no reading before one, after silence, after stop, or for nonsense", () => {
@@ -416,7 +427,7 @@ describe("lineUp", () => {
     settle(p, held(50, 30), 20);
     p.tracker.clearLineUp();
     p.both(held(50, 30), 20);
-    expect(p.last().trust).toBe("compass");
+    expect(p.last().trust).toBe("unsure");
     expectVec(p.last().view.forward, dir(70, 30), 0.01);
   });
 });
@@ -453,7 +464,7 @@ describe("losing a line-up is never silent", () => {
       const p = lined();
       breakIt(p);
       p.both(held(50, 30), 20);
-      expect(p.last().trust).toBe("compass");
+      expect(p.last().trust).toBe("unsure");
       expectVec(p.last().view.forward, dir(70, 30), 0.01);
     }
   });
@@ -461,14 +472,41 @@ describe("losing a line-up is never silent", () => {
   it("the gyro stream alone dying hands over within about a second", () => {
     const p = lined();
     for (let i = 0; i < 70; i++) p.send(absolute(held(50, 30), 20), ABS);
-    expect(p.last().trust).toBe("compass");
+    expect(p.last().trust).toBe("unsure");
     expectVec(p.last().view.forward, dir(70, 30), 0.01);
   });
 
   it("a quick real turn is not mistaken for a new zero", () => {
     const p = lined();
-    for (let i = 0; i < 20; i++) p.both(held(50 + i * 10, 30), 20); // over 600 degrees a second
+    // Up to over 600 degrees a second within a tenth of a second, and back to rest.
+    let az = 50;
+    for (const step of [1, 3, 5, 7, 9, 10, 10, 10, 10, 10, 9, 6, 3, 1, 0, 0]) p.both(held(az += step, 30), 20);
     expect(p.last().trust).toBe("lined-up");
+    // And with events late, lost or told twice.
+    for (const [step, ms] of [[2, 8], [4, 8], [0, 8], [10, 8], [6, 3], [18, 24], [6, 8], [3, 8], [0, 8]] as const) {
+      const m = held(az += step, 30);
+      p.send(relative(m), REL, ms);
+      p.send(absolute(m, 20), ABS, 8);
+    }
+    expect(p.last().trust).toBe("lined-up");
+  });
+
+  it.each([16, 33])("a new zero with no pause is noticed from ten degrees up, at one event in %i ms", (ms) => {
+    for (const jump of [10, -10, 19, 25, 90]) {
+      const p = lined();
+      for (let i = 0; i < 20; i++) { p.send(relative(held(50, 30)), REL, ms / 2); p.send(absolute(held(50, 30), 20), ABS, ms / 2); }
+      expect(p.last().trust).toBe("lined-up");
+      for (let i = 0; i < 3; i++) { p.send(relative(held(50, 30), 140 + jump), REL, ms / 2); p.send(absolute(held(50, 30), 20), ABS, ms / 2); }
+      expect(p.last().trust, `Android ${jump}`).toBe("unsure");
+
+      const q = phone();
+      for (let alt = -40; alt <= 30; alt += 2) q.send(iphone(held(50, alt)), REL, ms);
+      for (let i = 0; i < 40; i++) q.send(iphone(held(50, 30)), REL, ms);
+      expect(q.tracker.lineUp(at(50, 30))).toBe("ok");
+      q.send(iphone(held(50, 30)), REL, ms);
+      q.send(iphone(held(50, 30), { zero: 77 + jump }), REL, ms);
+      expect(q.states[q.states.length - 1], `iPhone ${jump}`).toBe("silent");
+    }
   });
 
   it("a raised iPhone that loses its zero says so at once, and waits to be lowered", () => {

@@ -247,7 +247,7 @@ function recorder() {
 }
 
 const thing = (kind: SkyThing["target"]["kind"], name: string, direction: SkyDirection, title = name): SkyThing =>
-  ({ target: { kind, name }, title, direction, where: "", lookFor: "", anchor: false });
+  ({ target: { kind, name }, title, light: "", direction, where: "", lookFor: "", anchor: false });
 
 const ORION = thing("constellation", "Orion", dir(180, 45));
 const MOMENT: SkyMoment = {
@@ -307,6 +307,34 @@ describe("the picture", () => {
           });
         }
     expect(seen).toBeGreaterThan(1000);
+  });
+
+  it("keeps every name off the words, the buttons and the arrow, and names the ring where it can be read", () => {
+    const lens = { ...LENS, width: 320, height: 568 };
+    // The words take 190 px, the buttons 150, and an arrow stands by the middle.
+    const room = { top: 190, right: 0, bottom: 150, left: 0, keepOff: [
+      { x0: 0, y0: 0, x1: 320, y1: 190 }, { x0: 0, y0: 418, x1: 320, y1: 568 }, { x0: 190, y0: 300, x1: 260, y1: 370 },
+    ] };
+    let named = 0, crossed = 0;
+    for (let az = 160; az <= 200; az += 4) for (let alt = 25; alt <= 65; alt += 4) for (const found of [true, false]) {
+      const p = picture({ lens, view: viewAt(az, alt), found });
+      const draw = (r: ReturnType<typeof recorder>, open: boolean) => {
+        for (const ms of [0, 5000]) { r.wipe(); paintSky(r.ctx, p, 1, ms, true, undefined, open ? undefined : room); }
+        return r.words.map((word) => ({ ...word, x0: word.x - word.w / 2, x1: word.x + word.w / 2, y0: word.y - word.px / 2, y1: word.y + word.px / 2 }));
+      };
+      const over = (list: ReturnType<typeof draw>) => list.filter((a) => room.keepOff.some((k) => a.x0 < k.x1 && k.x0 < a.x1 && a.y0 < k.y1 && k.y0 < a.y1));
+      crossed += over(draw(recorder(), true)).length;
+      const r = recorder(), kept = draw(r, false);
+      expect(over(kept).map((k) => k.text), `${az} ${alt}`).toEqual([]);
+      if (kept.some((k) => k.text === "Orion")) named++;
+    }
+    expect(crossed).toBeGreaterThan(50); // without the room, they do lie on the words
+    expect(named).toBeGreaterThan(60);
+    // Found and in the middle: at least one end of the ring is clear, with the name on it.
+    const r = recorder();
+    for (const ms of [0, 5000]) { r.wipe(); paintSky(r.ctx, picture({ lens }), 1, ms, true, undefined, { ...room, keepOff: room.keepOff.slice(0, 2) }); }
+    const name = r.words.find((word) => word.text === "Orion")!, ring = Math.max(...r.arcs.map((a) => a.r));
+    expect(Math.abs(name.y - 284)).toBeCloseTo(ring, 0);
   });
 
   it("keeps a name where it was while the hand sways", () => {

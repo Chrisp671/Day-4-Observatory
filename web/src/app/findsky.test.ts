@@ -110,6 +110,15 @@ describe("where things stand", () => {
     }
   });
 
+  it("names the one light a thing stands at, and none for a shape or a faint star", () => {
+    const [, place, at] = NIGHTS[0];
+    const light = (name: string): string => sky.thing(pattern(name), at, place)!.light;
+    expect(sky.thing({ kind: "moon", name: "Moon" }, at, place)!.light).toBe("The Moon");
+    expect(sky.thing({ kind: "planet", name: "Saturn" }, at, place)!.light).toBe("Saturn");
+    expect(["Lyra", "Taurus", "Centaurus", "Pleiades"].map(light)).toEqual(["The star Vega", "The star Aldebaran", "The star Alpha Centauri", "The Pleiades"]);
+    for (const name of ["Cassiopeia", "Orion", "Cygnus", "Gemini", "Pegasus", "Draco", "Ophiuchus", "Cetus"]) expect(light(name), name).toBe("");
+  });
+
   it("stands a shape at its middle, near locate(), not at one corner of it", () => {
     const [, place, at] = NIGHTS[0];
     for (const name of ["Orion", "Ursa Major", "Cassiopeia", "Cygnus", "Gemini", "Crux"]) {
@@ -395,6 +404,12 @@ describe("the bright-star file", () => {
     expect(bad((f) => { f["figures"][0][0] = "Dragonfly"; })).toBeNull();
     expect(bad((f) => { f["figures"][0][1][0][0] = 5000; })).toBeNull();
     expect(bad((f) => { f["figures"][0][1][0][0] = 1.5; })).toBeNull();
+    // Lines are walked for every frame, so there may not be a million of them.
+    expect(bad((f) => { f["figures"][0][1] = [Array(61).fill(0)]; })).toBeNull();
+    expect(bad((f) => { f["figures"][0][1] = Array(41).fill([0, 1]); })).toBeNull();
+    expect(bad((f) => { f["stars"][3][2] = -30; })).toBeNull();
+    expect(bad((f) => { f["stars"][3][2] = 9; })).toBeNull();
+    expect(bad((f) => { f["stars"][3][3] = "x".repeat(61); })).toBeNull();
   });
 
   it("holds only what the charts hold, and every star they have to magnitude 3.8", () => {

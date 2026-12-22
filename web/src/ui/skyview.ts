@@ -218,7 +218,7 @@ function memoryOf(ctx: CanvasRenderingContext2D): Memory {
 
 /* ————— labels ————— */
 
-interface Rect { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number }
+export interface Rect { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number }
 const apart = (a: Rect, b: Rect): boolean => a.x1 <= b.x0 || b.x1 <= a.x0 || a.y1 <= b.y0 || b.y1 <= a.y0;
 
 /** Does the line from a to b pass through the rectangle? */
@@ -242,6 +242,11 @@ function crosses(ax: number, ay: number, bx: number, by: number, r: Rect): boole
 export const LABEL_MIN_PX = 16;
 interface Ring { readonly x: number; readonly y: number; readonly r: number; /** A great one carries the name on its rim. */ readonly named: boolean }
 const EDGE = 10;
+
+/** The part of the glass left to the sky: names keep out of `keepOff` (words,
+ * buttons, the arrow), and a great ring is drawn to fit inside the insets. */
+export interface Room extends Insets { readonly keepOff: readonly Rect[] }
+const OPEN: Room = { top: 0, right: 0, bottom: 0, left: 0, keepOff: [] };
 const TITLE_PX = 30, NAME_PX = 20, STAR_PX = LABEL_MIN_PX, CARDINAL_PX = 24, BETWEEN_PX = 17;
 const COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"] as const;
 const FADE_MS = 260;
@@ -293,6 +298,7 @@ const starLight = (mag: number): number => clamp(1.1 - 0.12 * mag, 0.45, 1);
 export function paintSky(
   ctx: CanvasRenderingContext2D, picture: SkyPicture, dpr: number, nowMs: number, reducedMotion: boolean,
   moonLook?: { readonly illuminatedFraction: number; readonly brightLimbRad: number },
+  room: Room = OPEN,
 ): void {
   const { view, lens, moment, target, overCamera } = picture;
   const { width: w, height: h } = lens;
@@ -377,7 +383,7 @@ export function paintSky(
 
   /* ————— lights and lines ————— */
 
-  const taken: Rect[] = [];
+  const taken: Rect[] = [...room.keepOff];
   const asks: LabelAsk[] = [];
   /** The gold lines as drawn, four numbers each, for names to keep off. */
   const gilt: number[] = [];
@@ -537,7 +543,11 @@ export function paintSky(
         if (p && inView(p, 60)) {
           // Round the whole figure, or as much of it as the screen will hold.
           const size = figure ? Math.max(figure.x1 - figure.x0, figure.y1 - figure.y0) * 0.54 : 60;
-          ring = { x: p.x, y: p.y, r: clamp(size, 60, Math.min(w / 2 - 14, h / 2 - 30)), named: figure !== null };
+          // Measured from the middle of the glass, where it will stand, so that
+          // it does not breathe with the hand, and so that its foot or its crown,
+          // whichever has the more room, is clear of the words and can be named.
+          const most = Math.min(w / 2 - Math.max(room.left, room.right) - 14, h / 2 - Math.min(room.top, room.bottom) - 30);
+          ring = { x: p.x, y: p.y, r: clamp(size, 60, Math.max(60, most)), named: figure !== null };
         }
       }
       const at = ring as Ring | null;
@@ -636,9 +646,13 @@ export function paintSky(
         let y = ask.y + (ask.rim
           ? (k === 0 ? ask.rim : -ask.rim)
           : k === 0 ? ask.halfH + halfH : k === 1 ? -ask.halfH - halfH : 0);
+        let slid = 0;
         if (ask.must) {
-          x = clamp(x, EDGE + halfW, Math.max(EDGE + halfW, w - EDGE - halfW));
-          y = clamp(y, EDGE + halfH, h - EDGE - halfH);
+          const [px, py] = [x, y];
+          const x0 = Math.max(EDGE, room.left) + halfW, y0 = Math.max(EDGE, room.top) + halfH;
+          x = clamp(x, x0, Math.max(x0, w - Math.max(EDGE, room.right) - halfW));
+          y = clamp(y, y0, Math.max(y0, h - Math.max(EDGE, room.bottom) - halfH));
+          slid = Math.hypot(x - px, y - py);
         }
         const box = { x0: x - halfW, x1: x + halfW, y0: y - halfH, y1: y + halfH };
         if (box.x0 < EDGE || box.x1 > w - EDGE || box.y0 < EDGE || box.y1 > h - EDGE) continue;
@@ -653,6 +667,8 @@ export function paintSky(
           if (lamps[i]! + r > box.x0 && lamps[i]! - r < box.x1 && lamps[i + 1]! + r > box.y0 && lamps[i + 1]! - r < box.y1) hidden++;
         }
         if (hidden > 0 && !ask.must) continue;
+        // Pushed in from the edge it would stand on its own light or ring.
+        if (slid > 1) cost += 1.5;
         cost += hidden * 4;
         for (let i = 0; i < gilt.length; i += 4) if (crosses(gilt[i]!, gilt[i + 1]!, gilt[i + 2]!, gilt[i + 3]!, box)) cost++;
         if (round && !ask.must && straddles(box, mark)) cost += 1.5;

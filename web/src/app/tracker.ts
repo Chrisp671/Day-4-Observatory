@@ -45,6 +45,17 @@ const HIGH_DEG = 80;
 const GYRO_LIFE_MS = 10 * 60_000;
 /** A line-up that a compass can still pull about. Also a judgement. */
 const OFFSET_LIFE_MS = 3 * 60_000;
+/**
+ * A step about the vertical no hand could make, so the stream has started again
+ * from another zero. A wrist can reach some 600 degrees a second and needs a
+ * good part of a tenth of a second to do it; a new zero comes in one event, out
+ * of a hand that was nearly still. So a step is judged against the pace it
+ * comes from: twice that pace (for an event lost), plus what a hard flick adds.
+ */
+const JUMP_DEG = 3;
+const FLICK_DEG_S2 = 6000;
+/** Event times are not exact; two are never taken as closer than this. */
+const TICK_S = 1 / 60;
 /** The two Android streams are the same instant if this close. */
 const TOGETHER_MS = 250;
 
@@ -85,16 +96,21 @@ class Stream {
   shown: Pose | undefined;
   seconds = 0;
   private raw: Pose | undefined;
+  /** Lately, in degrees a second. It fades slowly: a phone may repeat a reading
+   * and then make up for it, or slow for one event in mid-turn. */
+  private pace = 0;
 
   /** False when this reading cannot be joined to the one before: a gap, or a new zero. */
   take(pose: Pose, time: number): boolean {
     const gap = this.last === undefined ? 0 : Math.max(0, time - this.last);
     this.seconds = gap / 1000;
     this.last = time;
-    // Turned about the vertical faster than any hand could: the stream has
-    // started again from another zero. A real flick is slower, or tips as well.
     const step = this.raw && between(this.raw, pose);
-    const leapt = step !== undefined && step.rad / RAD > 20 + this.seconds * 1000 && Math.abs(step.axis[2]) > 0.95;
+    const moved = step ? step.rad / RAD : 0, tick = Math.max(this.seconds, TICK_S);
+    // A real turn that quick would tip the phone as well.
+    const leapt = step !== undefined && Math.abs(step.axis[2]) > 0.95 &&
+      moved > JUMP_DEG + (this.pace * 2 + FLICK_DEG_S2 * tick) * tick;
+    this.pace = leapt || gap > GAP_MS ? 0 : Math.max(moved / tick, this.pace * 0.85);
     this.raw = pose;
     if (gap > GAP_MS || leapt || !this.shown) {
       const joined = gap <= GAP_MS && !leapt;
@@ -111,6 +127,7 @@ class Stream {
 
   reset(): void {
     this.last = this.shown = this.raw = undefined;
+    this.pace = 0;
   }
   fresh(time: number, within: number): boolean {
     return this.last !== undefined && time - this.last <= within;
@@ -160,8 +177,9 @@ export const startTracker: TrackerStarter = (win, onReading, onState) => {
     // Too old: the sky stays where the viewer put it, being a better guess than
     // the compass it replaced, but it no longer claims to be right.
     if (lined) return time - lined.at <= (stream === gyro ? GYRO_LIFE_MS : OFFSET_LIFE_MS) ? "lined-up" : "unsure";
-    // Android's compass event never states its error; that is not a bad sign.
-    if (stream === compass) return "compass";
+    // Android's compass event never states its error, and one 40 degrees out
+    // looks just like a good one. Only a line-up earns the picture.
+    if (stream === compass) return "unsure";
     const error = north?.accuracyDeg ?? null;
     return error !== null && error <= POOR_DEG && time - northAt <= GYRO_LIFE_MS ? "compass" : "unsure";
   };
@@ -239,11 +257,12 @@ export const startTracker: TrackerStarter = (win, onReading, onState) => {
       if (!pose) return "no-reading";
       const height = altitude(pose.camera);
       if (truth.altitudeDeg > HIGH_DEG || height > HIGH_DEG) return "too-high";
-      // Flat on its back it has no bearing either, and no light is down there.
-      if (height < -HIGH_DEG) return "too-far";
-      const turn = turn180(truth.azimuthDeg - bearing(given.forward[0], given.forward[1]));
       const raise = truth.altitudeDeg - height;
-      if (!force && (Math.abs(turn) > FAR_TURN_DEG || Math.abs(raise) > FAR_TILT_DEG)) return "too-far";
+      // Gravity cannot be talked out of this one. Nor has a phone flat on its
+      // back any bearing, and no light is down there.
+      if (Math.abs(raise) > FAR_TILT_DEG || height < -HIGH_DEG) return "wrong-height";
+      const turn = turn180(truth.azimuthDeg - bearing(given.forward[0], given.forward[1]));
+      if (!force && Math.abs(turn) > FAR_TURN_DEG) return "too-far";
 
       // Level, and square to where the camera looks: turning about it only raises.
       const across = unit(cross(pose.camera, [0, 0, 1]));

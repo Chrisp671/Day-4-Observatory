@@ -33,7 +33,7 @@ All from `web/`, Node 22:
 
 ```shell
 npm ci
-npm test                # vitest run — 1215 tests (2026-12-22)
+npm test                # vitest run — 1224 tests (2026-12-22)
 npx tsc --noEmit        # strict
 npm run build           # tsc --noEmit && vite build
 npm run dev
@@ -123,7 +123,8 @@ Find it (DEC-074) has `findit.mjs <url> [shots folder] [truth]`: the way there, 
 line-up, the camera, refusals, every way out, red light read from the pixels, and
 the truth clause, which lines up an iPhone and an Android whose compasses are wrong
 and measures picture, ring and arrow against where the phone really points. All of
-it takes about ten minutes; add `truth` to run that clause alone. Its phones are
+it takes about fifteen minutes; add `truth` to run that clause alone, or `fair` for
+names clear of arrow and words, the Sun, wrong lights and the ways a line-up is lost. Its phones are
 stand-ins: only a real one outdoors can prove the picture lines up with the sky.
 Phone touch behaviour has three more: `touch.mjs` (44 px hit boxes, rapid
 stepping), and `zoom.mjs` plus the independently written `zoom-spec.mjs`

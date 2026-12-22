@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { contrastRatio } from "../ui/contrast";
 import {
   aimOf, anchorsFor, atTheGround, blocked, cameraNews, CAMERA_WORDS, finderTrouble, inline, LINED_UP, lineUpWords, listLine, LOST_WORDS, moveWords,
-  nearestTurn, noticeFor, offDeg, offered, stageAt, steady, sunNear, SUN_WORDS, thingBlocked, TOO_LOW_WORDS, trustKeeper, UNSURE_WORDS, vecOf, wordDeg,
+  doubtDeg, nearestTurn, noticeFor, offDeg, offered, stageAt, steady, sunNear, SUN_MAYBE_WORDS, SUN_WORDS, thingBlocked, TOO_LOW_WORDS, trustKeeper, UNSURE_WORDS, vecOf, wordDeg,
   type NoticeInput, type Stage,
 } from "./findit";
 import type { SkyMoment, SkyThing, Trust, Vec3, View } from "./findit-contract";
@@ -25,7 +25,7 @@ function held(az: number, alt: number, lean = 0): View {
 }
 const thing = (name: string, direction: SkyDirection, more: Partial<SkyThing> = {}): SkyThing => ({
   target: { kind: name === "The Moon" ? "moon" : "planet", name: name.replace("The ", "") },
-  title: name, direction, where: "South, about halfway up", lookFor: "A steady light.", anchor: true, ...more,
+  title: name, light: name, direction, where: "South, about halfway up", lookFor: "A steady light.", anchor: true, ...more,
 });
 const sky = (more: Partial<SkyMoment> = {}): SkyMoment => ({ dark: true, things: [], stars: [], figures: [], sun: null, ...more });
 
@@ -81,6 +81,20 @@ describe("far, close, found", () => {
       expect(stage, JSON.stringify(target)).toBe("found");
     }
   });
+  it("does not swap its words while a hand sways beside a thing that lies aslant", () => {
+    const target = d(100, 40);
+    let was = "", changes = 0;
+    for (let i = 0; i < 60; i++) {
+      // About as far up as across, and two degrees of sway.
+      const now = moveWords(held(84, 28 + 2 * Math.sin(i)), target, "close", "lined-up", was);
+      if (was !== "" && now !== was) changes++;
+      was = now;
+    }
+    expect(changes).toBe(0);
+    // The other way takes over once it is clearly the greater.
+    expect(moveWords(held(95, 25), target, "close", "lined-up", "A little to the right")).toBe("A little higher");
+    expect(moveWords(held(80, 36), target, "close", "lined-up", "A little higher")).toBe("A little to the right");
+  });
   it("points the far arrow the way the words say, and leans it with the phone", () => {
     const up = held(90, 10);
     expect(["Turn right", "A little to the left", "Raise the phone", "A little lower"].map((w) => wordDeg(w, up))).toEqual([90, -90, 0, 180]);
@@ -121,9 +135,27 @@ describe("the Sun", () => {
     expect(sunNear(true, held(180, 0), sun)).toBe(false);
     expect(sunNear(true, held(180, 30), null)).toBe(false);
   });
+  it("warns with the phone straight at the Sun, however wrong the compass", () => {
+    for (const error of [20, 30, 45, 60, 120, 180]) for (const side of [-1, 1]) {
+      const shown = held(180 + side * error, 30);
+      expect(sunNear(false, shown, sun, doubtDeg("unsure", 45)), `${error}`).toBe(true);
+      expect(sunNear(false, shown, sun, doubtDeg("unsure", null))).toBe(true);
+      // One that says it is good to 10 may be that far out, and magnetic north too.
+      if (error <= 45) expect(sunNear(false, shown, sun, doubtDeg("compass", 10)), `${error}`).toBe(true);
+      expect(sunNear(false, shown, sun, doubtDeg("lined-up", null))).toBe(error * Math.cos(30 * RAD) < 25);
+    }
+    // The height is never in doubt, so far above or below it there is no warning.
+    expect(sunNear(false, held(180, 60), sun, 180)).toBe(false);
+    expect(sunNear(false, held(180, 0), sun, 180)).toBe(false);
+  });
   it("beats every other thing there is to say", () => {
-    const all: NoticeInput = { sun: true, news: LINED_UP, lost: true, trust: "unsure", cameraInTheDark: true, offer: "the Moon", guessed: "Paris" };
+    const all: NoticeInput = {
+      sun: "near", news: LINED_UP, lost: true, trust: "unsure", poor: true, declined: false, cameraInTheDark: true, light: "the Moon", offer: true, guessed: "Paris",
+    };
     expect(noticeFor(all)?.text).toBe(SUN_WORDS);
+    expect(noticeFor({ ...all, sun: "maybe" })?.text).toBe(SUN_MAYBE_WORDS);
+    // "Lined up" must not hide that it no longer is.
+    expect(noticeFor({ ...all, sun: "" })?.text).toBe(LOST_WORDS);
   });
   it("offers nothing near it, leads nobody to it, and lines up on nothing beside it", () => {
     const near = thing("Venus", d(200, 30)), clear = thing("The Moon", d(90, 30));
@@ -168,11 +200,24 @@ describe("line it up", () => {
     expect(anchorsFor(m, moon).map((t) => t.title)).toEqual(["The Moon"]);
     expect(anchorsFor(sky(), thing("Saturn", d(200, 82)))).toEqual([]);
   });
+  it("never puts the middle of a shape forward as a light to centre, and falls back on bright stars by name", () => {
+    const at = (name: string, light: string, alt = 40) =>
+      thing(name, d(200, alt), { target: { kind: "constellation", name }, light, anchor: false });
+    const cass = at("Cassiopeia", ""), vega = at("Lyra", "The star Vega"), taurus = at("Taurus", "The star Aldebaran");
+    expect(anchorsFor(sky({ things: [cass] }), cass)).toEqual([]);
+    expect(anchorsFor(sky({ things: [cass, vega] }), cass).map((t) => t.light)).toEqual(["The star Vega"]);
+    expect(anchorsFor(sky({ things: [vega] }), taurus).map((t) => t.light)).toEqual(["The star Vega", "The star Aldebaran"]);
+    expect(anchorsFor(sky({ things: [at("Lyra", "The star Vega", 80)] }), cass)).toEqual([]);
+    // With the Moon up nobody needs to know Vega.
+    expect(anchorsFor(sky({ things: [vega, thing("The Moon", d(90, 30))] }), cass).map((t) => t.light)).toEqual(["The Moon"]);
+  });
   it("has words for every answer, and only one of them is good news", () => {
-    const all = (["ok", "too-far", "too-high", "no-reading"] as const).map((r) => lineUpWords(r, "The Moon"));
-    expect(new Set(all).size).toBe(4);
+    const all = (["ok", "too-far", "too-high", "wrong-height", "no-reading"] as const).map((r) => lineUpWords(r, "The Moon"));
+    expect(new Set(all).size).toBe(5);
     expect(all[0]).toBe("Lined up. The arrow and the picture will follow.");
     expect(all[1]).toMatch(/surely the Moon.*tap again/);
+    expect(lineUpWords("wrong-height", "The Moon", true)).toMatch(/^The Moon is much higher .* different light/);
+    expect(lineUpWords("wrong-height", "The Moon", false)).toMatch(/much lower/);
     expect(all.slice(1).join(" ")).not.toMatch(/Lined up/);
     expect(inline("The Moon")).toBe("the Moon");
   });
@@ -192,19 +237,39 @@ describe("aimed at the ground", () => {
       expect(atTheGround(facing(60, az))).toBe(false);
     }
     expect(TOO_LOW_WORDS).toMatch(/Hold it up/);
+    // A hand swaying about the limit does not make the hint flash.
+    let was = false;
+    const seen = Array.from({ length: 40 }, (_, i) => (was = atTheGround(facing(-15 + 1.5 * Math.sin(i), 0), was)));
+    expect(new Set(seen).size).toBe(1);
+    expect(atTheGround(facing(-19, 0), false)).toBe(true);
+    expect(atTheGround(facing(-11, 0), true)).toBe(false);
   });
 });
 
 describe("one thing to say at a time", () => {
-  const calm: NoticeInput = { sun: false, news: "", lost: false, trust: "compass", cameraInTheDark: false, offer: "", guessed: "" };
+  const calm: NoticeInput = {
+    sun: "", news: "", lost: false, trust: "compass", poor: false, declined: false, cameraInTheDark: false, light: "", offer: false, guessed: "",
+  };
+  const moon = { light: "the Moon", offer: true };
   it("is silent when all is well", () => expect(noticeFor(calm)).toBeNull());
   it("says a lost line-up is lost, before anything softer", () => {
-    expect(noticeFor({ ...calm, lost: true, trust: "unsure", offer: "the Moon" })).toMatchObject({ text: LOST_WORDS, yes: "Yes, line it up", no: "Not now" });
-    expect(noticeFor({ ...calm, trust: "unsure", offer: "the Moon" })?.text).toBe(UNSURE_WORDS);
+    expect(noticeFor({ ...calm, lost: true, trust: "unsure", ...moon })).toMatchObject({ text: LOST_WORDS, yes: "Yes, line it up", no: "Not now" });
+    expect(noticeFor({ ...calm, trust: "unsure", poor: true, ...moon })).toMatchObject({ text: UNSURE_WORDS, yes: "Yes, line it up", no: "Not now" });
+  });
+  it("lets an unsure compass be answered, and then leaves the glass alone", () => {
+    const unsure: NoticeInput = { ...calm, trust: "unsure", light: "the star Vega" };
+    // A phone that never says how good its compass is, is not called poor.
+    expect(noticeFor(unsure)).toMatchObject({ id: "unsure", text: "Line up on the star Vega first? Then the arrow will be truer.", no: "Not now" });
+    expect(noticeFor({ ...unsure, light: "" })).toMatchObject({ yes: "", no: "All right" });
+    for (const poor of [true, false]) expect(noticeFor({ ...unsure, poor, declined: true })).toBeNull();
+    expect(noticeFor({ ...unsure, declined: true, guessed: "Paris" })?.id).toBe("guessed");
   });
   it("offers a line-up only while there is none", () => {
-    expect(noticeFor({ ...calm, offer: "the Moon" })?.text).toMatch(/^Can you see the Moon\?/);
-    expect(noticeFor({ ...calm, offer: "the Moon", trust: "lined-up" })).toBeNull();
+    expect(noticeFor({ ...calm, ...moon })?.text).toBe("Line up on the Moon first? Then the arrow will be truer.");
+    expect(noticeFor({ ...calm, ...moon, trust: "lined-up" })).toBeNull();
+    expect(noticeFor({ ...calm, ...moon, declined: true })).toBeNull();
+    // A star that must be known by name is not brought up over a good compass.
+    expect(noticeFor({ ...calm, light: "the star Vega" })).toBeNull();
     expect(noticeFor({ ...calm, guessed: "Paris" })?.yes).toBe("Set my location");
   });
   it("has a plain line for a camera that will not come", () => {
@@ -236,6 +301,10 @@ describe("the stylesheet", () => {
       for (const name of ["text", "soft", "gold", "warn", "focus"]) expect(contrastRatio(v[name]!, v["card"]!), name).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(v["go-ink"]!, v["go"]!)).toBeGreaterThanOrEqual(4.5);
     }
+  });
+  it("keeps the veil at full strength to the end of the words", () => {
+    expect(css).toMatch(/\.fi-top\{[^}]*padding:[^;}]*var\(--fade\);[^}]*var\(--dim\)\) calc\(100% - var\(--fade\)\)/);
+    expect(css).toMatch(/\.fi\.cam\{--dim:\.9\d?\}/);
   });
   it("replaces every colour in red light, with red, and has no other colours", () => {
     expect(Object.keys(red).sort()).toEqual(Object.keys(night).sort());

@@ -4,7 +4,7 @@
 .fi{
   --f-text:#F3ECDA; --f-soft:#C3D0DE; --f-gold:#E7BE5A; --f-line:#7D6A3C;
   --f-go:#E7BE5A; --f-go-ink:#0B0F18; --f-card:#0A1424; --f-focus:#F7DE93; --f-warn:#F7DE93;
-  --f-veil:2,4,10;
+  --f-veil:2,4,10; --dim:.88; --fade:26px;
   position:fixed;inset:0;width:100%;height:100vh;height:100dvh;max-width:none;max-height:none;
   margin:0;padding:0;border:0;overflow:hidden;overflow:clip;color:var(--f-text);background:#02040A;
   color-scheme:dark;font-family:var(--serif);font-weight:700;font-size:20px;line-height:1.28;
@@ -63,8 +63,11 @@
 .fi-toggle[aria-pressed=true]::before{background:currentColor}
 
 /* ————— the words ————— */
-.fi-top{grid-row:1;grid-column:1;position:relative;z-index:2;padding:max(8px,env(safe-area-inset-top)) 20px 26px;
-  background:linear-gradient(rgba(var(--f-veil),.88) 62%,rgba(var(--f-veil),0))}
+.fi-top{grid-row:1;grid-column:1;position:relative;z-index:2;padding:max(8px,env(safe-area-inset-top)) 20px var(--fade);
+  /* Full strength to the last line of words; it fades only below them. */
+  background:linear-gradient(rgba(var(--f-veil),var(--dim)) calc(100% - var(--fade)),rgba(var(--f-veil),0))}
+/* A bright picture behind pale words needs a darker veil. */
+.fi.cam{--dim:.93}
 .fi-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .fi-title{font-size:26px;line-height:1.12;font-weight:700;color:var(--f-gold);outline:none;text-wrap:balance}
 .fi-head button{margin-right:-10px}
@@ -104,7 +107,7 @@
   /* It fades where it goes on, instead of being cut. */
   -webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent)}
 .fi:is([data-screen=list],[data-screen=stop]) .fi-title{font-size:clamp(28px,8vw,42px);color:var(--f-text);font-weight:600;line-height:1.06}
-.fi:is([data-screen=list],[data-screen=stop]) .fi-top{padding-top:max(16px,env(safe-area-inset-top));padding-bottom:14px}
+.fi:is([data-screen=list],[data-screen=stop]) .fi-top{--fade:14px;padding-top:max(16px,env(safe-area-inset-top))}
 .fi:is([data-screen=list],[data-screen=stop]) .fi-head{align-items:flex-start}
 .fi-body>*{max-width:620px;margin-left:auto!important;margin-right:auto!important}
 .fi-list li+li{margin-top:10px}
@@ -133,7 +136,7 @@
   .fi-notice{padding:8px 10px}
 }
 @media (min-width:700px) and (min-height:700px){
-  .fi-top{padding:16px 36px 34px}
+  .fi-top{--fade:34px;padding:16px 36px var(--fade)}
   .fi-title{font-size:40px}
   .fi-words{font-size:76px}
   .fi-hint,.fi-notice{font-size:28px}
@@ -149,8 +152,8 @@
 /* On its side a phone has width to give and no height: the words stand to the
    left, the ways on to the right, and the middle is left to the sky. */
 @media (max-height:520px) and (min-width:640px){
-  .fi:is([data-screen=find],[data-screen=line]) .fi-top{grid-row:1/-1;width:33%;padding-right:4px;pointer-events:none;
-    background:linear-gradient(90deg,rgba(var(--f-veil),.88) 70%,rgba(var(--f-veil),0))}
+  .fi:is([data-screen=find],[data-screen=line]) .fi-top{grid-row:1/-1;width:calc(33% + 24px);padding-right:28px;pointer-events:none;
+    background:linear-gradient(90deg,rgba(var(--f-veil),var(--dim)) calc(100% - 26px),rgba(var(--f-veil),0))}
   .fi:is([data-screen=find],[data-screen=line]) .fi-head{display:block}
   .fi:is([data-screen=find],[data-screen=line]) .fi-title{padding-top:9px}
   .fi:is([data-screen=find],[data-screen=line]) .fi-head button{position:fixed;z-index:3;right:max(12px,env(safe-area-inset-right));top:4px;margin:0;pointer-events:auto;
@@ -166,10 +169,10 @@
   .fi-foot::before{content:"";position:absolute;z-index:-1;left:0;right:0;bottom:0;height:84px;max-width:none;
     background:linear-gradient(rgba(var(--f-veil),0),rgba(var(--f-veil),.9) 24px)}
   .fi-foot>*{max-width:none;pointer-events:auto}
-  .fi-notice,.fi-other,.fi-go.fi-go{grid-column:2}
+  .fi-notice,#fi-other,.fi-go.fi-go{grid-column:2}
   .fi-notice{grid-row:1;padding:8px 10px;font-size:19px;line-height:1.2}
   .fi-answers{flex-wrap:wrap;gap:4px;margin-top:6px}
-  .fi-other{grid-row:2}
+  #fi-other{grid-row:2}
   .fi-row{grid-column:1;grid-row:3;justify-content:flex-start}
   .fi-go.fi-go{grid-row:3;min-height:54px;padding:6px 8px}
 }

@@ -158,6 +158,11 @@ export interface BrightSky {
   readonly figures: readonly (readonly [name: string, lines: readonly (readonly number[])[]])[];
 }
 
+/** Far more than any figure in the file has, and far less than would be slow. */
+const MAX_LINES = 40;
+const MAX_TURNS = 60;
+const MAG_RANGE = [-2, 8] as const;
+
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const isPlace = (ra: unknown, dec: unknown): boolean =>
   isNum(ra) && isNum(dec) && ra >= 0 && ra < 360 && Math.abs(dec) <= 90;
@@ -171,7 +176,8 @@ export function parseBrightSky(raw: unknown): BrightSky | null {
   if (o["format"] !== 1 || !Array.isArray(stars) || !Array.isArray(points) || !Array.isArray(figures)) return null;
   if (stars.length === 0 || stars.length > 2000 || points.length > 200 || figures.length > 100) return null;
   for (const s of stars as unknown[]) {
-    if (!Array.isArray(s) || s.length !== 4 || !isPlace(s[0], s[1]) || !isNum(s[2]) || typeof s[3] !== "string") return null;
+    if (!Array.isArray(s) || s.length !== 4 || !isPlace(s[0], s[1]) || !isNum(s[2]) || s[2] < MAG_RANGE[0] || s[2] > MAG_RANGE[1] ||
+      typeof s[3] !== "string" || s[3].length > 60) return null;
   }
   for (const p of points as unknown[]) {
     if (!Array.isArray(p) || p.length !== 2 || !isPlace(p[0], p[1])) return null;
@@ -180,9 +186,9 @@ export function parseBrightSky(raw: unknown): BrightSky | null {
   const end = stars.length + points.length;
   const isIndex = (i: unknown): boolean => Number.isInteger(i) && (i as number) >= 0 && (i as number) < end;
   for (const f of figures as unknown[]) {
-    if (!Array.isArray(f) || f.length !== 2 || typeof f[0] !== "string" || !known.has(f[0]) || !Array.isArray(f[1])) return null;
+    if (!Array.isArray(f) || f.length !== 2 || typeof f[0] !== "string" || !known.has(f[0]) || !Array.isArray(f[1]) || f[1].length > MAX_LINES) return null;
     for (const line of f[1] as unknown[]) {
-      if (!Array.isArray(line) || line.length < 2 || !line.every(isIndex)) return null;
+      if (!Array.isArray(line) || line.length < 2 || line.length > MAX_TURNS || !line.every(isIndex)) return null;
     }
   }
   return {
@@ -206,6 +212,15 @@ const awkward = (alt: number): number => (alt < 15 ? 4 : alt < 22 ? 2.5 : alt > 
 
 const PLANETS = ["Venus", "Jupiter", "Mars", "Saturn", "Mercury"] as const;
 const planetName = (name: string): Wanderer | null => PLANETS.find((p) => p === name) ?? null;
+
+/** The light a thing's direction really is, as SkyThing.light has it. */
+function lightOf({ kind, name }: SkyTarget, title: string): string {
+  if (kind !== "constellation") return title;
+  if (name === "Pleiades") return title; // half a degree across: a light to the eye
+  if (ALONE[name] === undefined && BESIDE[name] === undefined) return "";
+  const star = CONSTELLATIONS.find((c) => c.name === name)?.star ?? "";
+  return star === "" ? "" : `The star ${FAMOUS.get(star) ?? star}`;
+}
 
 const EMPTY: SkyMoment = { dark: false, things: [], stars: [], figures: [], sun: null };
 
@@ -288,9 +303,11 @@ class Instant {
     const direction = centre !== undefined ? this.star(centre) : locate(target, this.at, this.station);
     const alt = direction.altitudeDeg;
     const unmistakable = kind === "moon" || name === "Venus" || name === "Jupiter" || name === "Canis Major";
+    const title = wordsFor(target, this.moonFraction)?.title ?? name;
     return {
       target,
-      title: wordsFor(target, this.moonFraction)?.title ?? name,
+      title,
+      light: lightOf(target, title),
       direction,
       where: where(direction),
       lookFor: this.lookFor(target),

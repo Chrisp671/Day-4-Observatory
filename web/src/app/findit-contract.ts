@@ -41,7 +41,8 @@ export type Trust =
   | "lined-up"
   /** The phone's own compass, as good as it says it is. */
   | "compass"
-  /** Poor or unknown compass error: show the arrow, not labels on the sky. */
+  /** Poor or unknown compass error: show the arrow, not labels on the sky.
+   * Android never states its error, so there it is this until a line-up. */
   | "unsure";
 
 export interface TrackerReading {
@@ -50,7 +51,7 @@ export interface TrackerReading {
   readonly trust: Trust;
 }
 
-export type LineUpResult = "ok" | "too-far" | "too-high" | "no-reading";
+export type LineUpResult = "ok" | "too-far" | "wrong-height" | "too-high" | "no-reading";
 
 export interface Tracker {
   /**
@@ -61,6 +62,8 @@ export interface Tracker {
    * "too-high": within 10° of overhead, where a bearing means nothing.
    * "too-far": would need more than 60° of turn, so probably the wrong light;
    * passing `force` accepts it.
+   * "wrong-height": gravity says the phone points well above or below that
+   * light, so it is another one. Never waived, `force` or not.
    */
   lineUp(truth: SkyDirection, force?: boolean): LineUpResult;
   clearLineUp(): void;
@@ -85,6 +88,10 @@ export interface SkyThing {
   readonly where: string;
   /** One short honest line on what the eye sees. */
   readonly lookFor: string;
+  /** The one light, or tight huddle, that `direction` really is: "The Moon",
+   * "The star Vega". "" when it is the middle of a shape or a star too faint to
+   * be told from its neighbours: nobody can centre that. */
+  readonly light: string;
   /** Good to line up on: one unmistakable bright light, 10° to 75° up. */
   readonly anchor: boolean;
 }

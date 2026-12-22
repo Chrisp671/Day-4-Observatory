@@ -45,13 +45,24 @@ const NORTH = { lat: 71, lon: 25.8 };
 const SIZES = [[320, 568], [390, 844], [820, 1180], [844, 390]];
 
 /** Runs before the page: a recorded voice, a held compass, counted listeners. */
-function standIns({ station, sensor }) {
+function standIns({ station, sensor, voices = "own" }) {
   localStorage.clear();
   if (station) localStorage.setItem("day4-observatory.station", JSON.stringify(station));
-  const voice = window.__voice = { said: [], cancels: 0, queue: 0 };
+  const voice = window.__voice = { said: [], by: [], cancels: 0, queue: 0 };
+  // "own": on the device. "away": only voices that send the words to a server.
+  // "late": the device's own, but listed a moment after the first asking.
+  const away = { lang: "en-US", localService: false, default: true, name: "away" }, own = { lang: "en-US", localService: true, default: false, name: "own" };
+  let offered = voices === "own" ? [away, own] : voices === "away" ? [away] : [];
+  const told = new Set();
   Object.defineProperty(window, "SpeechSynthesisUtterance", { configurable: true, value: class { constructor(t) { this.text = t; } } });
   Object.defineProperty(window, "speechSynthesis", { configurable: true, value: {
-    speak(u) { voice.said.push(u.text); voice.queue++; },
+    getVoices() {
+      if (voices === "late" && offered.length === 0) setTimeout(() => { offered = [away, own]; for (const f of told) f(); }, 200);
+      return offered;
+    },
+    addEventListener(_, f) { told.add(f); },
+    removeEventListener(_, f) { told.delete(f); },
+    speak(u) { voice.said.push(u.text); voice.by.push(u.voice?.name ?? "the browser's choice"); voice.queue++; },
     cancel() { voice.cancels++; voice.queue = 0; },
   } });
   let Sensor;
@@ -84,7 +95,7 @@ function standIns({ station, sensor }) {
   };
 }
 
-async function open(browser, { size = [390, 844], at = DARK, station = HERE, sensor = "plain", motion = "reduce", zone = "America/New_York", place = null } = {}) {
+async function open(browser, { size = [390, 844], at = DARK, station = HERE, sensor = "plain", motion = "reduce", zone = "America/New_York", place = null, voices = "own" } = {}) {
   const context = await browser.newContext({
     viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 2, hasTouch: true,
     locale: "en-US", timezoneId: zone, reducedMotion: motion, serviceWorkers: "block",
@@ -94,7 +105,7 @@ async function open(browser, { size = [390, 844], at = DARK, station = HERE, sen
   page.errors = [];
   page.on("pageerror", (e) => page.errors.push(e.message));
   await page.clock.setFixedTime(new Date(at));
-  await page.addInitScript(standIns, { station, sensor });
+  await page.addInitScript(standIns, { station, sensor, voices });
   if (place !== null) {
     // A browser that answers "where am I" only when the test says so.
     await page.addInitScript((p) => {
@@ -420,8 +431,28 @@ for (const engine of ["chromium", "webkit"]) {
       await page.waitForFunction(() => window.__voice.queue === 0);
       await page.locator("#tonight-begin").click();
       assert.equal(await page.locator("#exp-aloud").getAttribute("aria-pressed"), "false", "it is off again each time");
+      assert.deepEqual([...new Set((await voice(page)).by)], ["own"], "words went to a voice that is not on the device");
       say("read aloud is off until asked, and every way on cancels it");
       await done(page);
+
+      const late = await open(browser, { sensor: "granted", voices: "late" });
+      await late.locator("#exp-aloud").click();
+      await late.waitForFunction(() => window.__voice.said.length > 0, null, { timeout: 4000 });
+      assert.equal(await late.locator("#exp-aloud").getAttribute("aria-pressed"), "true");
+      await done(late);
+
+      for (const size of [[320, 568], [844, 390]]) {
+        const none = await open(browser, { size, sensor: "granted", voices: "away" });
+        await none.locator("#exp-aloud").click();
+        await none.waitForFunction(() => document.querySelector("#exp-aloud").textContent === "No voice here");
+        assert.equal(await none.locator("#exp-aloud").getAttribute("aria-pressed"), "false", "it says on, and nothing speaks");
+        assert.match(await none.locator("#exp-aloud").getAttribute("aria-label"), /not sent away/);
+        await none.locator("#exp-next").click();
+        assert.equal((await voice(none)).said.length, 0, "words were sent away to be spoken");
+        assert(await none.evaluate(() => { const b = document.querySelector("#exp-aloud").parentElement; return b.scrollWidth <= b.clientWidth && b.lastElementChild.getBoundingClientRect().right <= innerWidth; }), "the bar no longer fits");
+        await done(none);
+      }
+      say("only a voice on the device is used; with none it says so and stays silent");
     }
 
     // ————— 5. day, and no night at all —————

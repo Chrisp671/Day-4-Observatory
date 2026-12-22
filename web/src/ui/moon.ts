@@ -13,7 +13,7 @@
  * is pure dial arithmetic and pinned by test (CHK-002).
  */
 import { hourToAngle, pointOnCircle, TAU } from "./clockface";
-import { labelFontPx, MOON_DISC, moonName, sparing, writeWord } from "./labels";
+import { labelFontPx, MOON_DISC, moonName, moonPath, sparing, writeWord } from "./labels";
 import { THEME } from "./theme";
 import type { SceneMoon } from "../app/scene";
 
@@ -123,7 +123,7 @@ export function drawMoon(
   moon: SceneMoon,
   dialRotation = 0,
 ): void {
-  const orbitR = R * moon.orbit;
+  const orbitR = R * moonPath(R, dpr, moon.orbit);
   const discR = R * MOON_DISC;
   const name = moonName(R, dpr, moon.hours, dialRotation !== 0, moon.orbit);
 

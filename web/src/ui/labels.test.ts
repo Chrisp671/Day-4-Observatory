@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { FACE } from "./clockface";
 import { pointerFor } from "./fiducial";
 import {
-  allNumerals, crossStrokes, discGap, labelFontPx, LABEL_FLOOR_PX, moonSpot,
+  allNumerals, crossStrokes, discGap, labelFontPx, LABEL_FLOOR_PX, moonPath, moonSpot,
   moonName as placeMoon, NAMES_FIT_PX, numeralWords, overlaps, reach, sunName as placeSun, sunSpot, touchesDisc, type Word,
 } from "./labels";
 
@@ -59,11 +59,21 @@ describe("the numerals", () => {
     });
   });
 
-  it("is never touched by the Moon, wherever it stands", () => {
+  it("is never touched by the Moon, wherever it stands, nor is the Earth, down to a 568×320 phone on its side", () => {
+    // The dial is 166px there, 195 and 202 on taller phones, 249 at 320×480.
+    for (const px of [166, 195, 202, 216, 230, 249, 270]) for (const dpr of [1, 2]) for (const midnight of TURNS) {
+      const R = (px * dpr * 0.5 * FACE.dialOuter) / FACE.reteOuter;
+      const words = allNumerals(R, dpr, midnight);
+      for (let h = 0; h < 24; h += 0.05) {
+        const m = moonSpot(R, dpr, h, midnight);
+        for (const w of words) expect(touchesDisc(w, m.x, m.y, m.r), `${px}px: ${w.text}, moon at ${h}`).toBe(false);
+        expect(Math.hypot(m.x, m.y) - m.r).toBeGreaterThanOrEqual(R * FACE.earth - 1e-6);
+      }
+    }
     each((R, midnight) => {
       const words = allNumerals(R, 1, midnight);
       for (let h = 0; h < 24; h += 0.05) {
-        const m = moonSpot(R, h, midnight);
+        const m = moonSpot(R, 1, h, midnight);
         for (const w of words) expect(touchesDisc(w, m.x, m.y, m.r), `${w.text}, moon at ${h}`).toBe(false);
       }
     });
@@ -71,6 +81,10 @@ describe("the numerals", () => {
 });
 
 describe("the cross", () => {
+  it("leaves the Moon's path where it was on every upright phone and larger", () => {
+    for (const R of FACES) expect(moonPath(R, 1)).toBe(FACE.moonOrbit);
+  });
+
   it("keeps its proportions on a 390px phone and larger", () => {
     for (const R of FACES.slice(1)) expect(crossStrokes(R, 1).foot).toBeGreaterThan(R * 0.7);
     expect(crossStrokes(FACES[2] as number, 1).foot).toBeCloseTo((FACES[2] as number) * 0.74, 6);
@@ -84,7 +98,7 @@ describe("MOON", () => {
       const solid = [...allNumerals(R, 1, midnight), cross.upright, cross.beam];
       for (let h = 0; h < 24; h += 0.05) {
         const w = moonName(R, 1, h, midnight);
-        const m = moonSpot(R, h, midnight);
+        const m = moonSpot(R, 1, h, midnight);
         const at = `R ${R.toFixed(0)}, moon at ${h.toFixed(2)}`;
         expect(touchesDisc(w, m.x, m.y, m.r), at).toBe(false);
         expect(touchesDisc(w, 0, 0, R * FACE.earth), at).toBe(false);
@@ -125,7 +139,7 @@ describe("SUN", () => {
       for (const sun of HOURS) for (let k = 0; k < 32; k++) {
         const moon = (sun + k * 0.75) % 24;
         const w = sunName(R, 1, sun, moon, midnight);
-        const m = moonSpot(R, moon, midnight);
+        const m = moonSpot(R, 1, moon, midnight);
         const at = `R ${R.toFixed(0)}, sun ${sun}, moon ${moon}, midnight up ${midnight}`;
         const hit = touchesDisc(w, m.x, m.y, m.r) || reach(w) >= R * FACE.ringBase ||
           touchesDisc(w, 0, 0, R * FACE.earth) ||
@@ -141,7 +155,7 @@ describe("SUN", () => {
       for (let sun = 0; sun < 24; sun += 0.25) {
         const s = sunSpot(R, sun, midnight);
         for (let moon = 0; moon < 24; moon += 0.25) {
-          const m = moonSpot(R, moon, midnight);
+          const m = moonSpot(R, 1, moon, midnight);
           const name = sunName(R, 1, sun, moon, midnight);
           const own = discGap(name, s.x, s.y, s.r), other = discGap(name, m.x, m.y, m.r);
           const at = `${w}px, sun ${sun}, moon ${moon}, midnight up ${midnight}: ${own.toFixed(1)} px from the Sun, ${other.toFixed(1)} from the Moon`;

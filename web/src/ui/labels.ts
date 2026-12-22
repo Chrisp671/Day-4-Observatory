@@ -8,7 +8,7 @@
  * its rotation before writing.
  *
  * Two of the three collisions are impossible by construction. A numeral hangs
- * wholly inside the band, and the Moon's orbit is wholly inside the numerals.
+ * wholly inside the band, and the Moon's path is wholly inside the numerals.
  * Only the names move: MOON rides the orbit beside its disc, and SUN takes the
  * nearest free place inside the band.
  */
@@ -123,9 +123,19 @@ export function crossStrokes(R: number, dpr: number): { head: number; foot: numb
 
 export const MOON_DISC = 0.075;
 
-export function moonSpot(R: number, moonHours: number, midnight: boolean, orbit: number = FACE.moonOrbit): { x: number; y: number; r: number } {
+/** The Moon's path as a fraction of the face. On a small face the numerals keep
+ * their size and so stand further in; the path then draws in ahead of them, and
+ * the Moon still never covers one. It never reaches the Earth. */
+export function moonPath(R: number, dpr: number, orbit: number = FACE.moonOrbit): number {
+  const inner = Math.min(...allNumerals(R, dpr, false).map((w) =>
+    Math.hypot(Math.max(0, Math.abs(w.x) - w.halfW), Math.max(0, Math.abs(w.y) - w.halfH))));
+  return Math.min(orbit, Math.max(FACE.earth + MOON_DISC, (inner - 0.5 * dpr) / R - MOON_DISC));
+}
+
+export function moonSpot(R: number, dpr: number, moonHours: number, midnight: boolean, orbit: number = FACE.moonOrbit): { x: number; y: number; r: number } {
   const a = screenAngle(moonHours, midnight);
-  return { x: Math.cos(a) * R * orbit, y: Math.sin(a) * R * orbit, r: R * MOON_DISC };
+  const path = moonPath(R, dpr, orbit);
+  return { x: Math.cos(a) * R * path, y: Math.sin(a) * R * path, r: R * MOON_DISC };
 }
 
 /** MOON, centred on the Moon's own path beside the disc, like a height on a
@@ -135,17 +145,18 @@ export function moonSpot(R: number, moonHours: number, midnight: boolean, orbit:
 export function moonName(R: number, dpr: number, moonHours: number, midnight: boolean, orbit: number = FACE.moonOrbit): Word | null {
   if (!namesFit(R, dpr)) return null;
   const font = labelFontPx(R, dpr);
-  const moon = moonSpot(R, moonHours, midnight, orbit);
+  const moon = moonSpot(R, dpr, moonHours, midnight, orbit);
   const a = screenAngle(moonHours, midnight);
   const cross = crossStrokes(R, dpr);
   const numerals = allNumerals(R, dpr, midnight);
   const air = AIR * dpr;
+  const path = moonPath(R, dpr, orbit);
   let best: Word | null = null;
   let bestCost = Infinity;
   for (const deg of MOON_FAN) {
     const at = a + (deg * Math.PI) / 180;
     for (const off of [0, 0.04, -0.04, 0.08, -0.08]) {
-      const r = R * (orbit + off);
+      const r = R * (path + off);
       const w = word("MOON", Math.cos(at) * r, Math.sin(at) * r, font);
       const cost = Math.hypot(w.x - moon.x, w.y - moon.y) + 2 * R * Math.abs(off);
       if (cost >= bestCost) continue;
@@ -183,7 +194,7 @@ export function sunName(R: number, dpr: number, sunHours: number, moonHours: num
   const font = labelFontPx(R, dpr);
   const a = screenAngle(sunHours, midnight);
   const sun = sunSpot(R, sunHours, midnight);
-  const moon = moonSpot(R, moonHours, midnight, orbit);
+  const moon = moonSpot(R, dpr, moonHours, midnight, orbit);
   const cross = crossStrokes(R, dpr);
   const numerals = allNumerals(R, dpr, midnight);
   const moonWord = moonName(R, dpr, moonHours, midnight, orbit);

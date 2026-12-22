@@ -7,12 +7,12 @@ const { chromium, webkit } = createRequire(new URL("./review/package.json", impo
 const url = new URL(process.argv[2] ?? "http://127.0.0.1:4173/");
 assert(["localhost", "127.0.0.1"].includes(url.hostname), "drive a local preview only");
 
-await Promise.all([chromium, webkit].flatMap((engine) => [320, 390, 820].map(async (width) => {
+await Promise.all([chromium, webkit].flatMap((engine) => [[320, 568], [390, 844], [820, 1180]].map(async ([width, height]) => {
   const browser = await engine.launch();
   try {
     const at = `${engine.name()} ${width}`;
     const open = async () => {
-      const page = await browser.newPage({ viewport: { width, height: 844 }, hasTouch: true, isMobile: width < 500, timezoneId: "America/New_York" });
+      const page = await browser.newPage({ viewport: { width, height }, hasTouch: true, isMobile: width < 500, timezoneId: "America/New_York" });
       page.asked = [];
       page.on("request", (r) => page.asked.push(r.url()));
       await page.addInitScript(() => { if (!localStorage.length) localStorage.setItem("day4-observatory.station", JSON.stringify({ lat: 40, lon: -74 })); });
@@ -38,6 +38,7 @@ await Promise.all([chromium, webkit].flatMap((engine) => [320, 390, 820].map(asy
     assert.match(await hit.innerText(), /Fort Worth\s+Texas 76133/i, at);
     const box = await hit.boundingBox();
     assert(box.height >= 44 && box.x >= 0 && box.x + box.width <= width, `${at}: the result is a full-size target on the screen`);
+    assert(await hit.evaluate((e) => [...e.children].every((c) => c.scrollWidth <= c.clientWidth + 1 || getComputedStyle(c).display === "inline")), `${at}: the result is not cut off`);
     await hit.tap();
     await page.waitForFunction(() => document.querySelector("#station").textContent.includes("Fort Worth"));
     const kept = await page.evaluate(() => JSON.parse(localStorage.getItem("day4-observatory.station")));

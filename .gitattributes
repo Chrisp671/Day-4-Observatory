@@ -4,3 +4,5 @@
 *.pl text eol=lf
 *.yml text eol=lf
 *.yaml text eol=lf
+# Generated, 1.5 MB: read its generator and its recorded SHA-256, not a text diff.
+web/public/zips/zips.json text eol=lf -diff

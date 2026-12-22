@@ -119,6 +119,8 @@ Begin tonight (DEC-073) has `tonight.mjs` (the guided walk, the finder, red ligh
 read aloud), `keepsake.mjs` (the sky on a special day: picture, share, print) and
 `firstsky.mjs` (the guessed first sky, a refused location, the darkened hours).
 A driver that is not about the first visit seeds a station, or it gets a guess.
+The words on the dial have `dial-words.mjs`, which checks the painted ink against
+the boxes in `ui/labels.ts`, with the web font and without it (DEC-075).
 Phone touch behaviour has three more: `touch.mjs` (44 px hit boxes, rapid
 stepping), and `zoom.mjs` plus the independently written `zoom-spec.mjs`
 (no point on screen may allow double-tap zoom; desktop browsers cannot

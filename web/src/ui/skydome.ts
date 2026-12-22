@@ -9,10 +9,8 @@
  * painter only strokes what the layout decided, in units of a 1200 × 1500
  * sheet (an 8 × 10 in frame, 150 units to the inch).
  */
-import { altAz } from "../app/constellations";
-import type { Chart } from "../app/charts";
 import { drawMoonDisc } from "./moon";
-import { goldLeaf, PLANET_COLORS, THEME } from "./theme";
+import { goldLeaf, PLANET_COLORS, SHEET_SKY, THEME } from "./theme";
 
 export const SHEET = { w: 1200, h: 1500 } as const;
 export const DISC = { cx: 600, cy: 530, r: 420 } as const;
@@ -66,70 +64,6 @@ export interface Dome {
   readonly bodies: readonly (DomeBody & Point)[];
   /** Faint celestial grid: hour circles and parallels, as polylines. */
   readonly grid: readonly (readonly Point[])[];
-}
-
-/** Everything above one horizon, in sheet units about the disc's centre. */
-export function buildDome(
-  charts: readonly Chart[], bodies: readonly DomeBody[], lstHours: number, latitudeDeg: number, radius: number = DISC.r,
-): Dome {
-  const at = (raDeg: number, decDeg: number): Point & { readonly alt: number } => {
-    const h = altAz(raDeg / 15, decDeg, lstHours, latitudeDeg);
-    const p = domePoint(h.altitudeDeg, h.azimuthDeg);
-    return { x: p.x * radius, y: p.y * radius, alt: h.altitudeDeg };
-  };
-  const stars: DomeStar[] = [];
-  const seen = new Set<string>();
-  const figures: DomeFigure[] = [];
-  for (const chart of charts) {
-    for (const s of chart.stars) {
-      const key = `${s.raDeg},${s.decDeg}`;
-      if (seen.has(key)) continue; // a star two charts share is one star
-      seen.add(key);
-      const p = at(s.raDeg, s.decDeg);
-      if (p.alt > 0) stars.push({ x: p.x, y: p.y, mag: s.mag, name: s.name });
-    }
-    const segments: (readonly [Point, Point])[] = [];
-    let up = 0, all = 0, sx = 0, sy = 0;
-    for (const line of chart.lines) {
-      const pts = line.map(([ra, dec]) => at(ra, dec));
-      pts.forEach((p, i) => {
-        all++;
-        if (p.alt > 0) { up++; sx += p.x; sy += p.y; }
-        const q = pts[i + 1];
-        if (q !== undefined && (p.alt > 0 || q.alt > 0)) segments.push([p, q]);
-      });
-    }
-    if (segments.length > 0) {
-      figures.push({ name: chart.name, segments, middle: up / all > 0.8 ? { x: sx / up, y: sy / up } : null });
-    }
-  }
-  // Brightest last, so no faint dot is stamped over a bright one.
-  stars.sort((a, b) => b.mag - a.mag);
-
-  const grid: Point[][] = [];
-  const trace = (points: Iterable<readonly [number, number]>): void => {
-    let run: Point[] = [];
-    for (const [ra, dec] of points) {
-      const p = at(ra, dec);
-      if (p.alt > -4) run.push({ x: p.x, y: p.y });
-      else { if (run.length > 1) grid.push(run); run = []; }
-    }
-    if (run.length > 1) grid.push(run);
-  };
-  for (const dec of [-60, -30, 0, 30, 60]) {
-    trace(Array.from({ length: 121 }, (_, i) => [i * 3, dec] as const));
-  }
-  for (let h = 0; h < 24; h += 3) {
-    trace(Array.from({ length: 41 }, (_, i) => [h * 15, -60 + i * 3] as const));
-  }
-
-  return {
-    stars, figures, grid,
-    bodies: bodies.filter((b) => b.altitudeDeg > 0).map((b) => {
-      const p = domePoint(b.altitudeDeg, b.azimuthDeg);
-      return { ...b, x: p.x * radius, y: p.y * radius };
-    }),
-  };
 }
 
 /** A star's dot by magnitude: Sirius plain across a room, fifth a pinprick. */
@@ -315,8 +249,8 @@ export interface CaptionLayout {
   readonly bottom: number;
 }
 
-const GOLD = "#E7BE5A";
-const PARCHMENT = "#F3ECDA";
+const GOLD = THEME.goldSoft;
+const PARCHMENT = THEME.parchment;
 const serif = (style: string, size: number): string => `${style} ${size}px 'Cormorant', Georgia, serif`;
 const caps = (weight: number, size: number): string => `${weight} ${size}px 'Cinzel', 'Times New Roman', serif`;
 
@@ -477,9 +411,9 @@ function paintSky(ctx: Ctx, dome: Dome, measure: Measure): void {
 
   // The ground: the night, a little lighter overhead.
   const field = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
-  field.addColorStop(0, "#173A63");
-  field.addColorStop(0.62, "#112C4E");
-  field.addColorStop(1, "#0A1D37");
+  field.addColorStop(0, SHEET_SKY.high);
+  field.addColorStop(0.62, SHEET_SKY.mid);
+  field.addColorStop(1, SHEET_SKY.low);
   ctx.fillStyle = field;
   dot(ctx, 0, 0, R);
   ctx.fill();
@@ -511,20 +445,20 @@ function paintSky(ctx: Ctx, dome: Dome, measure: Measure): void {
     // A dark collar lifts a joint star off the line that runs through it.
     if (s.mag < 3.6) {
       ctx.globalAlpha = 1;
-      ctx.fillStyle = "#112C4E";
+      ctx.fillStyle = SHEET_SKY.mid;
       dot(ctx, s.x, s.y, starSize(s.mag) + 2);
       ctx.fill();
     }
-    ctx.fillStyle = s.mag < 2 ? "#FFF9E8" : THEME.inkHi;
+    ctx.fillStyle = s.mag < 2 ? THEME.starlight : THEME.inkHi;
     ctx.globalAlpha = Math.max(0.45, Math.min(1, 1.25 - s.mag * 0.14));
     cutStar(ctx, s);
   }
   for (const l of domeLabels(dome, measure)) {
     ctx.font = LABEL_FONT[l.kind];
-    ctx.fillStyle = l.kind === "body" ? "#FFF9E8" : l.kind === "star" ? "#CFE0F1" : GOLD;
+    ctx.fillStyle = l.kind === "body" ? THEME.starlight : l.kind === "star" ? THEME.starName : GOLD;
     // A mapmaker's halo: lines and faint stars stop short of the letters.
     ctx.globalAlpha = 0.85;
-    ctx.strokeStyle = "#112C4E";
+    ctx.strokeStyle = SHEET_SKY.mid;
     ctx.lineWidth = 6;
     setText(ctx, l.text, l.x, l.y + l.h / 2, l.kind === "figure" ? FIGURE_TRACKING : 0, true);
     ctx.globalAlpha = l.kind === "figure" ? 0.9 : 1;

@@ -6,7 +6,7 @@ import { fmt12 } from "./clock12";
 import { localSidereal } from "../engine/nightsky";
 import { altAz, isDarkEnough } from "./constellations";
 import { PATTERNS } from "./stories";
-import { heightWords, locate, tonightPlan, whereWords } from "./tonight";
+import { heightWords, locate, tonightPlan, whereWords, stopAgain } from "./tonight";
 import type { TonightPlan } from "./tonight-contract";
 
 afterEach(() => useZone(null));
@@ -144,5 +144,35 @@ describe("the plain parts", () => {
     const at = utc("2026-12-22T02:00");
     const st = { lat: 32.78, lon: -96.8 };
     expect(tonightPlan(at + 59_000, st)).toBe(tonightPlan(at, st));
+  });
+});
+
+describe("a stop read again later (stopAgain)", () => {
+  const CHI = { lat: 41.85, lon: -87.65, tz: "America/Chicago" };
+  const verse = { text: "v", reference: "Psalm 19:1" };
+  it("tells this night's setting time and Moon, not last night's", () => {
+    useZone(CHI.tz);
+    const at = Date.UTC(2026, 11, 20, 3), later = at + 24 * 3_600_000;
+    const moon = { target: { kind: "moon", name: "Moon" }, verse } as const;
+    const first = stopAgain(moon, at, CHI)!, next = stopAgain(moon, later, CHI)!;
+    expect(next.until).not.toBe(first.until);
+    expect(next.moon!.illuminatedFraction).toBeGreaterThan(first.moon!.illuminatedFraction + 0.03);
+    expect(next.moon!.illuminatedFraction).toBeCloseTo(frame(later, CHI.lat, CHI.lon).moon.illuminatedFraction, 9);
+    expect(next.verse).toBe(verse);
+  });
+  it("says exactly what the plan says of a thing the plan offers", () => {
+    useZone(CHI.tz);
+    for (let d = 0; d < 40; d += 5) {
+      const plan = tonightPlan(Date.UTC(2026, 11, 1 + d, 3), CHI);
+      if (plan.state !== "dark") continue;
+      for (const s of plan.stops) expect(stopAgain(s, plan.viewAt, CHI)).toEqual(s);
+    }
+  });
+  it("has nothing to say by day, below the horizon, or of a name it does not know", () => {
+    useZone(CHI.tz);
+    const saturn = { target: { kind: "planet", name: "Saturn" }, verse } as const;
+    expect(stopAgain(saturn, Date.UTC(2026, 11, 4, 18), CHI)).toBeNull();
+    expect(stopAgain(saturn, Date.UTC(2026, 11, 4, 10), CHI)).toBeNull();
+    expect(stopAgain({ target: { kind: "planet", name: "Vulcan" }, verse }, Date.UTC(2026, 11, 4, 1), CHI)).toBeNull();
   });
 });

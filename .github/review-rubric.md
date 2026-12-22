@@ -49,20 +49,32 @@ rendered size; enlarged or high-DPI images do not establish phone legibility.
   buttons with rise, peak, set, direction, altitude, visibility and an explanation
   whenever a ring is absent. Constellations shows one chart at a time in its own
   view, with direction, altitude and honest visibility for the shared place and time.
+- DEC-076 amends four rules above by the owner's decision, and only these four.
+  (1) DEC-038: Stargazer may carry the Begin tonight invitation, a question about
+  a guessed location, and larger text; nothing else there is opened to redesign.
+  (2) DEC-027: a button named "The darkened hours" may stand at all times. The
+  passion caption itself still speaks only during its interval. (3) DEC-027,
+  DEC-035, REQ-011: one pair of arrows with a unit menu may replace the separate
+  time controls, provided hour, day, phase and month all stay reachable. (4)
+  DEC-035: Constellations and Planets may show a shorter heading; the full verse
+  stays on Stargazer. Legibility, touch size and honesty are judged as before.
 - DEC-039: the Planets detail panel carries a vendored NASA reference photograph
   as a companion to the dial. The band takes the row's theme token — one token
   for ring, swatch and band, never a second map. Caption and alt text must say
   the picture is not live ("not how it looks tonight"); the credit links to
   NASA's own page in a new tab with `rel="noopener noreferrer"`. The photo table
   is presentation data beside the theme; the Scene is untouched (DEC-037) and no
-  word reaches the dial (DEC-038). Five naked-eye planets ship now; Sun, Moon,
+  photo caption or planet name reaches the dial (DEC-038, DEC-075). Five naked-eye planets ship now; Sun, Moon,
   Uranus and Neptune wait for their own tickets. Judged for legibility like any
   detail content, not forbidden by the canvas rule.
 - Canvas rule: words, planet names and descriptive labels drawn on the clock dial
   canvas (manifest entries prefixed `sky:`) are BLOCKING at phone size. Existing
   hour numerals are the narrow exception explicitly preserved by DEC-036,
-  including their existing AM/PM suffixes; they must remain legible and
-  uncrowded. No new dial labels may hide under this exception. The constellation
+  including their existing AM/PM suffixes. DEC-075 adds exactly four words by the
+  owner's decision: NOON and MIDNIGHT in place of the two 12s, and SUN and MOON
+  beside their own marks. All of these must remain legible and uncrowded, and
+  none may cover or be covered by another mark. No other dial label may hide
+  under these exceptions. The constellation
   chart canvas (manifest entries prefixed `chart:`) is the dedicated view DEC-038
   reserves for readable names: star names and the N/E/W corner marks are expected
   there and are judged for legibility, not forbidden. An owner's actual phone

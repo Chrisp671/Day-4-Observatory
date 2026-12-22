@@ -24,6 +24,7 @@ import { altAz, CONSTELLATIONS, DARK_ENOUGH_ALTITUDE_DEG, skyEntry, type Constel
 import type { Station } from "./location";
 import { dailySign, heightWords, WEEKDAYS, windWord } from "./signs";
 import { PATTERNS, verseFor, wordsFor, type TargetWords } from "./stories";
+import type { Verse } from "./verse";
 import type { SkyDirection, SkyTarget, TargetLocator, TonightPlan, TonightPlanner, TonightStop } from "./tonight-contract";
 
 const MINUTE = 60_000;
@@ -164,7 +165,7 @@ function choose(all: readonly Candidate[]): Candidate[] {
 }
 
 /** "all night", "until daybreak" or "until 11:32 pm". */
-function lasting(c: Candidate, viewAt: number, night: Night): string {
+function lasting(c: Pick<Candidate, "setsAt">, viewAt: number, night: Night): string {
   if (c.setsAt === null) return "all night";
   if (night.until !== null && c.setsAt >= night.until) return "until daybreak";
   return `until ${clock(c.setsAt, c.setsAt - viewAt >= 18 * HOUR)}`;
@@ -176,6 +177,65 @@ function headline(c: Candidate, viewAt: number, night: Night, waiting: boolean):
   const place = d.altitudeDeg > COMFORT_HIGH_DEG ? "nearly overhead"
     : `in the ${windWord(d.azimuthDeg)}`;
   return `${c.words.title} ${verb} ${place} ${lasting(c, viewAt, night)}.`;
+}
+
+interface Moment {
+  readonly viewAt: number;
+  readonly night: Night;
+  readonly darkening: boolean;
+}
+
+/** After dusk the sky is still darkening; before dawn it is not. */
+const stillDarkening = (duskOnly: boolean, viewAt: number, night: Night): boolean =>
+  duskOnly && (night.until === null || viewAt - night.from < night.until - viewAt);
+
+/** Every word and shape of one stop, for one moment. */
+function stopOf(c: Pick<Candidate, "target" | "words" | "direction" | "setsAt">, verse: Verse, now: Moment, station: Station): TonightStop {
+  const shape = c.target.kind === "moon" ? frame(now.viewAt, station.lat, station.lon).moon : null;
+  return {
+    target: c.target,
+    direction: c.direction,
+    title: c.words.title,
+    where: whereWords(c.direction),
+    until: `Up ${lasting(c, now.viewAt, now.night)}`,
+    lookFor: c.target.kind === "constellation" && now.darkening
+      ? `${c.words.lookFor} The brightest stars show first, and more come out as the sky darkens.`
+      : c.words.lookFor,
+    story: c.words.story,
+    verse,
+    ...(shape === null ? {} : { moon: { illuminatedFraction: shape.illuminatedFraction, brightLimbRad: shape.brightLimbRad } }),
+  };
+}
+
+/**
+ * A stop the viewer is still reading, made again for `at` with the verse it
+ * had, though the plan may have moved on to other things. Null when it is not
+ * dark or the thing is down: there is nothing true left to say of finding it.
+ */
+export function stopAgain(old: Pick<TonightStop, "target" | "verse">, at: number, station: Station): TonightStop | null {
+  try {
+    const { lat, lon } = station;
+    const night = nightAround(at, lat, lon, DARK_ENOUGH_ALTITUDE_DEG);
+    const direction = locate(old.target, at, station);
+    const words = wordsFor(old.target, moonLight(at).fraction);
+    if (night === null || night.from > at || direction.altitudeDeg <= 0 || words === null) return null;
+    let setsAt: number | null;
+    if (old.target.kind === "constellation") {
+      const c = pattern(old.target.name);
+      if (c === undefined) return null;
+      const wait = skyEntry(c, localSidereal(at, lon), lat).untilMillis;
+      setsAt = wait === null ? null : at + wait;
+    } else {
+      const body = wanderer(old.target);
+      if (body === null) return null;
+      setsAt = setWithinDay(body, at, lat, lon);
+    }
+    const deep = nightAround(at, lat, lon, FULLY_DARK_DEG);
+    const darkening = stillDarkening(deep === null || deep.from > at, at, night);
+    return stopOf({ target: old.target, words, direction, setsAt }, old.verse, { viewAt: at, night, darkening }, station);
+  } catch {
+    return null;
+  }
 }
 
 function plan(at: number, station: Station): TonightPlan {
@@ -204,30 +264,12 @@ function plan(at: number, station: Station): TonightPlan {
       line: "No bright planet or well-known star is high enough yet. Try again in an hour or two.",
     };
   }
-  // After dusk the sky is still darkening; before dawn it is not.
-  const darkening = duskOnly && (night.until === null || viewAt - night.from < night.until - viewAt);
+  const now: Moment = { viewAt, night, darkening: stillDarkening(duskOnly, viewAt, night) };
   const used = new Set<string>();
-  const moonShape = (): NonNullable<TonightStop["moon"]> => {
-    const { illuminatedFraction, brightLimbRad } = frame(viewAt, lat, lon).moon;
-    return { illuminatedFraction, brightLimbRad };
-  };
   const stops = chosen.map((c): TonightStop => {
     const verse = verseFor(c.words, used);
     used.add(verse.reference);
-    const span = lasting(c, viewAt, night);
-    return {
-      target: c.target,
-      direction: c.direction,
-      title: c.words.title,
-      where: whereWords(c.direction),
-      until: `Up ${span}`,
-      lookFor: c.target.kind === "constellation" && darkening
-        ? `${c.words.lookFor} The brightest stars show first, and more come out as the sky darkens.`
-        : c.words.lookFor,
-      story: c.words.story,
-      verse,
-      ...(c.target.kind === "moon" ? { moon: moonShape() } : {}),
-    };
+    return stopOf(c, verse, now, station);
   });
   const nearlyDay = night.until !== null && night.until - viewAt < MIN_UP;
   return {

@@ -28,7 +28,7 @@ await Promise.all([chromium, webkit].flatMap((engine) => [[320, 568], [390, 844]
 
     const page = await open();
     await ready(page);
-    assert(!page.asked.some((u) => u.includes("zips.json")), `${at}: the ZIP list waits until it is wanted`);
+    assert(!page.asked.some((u) => u.includes("zips.bin")), `${at}: the ZIP list waits until it is wanted`);
     await page.keyboard.type("761");
     await says(page, "Keep typing");
     await page.keyboard.type("33");
@@ -43,7 +43,7 @@ await Promise.all([chromium, webkit].flatMap((engine) => [[320, 568], [390, 844]
     await page.waitForFunction(() => document.querySelector("#station").textContent.includes("Fort Worth"));
     const kept = await page.evaluate(() => JSON.parse(localStorage.getItem("day4-observatory.station")));
     assert.deepEqual(kept, { lat: 32.65, lon: -97.38, tz: "America/Chicago", city: "Fort Worth, Texas, US" }, at);
-    assert.equal(page.asked.filter((u) => u.includes("zips.json")).length, 1, `${at}: fetched once`);
+    assert.equal(page.asked.filter((u) => u.includes("zips.bin")).length, 1, `${at}: fetched once`);
     assert(!page.asked.some((u) => u.includes("76133")), `${at}: the ZIP itself is never sent`);
 
     await page.locator("#station").tap();
@@ -55,11 +55,11 @@ await Promise.all([chromium, webkit].flatMap((engine) => [[320, 568], [390, 844]
     await page.close();
 
     const lost = await open();
-    await lost.route("**/zips.json", (r) => r.abort());
+    await lost.route("**/zips.bin", (r) => r.abort());
     await ready(lost);
     await lost.keyboard.type("76133");
     await says(lost, "could not be loaded");
-    await lost.unroute("**/zips.json");
+    await lost.unroute("**/zips.bin");
     await lost.keyboard.press("Backspace");
     await lost.keyboard.type("3");
     await lost.locator(".city-opt", { hasText: "Fort Worth" }).waitFor({ timeout: 8000 });

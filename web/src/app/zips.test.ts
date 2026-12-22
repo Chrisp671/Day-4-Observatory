@@ -1,13 +1,15 @@
 /** ZIP codes in the city search (DEC-077): the lookup, the words, and a file that is not trusted. */
 import { describe, expect, it } from "vitest";
-import { answerZip, loadZips, parseZips, zipTyped, type ZipIndex } from "./zips";
+import { answerZip, loadZips, MAX_ZIP_BYTES, parseZips, zipTyped, type ZipIndex } from "./zips";
 
-const { readFileSync } = await import("node:fs" as string) as { readFileSync(path: URL, encoding: "utf8"): string };
-const text = readFileSync(new URL("../../public/zips/zips.json", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-const shipped = parseZips(JSON.parse(text)) as ZipIndex;
+const { readFileSync } = await import("node:fs" as string) as { readFileSync(path: URL): Uint8Array<ArrayBuffer>; readFileSync(path: URL, encoding: "utf8"): string };
+const packed = new Uint8Array(readFileSync(new URL("../../public/zips/zips.bin", import.meta.url)));
+const served = (body: Uint8Array<ArrayBuffer> | string, status = 200, length = "0") => async () => new Response(body, { status, headers: { "content-length": length } });
+const gzip = async (text: string) => new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+const shipped = await loadZips("zips.bin", served(packed)) as ZipIndex;
 
 describe("the shipped list", () => {
-  it("passes its own check and holds every ZIP", () => expect(shipped.size).toBe(41_197));
+  it("unpacks, passes its own check and holds every ZIP", () => expect(shipped.size).toBe(41_197));
   it.each([
     ["76133", "Fort Worth", "Texas", "America/Chicago", 32.65, -97.38],
     ["79901", "El Paso", "Texas", "America/Denver", 31.76, -106.48],
@@ -20,7 +22,7 @@ describe("the shipped list", () => {
   });
   it("has the SHA-256 its credit records", async () => {
     const credit = readFileSync(new URL("../../public/zips/ATTRIBUTION.md", import.meta.url), "utf8");
-    const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", packed))].map((b) => b.toString(16).padStart(2, "0")).join("");
     expect(credit).toContain(hash);
   });
 });
@@ -53,10 +55,13 @@ describe("a file that is not what it should be", () => {
     ["a row that is not text", { zips: [76133] }], ["no list", { zips: "76133" }],
   ])("refuses %s", (_, change) => expect(parseZips({ ...good, ...change })).toBeNull());
   it("resolves to null, never throws, when the file cannot be had", async () => {
-    const res = (body: string, ok = true, length = "0") => async () => ({ ok, headers: new Headers({ "content-length": length }), text: async () => body }) as unknown as Response;
-    expect(await loadZips("z", res(JSON.stringify(good)))).not.toBeNull();
-    for (const get of [res("", false), res("{"), res(JSON.stringify(good), true, "9000000"), async () => { throw new Error("offline"); }]) {
-      expect(await loadZips("z", get)).toBeNull();
-    }
+    const body = await gzip(JSON.stringify(good));
+    expect(await loadZips("z", served(body))).not.toBeNull();
+    const bomb = await gzip(`{"x":"${" ".repeat(MAX_ZIP_BYTES)}"}`);
+    expect(bomb.length).toBeLessThan(10_000);
+    for (const get of [
+      served("", 404), served("not packed"), served(await gzip("{")), served(body.slice(0, 60)), served(body, 200, "9000000"), served(bomb),
+      async () => { throw new Error("offline"); },
+    ]) expect(await loadZips("z", get)).toBeNull();
   });
 });

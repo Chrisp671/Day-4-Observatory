@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Build web/public/zips/zips.json, the US ZIP codes the app can find (DEC-077).
+ * Build web/public/zips/zips.bin, the US ZIP codes the app can find (DEC-077):
+ * JSON, gzipped here because a third of the size reaches every host that way.
  *
  *   node web/scripts/build-zips.mjs <postal.txt> <cities500.txt>
  *
@@ -18,6 +19,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 
 const PINS = ["dd894151adb19d7a21f158a2cede4e9bf03d2752dfbca876089f824d88bac9e6", "ac4ad102fd2060a67a579a0abf17aab753145f92f0d07bd66f3edddc4da29ba5"];
 const FORMAT = 1;
@@ -84,5 +86,6 @@ const out = `{
 }
 `;
 JSON.parse(out);
-writeFileSync(fileURLToPath(new URL("../public/zips/zips.json", import.meta.url)), out);
-console.log(`${rows.length} ZIP codes, ${places.length} places, ${zones.length} zones, ${military} military left out, ${out.length} characters, SHA-256 ${createHash("sha256").update(out).digest("hex")}`);
+const packed = gzipSync(out, { level: 9 });
+writeFileSync(fileURLToPath(new URL("../public/zips/zips.bin", import.meta.url)), packed);
+console.log(`${rows.length} ZIP codes, ${places.length} places, ${zones.length} zones, ${military} military left out, ${out.length} characters in ${packed.length} bytes, SHA-256 ${createHash("sha256").update(packed).digest("hex")}`);

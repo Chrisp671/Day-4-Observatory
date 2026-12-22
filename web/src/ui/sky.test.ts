@@ -4,7 +4,7 @@
  * day, the sun reddest at the horizon, and no discontinuities.
  */
 import { describe, expect, it } from "vitest";
-import { skyPalette } from "./sky";
+import { nightStrength, skyPalette } from "./sky";
 
 const rgb = (h: string): [number, number, number] => [
   parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16),
@@ -13,6 +13,26 @@ const luminance = (h: string): number => {
   const [r, g, b] = rgb(h);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
+
+describe("nightStrength", () => {
+  it("is nothing while the sun is up and whole at 12 degrees down", () => {
+    expect(nightStrength(40)).toBe(0);
+    expect(nightStrength(0)).toBe(0);
+    expect(nightStrength(-12)).toBe(1);
+    expect(nightStrength(-50)).toBe(1);
+  });
+
+  it("comes up gradually through dusk, never in a step", () => {
+    let last = 0;
+    for (let alt = 1; alt >= -13; alt -= 0.1) {
+      const n = nightStrength(alt);
+      expect(n).toBeGreaterThanOrEqual(last);
+      expect(n - last).toBeLessThan(0.02);
+      last = n;
+    }
+    expect(nightStrength(-6)).toBeCloseTo(0.5, 6);
+  });
+});
 
 describe("skyPalette", () => {
   it("gets monotonically brighter from night to day", () => {

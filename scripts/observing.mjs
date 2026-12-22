@@ -24,8 +24,11 @@ try {
       const proto = CanvasRenderingContext2D.prototype;
       const arc = proto.arc;
       proto.arc = function (...args) {
-        if (this.canvas.id === "sky" && this.globalAlpha === 0.85 && args[3] === -Math.PI / 2) {
-          const { a, b } = this.getTransform();
+        const { a, b, e, f } = this.getTransform();
+        // The Earth's shadow only: by day the Moon's own half-disc is drawn at
+        // the same strength, but never at the middle of the dial.
+        if (this.canvas.id === "sky" && this.globalAlpha === 0.85 && args[3] === -Math.PI / 2 &&
+            Math.hypot(e - this.canvas.width / 2, f - this.canvas.height / 2) < 1) {
           window.earthShadow = Math.atan2(b, a);
         }
         return arc.apply(this, args);

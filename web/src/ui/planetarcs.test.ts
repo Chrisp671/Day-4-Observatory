@@ -9,7 +9,7 @@
  * side of the dial. This file exists so that refactor cannot land unnoticed.
  */
 import { describe, expect, it } from "vitest";
-import { keelChannels, RING_KEEL, RING_STROKE, ringSweepHours } from "./planetarcs";
+import { keelChannels, RING_KEEL, RING_STROKE, ringPresence, ringSweepHours } from "./planetarcs";
 
 /** The painter's own source, read the same way contrast.test.ts reads index.html. */
 const painterSource = import.meta.glob("./planetarcs.ts", {
@@ -56,6 +56,21 @@ describe("ringSweepHours", () => {
 
   it("is zero-length for a body that rises and sets at the same hour", () => {
     expect(ringSweepHours(12, 12)).toBeCloseTo(0, 10);
+  });
+});
+
+describe("ringPresence (DEC-073)", () => {
+  it("recedes by day and comes up with the night, for every weight", () => {
+    for (const weight of ["lit", "bright", "faint", "dim"] as const) {
+      expect(ringPresence(weight, 1)).toBe(1);
+      expect(ringPresence(weight, 0.5)).toBeGreaterThan(ringPresence(weight, 0));
+      expect(ringPresence(weight, 0)).toBeLessThan(1);
+    }
+  });
+
+  it("leaves the lit ring unmistakable at noon", () => {
+    const at = (w: "lit" | "bright") => RING_STROKE[w].alpha * ringPresence(w, 0);
+    expect(at("lit")).toBeGreaterThan(at("bright") * 1.7);
   });
 });
 

@@ -418,14 +418,14 @@ function paint(s: Scene): void {
   drawDial(ctx, R, dpr, s.band, midnight);
   drawPassionHours(ctx, R, dpr, s.band, dialRotation);
   ctx.rotate(-dialRotation);
-  drawWell(ctx, R);
+  drawWell(ctx, R, s.light);
   drawAxis(ctx, R, dpr, s.light);
   drawEarth(ctx, R, dpr, s.earth, dialRotation);
   ctx.rotate(dialRotation);
   drawRete(ctx, R, dpr, s.rete);
   drawMoon(ctx, R, dpr, s.moon, dialRotation);
-  drawSun(ctx, R, dpr, s.sun);
-  drawFiducial(ctx, R, dpr, s.marks);
+  drawSun(ctx, R, dpr, s.sun, s.moon, dialRotation);
+  drawFiducial(ctx, R, dpr, s.marks, s.band, dialRotation);
 }
 
 /** The constellation chart, when one is chosen and loaded. */

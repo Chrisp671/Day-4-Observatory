@@ -28,7 +28,7 @@ for (const engine of [chromium, webkit]) await Promise.all([[320, 568], [390, 84
 
     const page = await open();
     await ready(page);
-    assert(!page.asked.some((u) => u.includes("zips.bin")), `${at}: the ZIP list waits until it is wanted`);
+    assert(!page.asked.some((u) => u.includes("zips.txt")), `${at}: the ZIP list waits until it is wanted`);
     await page.keyboard.type("761");
     await says(page, "Keep typing");
     await page.keyboard.type("33");
@@ -43,7 +43,7 @@ for (const engine of [chromium, webkit]) await Promise.all([[320, 568], [390, 84
     await page.waitForFunction(() => document.querySelector("#station").textContent.includes("Fort Worth"));
     const kept = await page.evaluate(() => JSON.parse(localStorage.getItem("day4-observatory.station")));
     assert.deepEqual(kept, { lat: 32.65, lon: -97.38, tz: "America/Chicago", city: "Fort Worth, Texas, US" }, at);
-    assert.equal(page.asked.filter((u) => u.includes("zips.bin")).length, 1, `${at}: fetched once`);
+    assert.equal(page.asked.filter((u) => u.includes("zips.txt")).length, 1, `${at}: fetched once`);
     assert(!page.asked.some((u) => u.includes("76133")), `${at}: the ZIP itself is never sent`);
 
     await page.locator("#station").tap();
@@ -55,11 +55,11 @@ for (const engine of [chromium, webkit]) await Promise.all([[320, 568], [390, 84
     await page.close();
 
     const lost = await open();
-    await lost.route("**/zips.bin", (r) => r.abort());
+    await lost.route("**/zips.txt", (r) => r.abort());
     await ready(lost);
     await lost.keyboard.type("76133");
     await says(lost, "could not be loaded");
-    await lost.unroute("**/zips.bin");
+    await lost.unroute("**/zips.txt");
     // A digit typed while the last try is still failing starts no new one, so
     // the last digit may need typing again, as a person would.
     const found = lost.locator(".city-opt", { hasText: "Fort Worth" });
@@ -69,6 +69,27 @@ for (const engine of [chromium, webkit]) await Promise.all([[320, 568], [390, 84
       await found.waitFor({ timeout: 4000 }).catch(() => {});
     }
     assert(await found.isVisible(), `${at}: a lost connection is tried again`);
+    await lost.close();
+
+    // A list that arrives late, or not at all, after the viewer has moved on
+    // says nothing; and a second try says it is looking, not that it failed.
+    const slow = await open();
+    let answer;
+    await slow.route("**/zips.txt", (r) => new Promise((go) => { answer = async (ok) => { await (ok ? r.continue() : r.abort()); go(); }; }));
+    await ready(slow);
+    await slow.keyboard.type("76133");
+    await says(slow, "Looking up");
+    await slow.locator("#lat-in").fill("35");
+    await slow.locator("#set-station").tap();
+    await slow.waitForFunction(() => document.querySelector("#station").getAttribute("aria-expanded") === "false");
+    await answer(false);
+    await slow.waitForTimeout(300);
+    assert.equal(await slow.locator("#station-status").textContent(), "", `${at}: an old search spoke over a new place`);
+    await slow.locator("#station").tap();
+    await slow.locator("#city-in").fill("76133");
+    await says(slow, "Looking up");
+    await answer(true);
+    await slow.locator(".city-opt", { hasText: "Fort Worth" }).waitFor({ timeout: 8000 });
     console.log(`zipsearch: ${at} OK`);
   } finally { await browser.close(); }
 }));

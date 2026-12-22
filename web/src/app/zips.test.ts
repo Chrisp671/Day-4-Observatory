@@ -1,15 +1,14 @@
 /** ZIP codes in the city search (DEC-077): the lookup, the words, and a file that is not trusted. */
 import { describe, expect, it } from "vitest";
-import { answerZip, loadZips, MAX_ZIP_BYTES, parseZips, zipTyped, type ZipIndex } from "./zips";
+import { answerZip, loadZips, MAX_ZIP_CHARS, parseZips, zipTyped, type ZipIndex } from "./zips";
 
-const { readFileSync } = await import("node:fs" as string) as { readFileSync(path: URL): Uint8Array<ArrayBuffer>; readFileSync(path: URL, encoding: "utf8"): string };
-const packed = new Uint8Array(readFileSync(new URL("../../public/zips/zips.bin", import.meta.url)));
-const served = (body: Uint8Array<ArrayBuffer> | string, status = 200, length = "0") => async () => new Response(body, { status, headers: { "content-length": length } });
-const gzip = async (text: string) => new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
-const shipped = await loadZips("zips.bin", served(packed)) as ZipIndex;
+const { readFileSync } = await import("node:fs" as string) as { readFileSync(path: URL, encoding: "utf8"): string };
+const text = readFileSync(new URL("../../public/zips/zips.txt", import.meta.url), "utf8");
+const served = (body: string, status = 200, length = "0") => async () => new Response(body, { status, headers: { "content-length": length } });
+const shipped = parseZips(text) as ZipIndex;
 
 describe("the shipped list", () => {
-  it("unpacks, passes its own check and holds every ZIP", () => expect(shipped.size).toBe(41_197));
+  it("passes its own check and holds every ZIP", () => expect(shipped.size).toBe(41_197));
   it.each([
     ["76133", "Fort Worth", "Texas", "America/Chicago", 32.65, -97.38],
     ["79901", "El Paso", "Texas", "America/Denver", 31.76, -106.48],
@@ -22,7 +21,7 @@ describe("the shipped list", () => {
   });
   it("has the SHA-256 its credit records", async () => {
     const credit = readFileSync(new URL("../../public/zips/ATTRIBUTION.md", import.meta.url), "utf8");
-    const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", packed))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))].map((b) => b.toString(16).padStart(2, "0")).join("");
     expect(credit).toContain(hash);
   });
 });
@@ -45,23 +44,25 @@ describe("what was typed", () => {
 });
 
 describe("a file that is not what it should be", () => {
-  const good = { format: 1, source: "x", zones: ["America/Chicago"], areas: ["Texas|0"], places: ["Fort Worth|0"], zips: ["76133|0|3265|-9738"] };
-  it("takes a good one", () => expect(parseZips(good)!.find("76133")!.name).toBe("Fort Worth"));
+  const good = { head: "day4-zips 1\nx", zones: "America/Chicago", areas: "Texas|0", places: "Fort Worth|0", zips: "76133|0|3265|-9738" };
+  const file = (change: Partial<typeof good> = {}) => Object.values({ ...good, ...change }).join("\0");
+  it("takes a good one", () => expect(parseZips(file())!.find("76133")!.name).toBe("Fort Worth"));
   it.each([
-    ["another format", { format: 2 }], ["a field too many", { extra: 1 }], ["an unknown zone", { zones: ["Mars/Base"] }],
-    ["a control character", { places: ["Fort\u0007|0"] }], ["an empty name", { places: ["|0"] }], ["an index past the end", { zips: ["76133|1|3265|-9738"] }],
-    ["a latitude off the globe", { zips: ["76133|0|9001|-9738"] }], ["a short ZIP", { zips: ["7613|0|3265|-9738"] }],
-    ["one ZIP twice", { zips: ["76133|0|3265|-9738", "76133|0|3265|-9738"] }], ["a part too many", { zips: ["76133|0|3265|-9738|x"] }],
-    ["a row that is not text", { zips: [76133] }], ["no list", { zips: "76133" }],
-  ])("refuses %s", (_, change) => expect(parseZips({ ...good, ...change })).toBeNull());
+    ["another format", file({ head: "day4-zips 2\nx" })], ["a head with no credit", file({ head: "day4-zips 1" })],
+    ["a section too many", `${file()}\0x`], ["a section too few", "day4-zips 1\nx\0America/Chicago"], ["a web page", "<!doctype html>"], ["nothing", ""],
+    ["an unknown zone", file({ zones: "Mars/Base" })], ["a control character", file({ places: "Fort\u0007|0" })], ["an empty name", file({ places: "|0" })],
+    ["an index past the end", file({ zips: "76133|1|3265|-9738" })], ["a latitude off the globe", file({ zips: "76133|0|9001|-9738" })],
+    ["a short ZIP", file({ zips: "7613|0|3265|-9738" })], ["one ZIP twice", file({ zips: "76133|0|3265|-9738\n76133|0|3265|-9738" })],
+    ["a part too many", file({ zips: "76133|0|3265|-9738|x" })], ["more than the limit", file() + " ".repeat(MAX_ZIP_CHARS)],
+  ])("refuses %s", (_, bad) => expect(parseZips(bad)).toBeNull());
   it("resolves to null, never throws, when the file cannot be had", async () => {
-    const body = await gzip(JSON.stringify(good));
-    expect(await loadZips("z", served(body))).not.toBeNull();
-    const bomb = await gzip(`{"x":"${" ".repeat(MAX_ZIP_BYTES)}"}`);
-    expect(bomb.length).toBeLessThan(10_000);
-    for (const get of [
-      served("", 404), served("not packed"), served(await gzip("{")), served(body.slice(0, 60)), served(body, 200, "9000000"), served(bomb),
-      async () => { throw new Error("offline"); },
-    ]) expect(await loadZips("z", get)).toBeNull();
+    expect(await loadZips("z", served(file()))).not.toBeNull();
+    for (const get of [served("", 404), served("not it"), served(file(), 200, "9000000"), async () => { throw new Error("offline"); }]) {
+      expect(await loadZips("z", get)).toBeNull();
+    }
+  });
+  it("is never unpacked in the page: WebKit crashes doing it", () => {
+    const source = readFileSync(new URL("./zips.ts", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(source).not.toMatch(/DecompressionStream/);
   });
 });

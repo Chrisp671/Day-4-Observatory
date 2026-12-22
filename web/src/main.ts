@@ -70,6 +70,7 @@ let zipsAsked = false;
 function wantZips(): void {
   if (zipsAsked) return;
   zipsAsked = true;
+  zips = "loading";
   void loadZips().then((list) => {
     zips = list ?? "failed";
     shell.searchAgain();

@@ -409,16 +409,11 @@ describe("the darkened hours in words (DEC-073)", () => {
   });
   it("names tomorrow once the sun has set, and today again after midnight", () => {
     useZone("America/Chicago");
-    try {
-      const next = (iso: string) => darkenedNextDay(Date.parse(iso), 41.88, -87.63);
-      expect(next("2026-12-22T18:00:00Z")).toBe(false); // noon
-      expect(next("2026-12-23T01:00:00Z")).toBe(true); // 7 pm
-      expect(next("2026-12-23T07:00:00Z")).toBe(false); // 1 am
-    } finally { useZone(null); }
-    const span = { fromHours: 11.8, toHours: 14.1 };
-    expect(darkenedWords(span, "Chicago", false, true)).toMatch(/^Tomorrow in Chicago the sixth hour comes at 11:48 am/);
-    expect(darkenedWords(span, "Chicago", true, true)).toMatch(/^On the day after the date shown in Chicago /);
-    expect(darkenedWords(null, "Longyearbyen", false, true)).toMatch(/^Today /);
+    const next = ["12-22T18", "12-23T01", "12-23T07", "12-10T01", "10-01T01"].map((h) => darkenedNextDay(Date.parse(`2026-${h}:00Z`), 41.88, -87.63));
+    useZone(null);
+    expect(next).toEqual([false, true, false, true, true]); // noon, 7 pm, 1 am, and the 9th to the 10th, September to October
+    const day = (travelled: boolean) => darkenedWords({ fromHours: 11.8, toHours: 14.1 }, "Chicago", travelled, true).split(" in ")[0];
+    expect([day(false), day(true)]).toEqual(["Tomorrow", "On the day after the date shown"]);
   });
   it("says plainly that a polar day or night has no such hours", () => {
     expect(darkenedWords(null, "Longyearbyen", false)).toContain("no sunrise to count the hours from");

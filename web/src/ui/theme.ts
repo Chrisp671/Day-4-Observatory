@@ -13,6 +13,8 @@ export const THEME = {
   night: "#122A49", // night arc on the dial band
   shadow: "#0A1C33", // dark discs (moon shadow, night hemisphere)
   sunlight: "#F0B310", // Day4 brand gold — the sun, only
+  sunName: "#FFC83A", // the word SUN: the sun's gold, lifted until it clears AA at every hour
+  keel: "#040A16", // the dark bed under a ring or a word, so no star eats it
   dawn: "#E8955C", // twilight amber — the sky's own color at the boundaries
   moonlight: "#F2EDE0", // the moon, only — warm ivory against the cool inks
   fontMono: "'IBM Plex Mono', ui-monospace, monospace",

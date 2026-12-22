@@ -13,6 +13,7 @@
  * nearest free place inside the band.
  */
 import { FACE, hourToAngle } from "./clockface";
+import { THEME } from "./theme";
 
 /** An upright rectangle by its centre and half-extents. */
 export interface Box {
@@ -47,6 +48,13 @@ const SUN_APART = 7;
 const MOON_APART = 5;
 /** Further than this from the Sun, in face radii, SUN would name nothing. */
 const SUN_FAR = 0.45;
+
+/** The smallest face, across its rings in CSS px, on which both names have a
+ * clear place at every hour. A phone on its side has less (202px at 667×390),
+ * and there the discs go unnamed: no name is better than one on the wrong thing. */
+export const NAMES_FIT_PX = 230;
+const namesFit = (R: number, dpr: number): boolean =>
+  (2 * R * FACE.reteOuter) / FACE.dialOuter / dpr >= NAMES_FIT_PX - 1e-6;
 
 /** 0, 1, -1, 2, -2 … degrees: nearest first, so a search settles early. */
 const fan = (limit: number): readonly number[] =>
@@ -122,8 +130,10 @@ export function moonSpot(R: number, moonHours: number, midnight: boolean, orbit:
 
 /** MOON, centred on the Moon's own path beside the disc, like a height on a
  * contour line: the nearest clear place, on the path itself where it can be
- * and a little off it where the cross's beam or a six is in the way. */
-export function moonName(R: number, dpr: number, moonHours: number, midnight: boolean, orbit: number = FACE.moonOrbit): Word {
+ * and a little off it where the cross's beam or a six is in the way. Null when
+ * there is no clear place. */
+export function moonName(R: number, dpr: number, moonHours: number, midnight: boolean, orbit: number = FACE.moonOrbit): Word | null {
+  if (!namesFit(R, dpr)) return null;
   const font = labelFontPx(R, dpr);
   const moon = moonSpot(R, moonHours, midnight, orbit);
   const a = screenAngle(moonHours, midnight);
@@ -145,7 +155,7 @@ export function moonName(R: number, dpr: number, moonHours: number, midnight: bo
       bestCost = cost;
     }
   }
-  return best ?? word("MOON", moon.x, moon.y, font);
+  return best;
 }
 
 /** Clear space between a word and a disc; negative when they meet. */
@@ -165,16 +175,19 @@ export function sunSpot(R: number, sunHours: number, midnight: boolean): { x: nu
  * Near new moon the Moon stands in that very space, and a name must never be
  * nearer the other body's disc than its own. Then SUN goes onto the band
  * beside the Sun. It stays inside the rim there, so it can meet neither the
- * pointer nor the small cross that stand outside it.
+ * pointer nor the small cross that stand outside it. Null when there is no
+ * clear place: never a word standing over something else.
  */
-export function sunName(R: number, dpr: number, sunHours: number, moonHours: number, midnight: boolean, orbit: number = FACE.moonOrbit): Word {
+export function sunName(R: number, dpr: number, sunHours: number, moonHours: number, midnight: boolean, orbit: number = FACE.moonOrbit): Word | null {
+  if (!namesFit(R, dpr)) return null;
   const font = labelFontPx(R, dpr);
   const a = screenAngle(sunHours, midnight);
   const sun = sunSpot(R, sunHours, midnight);
   const moon = moonSpot(R, moonHours, midnight, orbit);
   const cross = crossStrokes(R, dpr);
   const numerals = allNumerals(R, dpr, midnight);
-  const solid = [moonName(R, dpr, moonHours, midnight, orbit), cross.upright, cross.beam];
+  const moonWord = moonName(R, dpr, moonHours, midnight, orbit);
+  const solid = [...(moonWord ? [moonWord] : []), cross.upright, cross.beam];
   const air = AIR * dpr;
   const base = word("SUN", 0, 0, font);
   let best: Word | null = null;
@@ -208,10 +221,8 @@ export function sunName(R: number, dpr: number, sunHours: number, moonHours: num
   // Only by a six on the smallest phone: a little past the rim, short of the rings
   // and far enough round to leave the pointer its place.
   if (best === null) search(R * (FACE.ringBase - 0.02), 0.015, AIR, 2 * air);
-  return best ?? base;
+  return best;
 }
-
-const KEEL = "rgba(4,10,22,0.7)";
 
 /** Write one word in its box, on a dark keel so that no star eats a letter.
  * The caller has already turned the context upright. */
@@ -221,7 +232,7 @@ export function writeWord(ctx: CanvasRenderingContext2D, w: Word, font: string, 
   ctx.textBaseline = "alphabetic";
   ctx.lineJoin = "round";
   ctx.lineWidth = 3 * dpr;
-  ctx.strokeStyle = KEEL;
+  ctx.strokeStyle = `${THEME.keel}B3`;
   ctx.strokeText(w.text, w.x, w.y + w.halfH);
   ctx.fillStyle = fill;
   ctx.fillText(w.text, w.x, w.y + w.halfH);

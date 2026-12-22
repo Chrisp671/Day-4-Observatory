@@ -8,13 +8,17 @@ import { describe, expect, it } from "vitest";
 import { FACE } from "./clockface";
 import { pointerFor } from "./fiducial";
 import {
-  allNumerals, crossStrokes, discGap, labelFontPx, LABEL_FLOOR_PX, moonName, moonSpot,
-  numeralWords, overlaps, reach, sunName, sunSpot, touchesDisc, type Word,
+  allNumerals, crossStrokes, discGap, labelFontPx, LABEL_FLOOR_PX, moonSpot,
+  moonName as placeMoon, NAMES_FIT_PX, numeralWords, overlaps, reach, sunName as placeSun, sunSpot, touchesDisc, type Word,
 } from "./labels";
 
 /** Face radius in CSS px, fitted as shell.ts fits it: 320, 390 and 820 wide. */
 const FACES = [288, 358, 468].map((w) => (w * 0.5 * FACE.dialOuter) / FACE.reteOuter);
 const TURNS = [false, true];
+/** On these faces a name always has a place; losing one is a failure, not a null. */
+const placed = (w: Word | null): Word => { if (w === null) throw new Error("a name found no place"); return w; };
+const moonName = (...a: Parameters<typeof placeMoon>): Word => placed(placeMoon(...a));
+const sunName = (...a: Parameters<typeof placeSun>): Word => placed(placeSun(...a));
 const HOURS = Array.from({ length: 72 }, (_, i) => i / 3);
 
 const each = (check: (R: number, midnight: boolean) => void): void => {
@@ -90,6 +94,27 @@ describe("MOON", () => {
       }
     });
   });
+});
+
+describe("a face too small for names", () => {
+  const face = (px: number): number => (px * 0.5 * FACE.dialOuter) / FACE.reteOuter;
+  it("leaves both off on a phone on its side, at any pixel ratio", () => {
+    for (const dpr of [1, 2]) {
+      expect(placeSun(face(202) * dpr, dpr, 5, 4.5, false)).toBeNull();
+      expect(placeMoon(face(202) * dpr, dpr, 4.5, false)).toBeNull();
+    }
+  });
+  it("places both, clear of the Earth, at every hour from the smallest face that has them", () => {
+    const R = face(NAMES_FIT_PX);
+    for (const midnight of TURNS) for (let sun = 0; sun < 24; sun += 0.5) for (let moon = 0; moon < 24; moon += 0.5) {
+      const w = sunName(R, 1, sun, moon, midnight), s = sunSpot(R, sun, midnight);
+      const m = moonName(R, 1, moon, midnight);
+      const own = discGap(w, s.x, s.y, s.r);
+      if (touchesDisc(w, 0, 0, R * FACE.earth) || touchesDisc(m, 0, 0, R * FACE.earth) || overlaps(w, m) || own < 0 || own > R * 0.5) {
+        expect.fail(`sun ${sun}, moon ${moon}, midnight up ${midnight}: ${own.toFixed(1)} px from the Sun`);
+      }
+    }
+  }, 60_000);
 });
 
 describe("SUN", () => {

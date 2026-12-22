@@ -18,7 +18,7 @@ const measure: Measure = (text, font, tracking) =>
   Array.from(text).length * (Number(/([\d.]+)px/.exec(font)?.[1]) * 0.5 + tracking);
 
 const star = (name: string, lst: number, lat: number) =>
-  buildDome(charts, [], lst, lat, 1).stars.find((s) => s.name === name);
+  buildDome(charts, [], Date.UTC(2000, 0, 1, 12), lst, lat, 1).stars.find((s) => s.name === name);
 
 describe("the map is the right way round", () => {
   it("puts the zenith in the middle and the horizon on the rim, north up, EAST LEFT", () => {
@@ -81,7 +81,7 @@ it("turns the Moon's bright side toward the Sun on the map", () => {
 it("draws brighter stars larger, and brightest last", () => {
   expect(starSize(-1.4)).toBeGreaterThan(starSize(0));
   expect(starSize(0)).toBeGreaterThan(starSize(3));
-  const mags = buildDome(charts, [], 6, 40).stars.map((s) => s.mag);
+  const mags = buildDome(charts, [], Date.UTC(2000, 0, 1, 12), 6, 40).stars.map((s) => s.mag);
   expect(mags).toEqual([...mags].sort((a, b) => b - a));
   expect(mags.length).toBeGreaterThan(900);
 });

@@ -268,7 +268,9 @@ function moonQuarter(at: number, from: number, to: number, night: Night | null, 
   if (which === 0) {
     return {
       title: "New moon",
-      line: "The Moon is too near the sun in our sky to see. With no moonlight, faint stars show at their best.",
+      line: night === null
+        ? "The Moon is too near the sun in our sky to see, but the sky here stays too light for faint stars."
+        : "The Moon is too near the sun in our sky to see. With no moonlight, faint stars show at their best.",
     };
   }
   const [title, line] = ([

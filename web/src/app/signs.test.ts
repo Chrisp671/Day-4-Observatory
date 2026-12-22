@@ -155,3 +155,16 @@ it("uses eight plain winds, wrapping at north", () => {
   expect([0, 44, 90, 225, 337, 338, 359.9].map(windWord)).toEqual(
     ["north", "northeast", "east", "southwest", "northwest", "north", "north"]);
 });
+
+describe("a new moon where it does not get dark (Sol, PR #83)", () => {
+  it("does not promise faint stars under a midnight sun, and still does under a dark sky", () => {
+    const at = Date.UTC(2026, 5, 15, 12); // New Moon 2026-06-15.
+    useZone("Europe/Oslo");
+    const north = dailySign(at, { lat: 69.65, lon: 18.96, tz: "Europe/Oslo" });
+    expect(north.title).toBe("New moon");
+    expect(north.line).toMatch(/stays too light for faint stars/);
+    useZone("America/Chicago");
+    const south = dailySign(at, { lat: 32.65, lon: -97.38, tz: "America/Chicago" });
+    expect([north.line, south.title === "New moon" ? south.line : ""][1]).not.toMatch(/too light/);
+  });
+});

@@ -176,3 +176,22 @@ describe("a stop read again later (stopAgain)", () => {
     expect(stopAgain({ target: { kind: "planet", name: "Vulcan" }, verse }, Date.UTC(2026, 11, 4, 1), CHI)).toBeNull();
   });
 });
+
+describe("a kept pattern whose companion has gone (Sol, PR #83)", () => {
+  it("is given up when a star its words name is too low, though its own star is well up", () => {
+    const syd = { lat: -33.87, lon: 151.21, tz: "Australia/Sydney" };
+    useZone(syd.tz);
+    const gemini = { target: { kind: "constellation", name: "Gemini" }, verse: { text: "v", reference: "Psalm 19:1" } } as const;
+    let refused = 0, kept = 0;
+    for (let t = Date.UTC(2026, 0, 1); t < Date.UTC(2027, 0, 1); t += 20 * 3_600_000 + 7 * 60_000) {
+      const standing = locate(gemini.target, t, syd);
+      if (standing.altitudeDeg < 10 || tonightPlan(t, syd).state !== "dark") continue;
+      const castor = altAz(7.577, 31.888, frame(t, syd.lat, syd.lon).siderealHours + syd.lon / 15, syd.lat).altitudeDeg;
+      const again = stopAgain(gemini, t, syd);
+      if (castor < 9.5) { refused++; expect(again, new Date(t).toISOString()).toBeNull(); }
+      if (castor > 10.5) { kept++; expect(again).not.toBeNull(); }
+    }
+    expect(refused).toBeGreaterThan(0);
+    expect(kept).toBeGreaterThan(0);
+  });
+});

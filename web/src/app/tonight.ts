@@ -107,6 +107,10 @@ function planetEase(name: Wanderer, mag: number): number | null {
   return 13 - mag;
 }
 
+/** Every star the words send the eye to must be up, not only the one tracked. */
+const allUp = (words: (typeof PATTERNS)[string] | undefined, lstHours: number, latitudeDeg: number): boolean =>
+  !(words?.also ?? []).some((s) => altAz(s.raHours, s.decDeg, lstHours, latitudeDeg).altitudeDeg < FLOOR_DEG);
+
 function candidates(viewAt: number, station: Station, moonFraction: number, duskOnly: boolean): Candidate[] {
   const { lat, lon } = station;
   const out: Candidate[] = [];
@@ -137,7 +141,7 @@ function candidates(viewAt: number, station: Station, moonFraction: number, dusk
     if (c === undefined) continue;
     const target: SkyTarget = { kind: "constellation", name };
     const direction = locate(target, viewAt, station);
-    if (words.also?.some((s) => altAz(s.raHours, s.decDeg, lst, lat).altitudeDeg < FLOOR_DEG)) continue;
+    if (!allUp(words, lst, lat)) continue;
     // Six faint stars do not survive dusk or a bright Moon close by.
     if (name === "Pleiades" && duskOnly) continue;
     const inGlare = moonlit && separationDeg(direction, moonAt) < 15;
@@ -223,7 +227,9 @@ export function stopAgain(old: Pick<TonightStop, "target" | "verse">, at: number
     if (old.target.kind === "constellation") {
       const c = pattern(old.target.name);
       if (c === undefined) return null;
-      const wait = skyEntry(c, localSidereal(at, lon), lat).untilMillis;
+      const lst = localSidereal(at, lon);
+      if (!allUp(PATTERNS[old.target.name], lst, lat)) return null;
+      const wait = skyEntry(c, lst, lat).untilMillis;
       setsAt = wait === null ? null : at + wait;
     } else {
       const body = wanderer(old.target);

@@ -49,7 +49,7 @@ describe("the numerals", () => {
   it("stays inside the band's line and clear of the cross and of one another", () => {
     each((R, midnight) => {
       const words = allNumerals(R, 1, midnight);
-      const cross = crossStrokes(R, 1);
+      const cross = crossStrokes(R, 1, midnight);
       words.forEach((w, i) => {
         expect(reach(w)).toBeLessThan(R * FACE.dialInner);
         expect(overlaps(w, cross.upright), w.text).toBe(false);
@@ -59,11 +59,20 @@ describe("the numerals", () => {
     });
   });
 
-  it("is never touched by the Moon, wherever it stands, nor is the Earth, down to a 568×320 phone on its side", () => {
+  it("meets no other mark, the Moon wherever it stands included, down to a 568×320 phone on its side", () => {
     // The dial is 166px there, 195 and 202 on taller phones, 249 at 320×480.
     for (const px of [166, 195, 202, 216, 230, 249, 270]) for (const dpr of [1, 2]) for (const midnight of TURNS) {
       const R = (px * dpr * 0.5 * FACE.dialOuter) / FACE.reteOuter;
       const words = allNumerals(R, dpr, midnight);
+      const cross = crossStrokes(R, dpr, midnight);
+      expect(-cross.head).toBeGreaterThan(R * FACE.earth);
+      words.forEach((w, i) => {
+        const at = `${px}px, midnight up ${midnight}: ${w.text}`;
+        expect(overlaps(w, cross.upright) || overlaps(w, cross.beam), `${at} and the cross`).toBe(false);
+        expect(touchesDisc(w, 0, 0, R * FACE.earth), `${at} and the Earth`).toBe(false);
+        expect(reach(w), `${at} and the band`).toBeLessThan(R * FACE.dialInner);
+        for (const other of words.slice(i + 1)) expect(overlaps(w, other), `${at} and ${other.text}`).toBe(false);
+      });
       for (let h = 0; h < 24; h += 0.05) {
         const m = moonSpot(R, dpr, h, midnight);
         for (const w of words) expect(touchesDisc(w, m.x, m.y, m.r), `${px}px: ${w.text}, moon at ${h}`).toBe(false);
@@ -86,15 +95,16 @@ describe("the cross", () => {
   });
 
   it("keeps its proportions on a 390px phone and larger", () => {
-    for (const R of FACES.slice(1)) expect(crossStrokes(R, 1).foot).toBeGreaterThan(R * 0.7);
-    expect(crossStrokes(FACES[2] as number, 1).foot).toBeCloseTo((FACES[2] as number) * 0.74, 6);
+    for (const R of FACES.slice(1)) expect(crossStrokes(R, 1, false).foot).toBeGreaterThan(R * 0.7);
+    for (const R of FACES) for (const midnight of TURNS) expect(crossStrokes(R, 1, midnight).head).toBeCloseTo(-0.6 * R, 6);
+    expect(crossStrokes(FACES[2] as number, 1, false).foot).toBeCloseTo((FACES[2] as number) * 0.74, 6);
   });
 });
 
 describe("MOON", () => {
   it("stands beside its disc, touching nothing, at every hour", () => {
     each((R, midnight) => {
-      const cross = crossStrokes(R, 1);
+      const cross = crossStrokes(R, 1, midnight);
       const solid = [...allNumerals(R, 1, midnight), cross.upright, cross.beam];
       for (let h = 0; h < 24; h += 0.05) {
         const w = moonName(R, 1, h, midnight);
@@ -134,7 +144,7 @@ describe("a face too small for names", () => {
 describe("SUN", () => {
   it("touches nothing for any hour of the sun and any place of the moon, new moon included", () => {
     each((R, midnight) => {
-      const cross = crossStrokes(R, 1);
+      const cross = crossStrokes(R, 1, midnight);
       const numerals = allNumerals(R, 1, midnight);
       for (const sun of HOURS) for (let k = 0; k < 32; k++) {
         const moon = (sun + k * 0.75) % 24;

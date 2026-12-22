@@ -105,12 +105,15 @@ export function allNumerals(R: number, dpr: number, midnight: boolean): readonly
   return ([0, 6, 12, 18] as const).flatMap((h) => numeralWords(h, R, dpr, midnight));
 }
 
-/** The axis, as the painter draws it. Its foot stops short of whichever numeral
- * stands below, which matters only on the smallest phones. */
-export function crossStrokes(R: number, dpr: number): { head: number; foot: number; arm: number; armY: number; upright: Box; beam: Box } {
-  const below = numeralWords(0, R, dpr, false)[0] as Word;
-  const head = -R * 0.6;
-  const foot = Math.min(R * 0.74, below.y - below.halfH - 2 * AIR * dpr);
+/** The axis, upright, as the painter draws it. Each end stops short of whichever
+ * numeral stands there, which matters only on the smallest phones. */
+export function crossStrokes(R: number, dpr: number, midnight: boolean): { head: number; foot: number; arm: number; armY: number; upright: Box; beam: Box } {
+  const clear = (h: 0 | 12): number => {
+    const w = numeralWords(h, R, dpr, midnight)[0] as Word;
+    return Math.abs(w.y) - w.halfH - 2 * AIR * dpr;
+  };
+  const head = -Math.min(R * 0.6, clear(midnight ? 0 : 12));
+  const foot = Math.min(R * 0.74, clear(midnight ? 12 : 0));
   const arm = R * 0.47;
   const armY = -R * 0.2;
   const half = R * 0.008;
@@ -147,7 +150,7 @@ export function moonName(R: number, dpr: number, moonHours: number, midnight: bo
   const font = labelFontPx(R, dpr);
   const moon = moonSpot(R, dpr, moonHours, midnight, orbit);
   const a = screenAngle(moonHours, midnight);
-  const cross = crossStrokes(R, dpr);
+  const cross = crossStrokes(R, dpr, midnight);
   const numerals = allNumerals(R, dpr, midnight);
   const air = AIR * dpr;
   const path = moonPath(R, dpr, orbit);
@@ -195,7 +198,7 @@ export function sunName(R: number, dpr: number, sunHours: number, moonHours: num
   const a = screenAngle(sunHours, midnight);
   const sun = sunSpot(R, sunHours, midnight);
   const moon = moonSpot(R, dpr, moonHours, midnight, orbit);
-  const cross = crossStrokes(R, dpr);
+  const cross = crossStrokes(R, dpr, midnight);
   const numerals = allNumerals(R, dpr, midnight);
   const moonWord = moonName(R, dpr, moonHours, midnight, orbit);
   const solid = [...(moonWord ? [moonWord] : []), cross.upright, cross.beam];

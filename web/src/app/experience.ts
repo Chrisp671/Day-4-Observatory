@@ -142,6 +142,20 @@ export const CLOSING_VERSE = VERSES.find((v) => v.reference === "Isaiah 40:26") 
 
 const verseAloud = (v: Verse): string[] => [v.text, `${v.reference}. English Standard Version.`];
 
+/** Said when every voice on offer would send the words away to be spoken. */
+export const NO_VOICE = "This device has no voice of its own, so nothing can be read aloud. Your words are not sent away to be spoken.";
+
+/**
+ * An English voice that lives on the device, or null. Some browsers offer
+ * voices that send the text to a server; the walk's words can name the viewer's
+ * place, and SEAM-004 promises that a place is never sent.
+ */
+export function deviceVoice<V extends Pick<SpeechSynthesisVoice, "lang" | "localService" | "default">>(voices: readonly V[]): V | null {
+  const own = voices.filter((v) => v.localService === true && /^en\b/i.test(v.lang.replace("_", "-")));
+  const us = own.filter((v) => /^en-US/i.test(v.lang.replace("_", "-")));
+  return us.find((v) => v.default) ?? us[0] ?? own.find((v) => v.default) ?? own[0] ?? null;
+}
+
 /** What "Read aloud" says for a step: the words on the screen, in order, in
  * short pieces (some browsers drop an utterance that runs past 15 seconds). */
 export function spoken(step: Step, plan: TonightPlan, live: boolean, place: string, guessed: boolean): readonly string[] {
@@ -545,12 +559,16 @@ export const mountExperience: MountExperience = (doc, host) => {
   const step = (): Step => steps[at] as Step;
 
   /* — voice — */
+  let voicesAwaited = false;
   function say(words: readonly string[]): void {
     if (synth === null) return;
     synth.cancel();
     if (!reading) return;
+    const voice = deviceVoice(synth.getVoices());
+    if (voice === null) return;
     for (const w of words) {
       const u = new win.SpeechSynthesisUtterance(w);
+      u.voice = voice;
       u.lang = "en-US";
       u.rate = 0.92;
       synth.speak(u);
@@ -559,6 +577,25 @@ export const mountExperience: MountExperience = (doc, host) => {
   const known = (): boolean => placeKnown(host.placeName(), host.guessed());
   const sayStep = (): void => say([...(why === "" ? [] : [why]), ...spoken(step(), plan, host.live(), host.placeName(), host.guessed())]);
   function setAloud(on: boolean): void {
+    if (on && synth !== null && deviceVoice(synth.getVoices()) === null) {
+      // Chrome fills its list after the first asking, and says when it has.
+      if (synth.getVoices().length === 0 && !voicesAwaited) {
+        voicesAwaited = true;
+        const again = (): void => {
+          synth.removeEventListener("voiceschanged", again);
+          win.clearTimeout(late);
+          if (dialog.open) setAloud(true);
+        };
+        const late = win.setTimeout(again, 1500);
+        synth.addEventListener("voiceschanged", again);
+        return;
+      }
+      aloud.textContent = "No voice here";
+      aloud.setAttribute("aria-label", NO_VOICE);
+      aloud.title = NO_VOICE;
+      status.textContent = NO_VOICE;
+      on = false;
+    }
     reading = on;
     aloud.setAttribute("aria-pressed", String(on));
     if (!on) synth?.cancel();

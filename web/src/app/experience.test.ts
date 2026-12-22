@@ -9,7 +9,7 @@ import { useZone } from "../engine/civil";
 import { parseChart, type Chart } from "./charts";
 import { contrastRatio } from "../ui/contrast";
 import {
-  arrowDeg, basisOf, captionFor, carryOn, CLOSING_VERSE, closingWords, compassLine, drawMoon, figureFor, finderBar, finderTrouble, nearestTurn, outOfDate, placeKnown, placeLine, RED_LIGHT, spoken,
+  arrowDeg, basisOf, captionFor, carryOn, CLOSING_VERSE, closingWords, compassLine, deviceVoice, drawMoon, figureFor, finderBar, finderTrouble, nearestTurn, outOfDate, placeKnown, placeLine, RED_LIGHT, spoken,
   steady, targetLight, walk, whenLine,
 } from "./experience";
 import { THEME, WALK_NIGHT, WALK_RED } from "../ui/theme";
@@ -349,5 +349,21 @@ describe("the two lights", () => {
       const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)) as [number, number, number];
       expect(Math.max(g, b) * 2, c).toBeLessThanOrEqual(r);
     }
+  });
+});
+
+describe("the voice (SEAM-004: a place is never sent)", () => {
+  const v = (lang: string, localService: boolean, isDefault = false) => ({ lang, localService, default: isDefault });
+  it("is only ever one that lives on the device", () => {
+    expect(deviceVoice([v("en-US", false, true), v("en-GB", false)])).toBeNull();
+    expect(deviceVoice([])).toBeNull();
+    expect(deviceVoice([v("fr-FR", true, true)])).toBeNull();
+    const own = v("en-GB", true);
+    expect(deviceVoice([v("en-US", false, true), own])).toBe(own);
+  });
+  it("is American English where there is one, and the viewer's own choice first", () => {
+    const [us, chosen] = [v("en-US", true), v("en_US", true, true)];
+    expect(deviceVoice([v("en-AU", true, true), us])).toBe(us);
+    expect(deviceVoice([us, chosen])).toBe(chosen);
   });
 });

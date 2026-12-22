@@ -9,6 +9,7 @@
  */
 import { civilIn, instantIn } from "../engine/civil";
 import { frame } from "../engine/frame";
+import { ofDate } from "../engine/ofdate";
 import { planetBoard } from "../engine/planets";
 import { DISC, domePoint, type Dome, type DomeBody, type DomeFigure, type DomeStar, type Point } from "../ui/skydome";
 import type { Chart } from "./charts";
@@ -105,11 +106,15 @@ export interface KeepsakeSky {
   readonly moonPhase: string;
 }
 
-/** Everything above one horizon, in sheet units about the disc's centre. */
+/** Everything above one horizon, in sheet units about the disc's centre. The
+ * charts are J2000; each address is first carried to the picture's own date. */
 export function buildDome(
-  charts: readonly Chart[], bodies: readonly DomeBody[], lstHours: number, latitudeDeg: number, radius: number = DISC.r,
+  charts: readonly Chart[], bodies: readonly DomeBody[], unixMillis: number, lstHours: number, latitudeDeg: number,
+  radius: number = DISC.r,
 ): Dome {
-  const at = (raDeg: number, decDeg: number): Point & { readonly alt: number } => {
+  const dated = ofDate(unixMillis);
+  const at = (ra2000: number, dec2000: number): Point & { readonly alt: number } => {
+    const { raDeg, decDeg } = dated(ra2000, dec2000);
     const h = altAz(raDeg / 15, decDeg, lstHours, latitudeDeg);
     const p = domePoint(h.altitudeDeg, h.azimuthDeg);
     return { x: p.x * radius, y: p.y * radius, alt: h.altitudeDeg };
@@ -182,7 +187,7 @@ export function skyOver(charts: readonly Chart[], at: number, station: Station):
       { kind: "planet", name: p.name, altitudeDeg: p.altitudeDeg, azimuthDeg: p.azimuthDeg })),
   ];
   return {
-    dome: buildDome(charts, bodies, f.siderealHours + station.lon / 15, station.lat),
+    dome: buildDome(charts, bodies, at, f.siderealHours + station.lon / 15, station.lat),
     sunAltitudeDeg: f.sun.altitudeDeg,
     moonPhase: PHASES[Math.floor(f.moon.phaseAngleDeg / 45 + 0.5) % 8] as string,
   };

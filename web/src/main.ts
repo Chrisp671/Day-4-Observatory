@@ -88,6 +88,7 @@ function wantZips(): void {
   void loadZips().then((list) => {
     zips = list ?? "failed";
     shell.searchAgain();
+    keepsake.searchAgain();
     // A lost connection is worth another try at the next digit.
     if (list === null) zipsAsked = false;
   });
@@ -480,7 +481,7 @@ const keepsake = mountKeepsake(document, {
   searchCities: (query) => {
     const typed = zipTyped(query);
     const answer = typed === null ? null : (wantZips(), answerZip(typed, zips));
-    if (answer !== null) return "city" in answer ? [hitFor(answer.city, answer.zip)] : [];
+    if (answer !== null) return "city" in answer ? [hitFor(answer.city, answer.zip)] : answer.note;
     return (cities?.search(query, 6) ?? []).map((c) => hitFor(c));
   },
 });

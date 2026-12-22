@@ -30,8 +30,8 @@ import {
   worstContrast,
   type ContrastFloor,
 } from "./contrast";
-import { RING_KEEL, RING_STROKE } from "./planetarcs";
-import { skyPalette } from "./sky";
+import { RING_KEEL, RING_STROKE, ringPresence } from "./planetarcs";
+import { nightStrength, skyPalette } from "./sky";
 import { PLANET_COLORS, THEME } from "./theme";
 
 /** WCAG 2.2 minimum for text, and for text under 18.66px bold / 24px. */
@@ -122,6 +122,11 @@ describe("the raw sky, which has no scrim anywhere — the whole canvas", () => 
     // 4.07:1 — it clears 1.4.11's 3:1 and would not clear 4.5:1, so it is held
     // to the floor that matches the job rather than the one that matches the hope.
     expectAtLeast(worstContrast(THEME.inkMid, skyBackground), AA_GRAPHIC, "inkMid against the sky");
+  });
+
+  it("keeps the names SUN and MOON at AA for text at every hour (DEC-073)", () => {
+    expectAtLeast(worstContrast(THEME.sunName, skyBackground), AA_TEXT, "SUN on the sky");
+    expectAtLeast(worstContrast(THEME.moonlight, skyBackground), AA_TEXT, "MOON on the sky");
   });
 
   it("keeps the brand gold above the graphic floor, since the sun disc is gold", () => {
@@ -243,8 +248,10 @@ describe("the rete's rings, on the keel they are drawn on (DEC-053)", () => {
   // A ring is the planet's colour at its weight's alpha, laid over the keel,
   // laid over the sky — and it is read against the sky beside it. DEC-049
   // measured Mars at 2.56:1 and recorded it as the owner's call; DEC-053 makes
-  // the call: the two weights a viewer is meant to read, lit and bright, clear
-  // 1.4.11's 3:1 at every altitude. Faint (a daytime object) and dim (every
+  // the call: the weights a viewer is meant to read clear 1.4.11's 3:1. DEC-073
+  // changed when: the lit ring still clears it at every altitude, but by day the
+  // others recede behind the sun, so "bright" (up after dark) is held to it once
+  // the sky is dark, 12 degrees down, which is when it can be seen at all. Faint (a daytime object) and dim (every
   // other ring while one is lit) are declared decorative, like inkLow: the
   // ledger rows carry the same facts in text, and the lit ring is the cue.
   const ringOnSky = (color: string, alpha: number) => (sunAltitudeDeg: number): string =>
@@ -267,11 +274,28 @@ describe("the rete's rings, on the keel they are drawn on (DEC-053)", () => {
     expect(Object.keys(PLANET_COLORS).sort()).toEqual(["Jupiter", "Mars", "Mercury", "Saturn", "Venus"]);
   });
 
-  it("keeps every lit and bright ring above the graphic floor at every altitude", () => {
+  /** The ring as drawn at one altitude: keel and colour both at its presence. */
+  const drawnAt = (color: string, weight: "lit" | "bright", alt: number): number => {
+    const presence = ringPresence(weight, nightStrength(alt));
+    const bed = composite(RING_KEEL.color, RING_KEEL.alpha * presence, skyAt(alt));
+    return contrastRatio(composite(color, RING_STROKE[weight].alpha * presence, bed), skyAt(alt));
+  };
+
+  it("keeps the lit ring above the graphic floor at every altitude, as it is drawn", () => {
     for (const [name, color] of Object.entries(PLANET_COLORS)) {
-      for (const weight of ["lit", "bright"] as const) {
-        expectAtLeast(ringContrast(color, RING_STROKE[weight].alpha), AA_GRAPHIC, `${name}'s ${weight} ring`);
+      for (let i = 0; i < sweepPoints(); i++) {
+        const alt = ALTITUDE_SWEEP.from + i * ALTITUDE_SWEEP.step;
+        expect(drawnAt(color, "lit", alt), `${name} lit at ${alt}°`).toBeGreaterThanOrEqual(AA_GRAPHIC);
       }
+    }
+  });
+
+  it("keeps every bright ring above it once the sky is dark, and lets it recede by day", () => {
+    for (const [name, color] of Object.entries(PLANET_COLORS)) {
+      for (let alt = -18; alt <= -12; alt += 0.25) {
+        expect(drawnAt(color, "bright", alt), `${name} bright at ${alt}°`).toBeGreaterThanOrEqual(AA_GRAPHIC);
+      }
+      expect(drawnAt(color, "bright", 45)).toBeLessThan(drawnAt(color, "lit", 45));
     }
   });
 

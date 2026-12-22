@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { midHours } from "./passion";
+import { midHours, wellAlpha } from "./passion";
+
+describe("wellAlpha", () => {
+  it("comes up with the evening and stays a glow", () => {
+    expect(wellAlpha(1)).toBeGreaterThan(wellAlpha(0.5));
+    expect(wellAlpha(0.5)).toBeGreaterThan(wellAlpha(0));
+    expect(wellAlpha(1)).toBeLessThan(0.25);
+  });
+});
 
 describe("midHours", () => {
   it("halves an ordinary span", () => {

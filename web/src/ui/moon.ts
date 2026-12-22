@@ -13,6 +13,7 @@
  * is pure dial arithmetic and pinned by test (CHK-002).
  */
 import { hourToAngle, pointOnCircle, TAU } from "./clockface";
+import { labelFontPx, MOON_DISC, moonName, moonPath, sparing, sunName, writeWord } from "./labels";
 import { THEME } from "./theme";
 import type { SceneMoon } from "../app/scene";
 
@@ -54,6 +55,15 @@ export function terminatorHalfWidth(illuminatedFraction: number): number {
   return Math.abs(1 - 2 * illuminatedFraction);
 }
 
+/** The lit part of a disc of radius r at the origin, as the current path, with
+ * the bright limb toward local +x: a semicircle plus the terminator's
+ * half-ellipse, signed so that it subtracts toward new and adds toward full. */
+export function litPath(ctx: CanvasRenderingContext2D, r: number, illuminatedFraction: number): void {
+  ctx.beginPath();
+  ctx.arc(0, 0, r, -Math.PI / 2, Math.PI / 2);
+  ctx.ellipse(0, 0, terminatorHalfWidth(illuminatedFraction) * r, r, 0, Math.PI / 2, -Math.PI / 2, illuminatedFraction < 0.5);
+}
+
 /** Draw the phase-correct moon disc centered at (x, y). */
 export function drawMoonDisc(
   ctx: CanvasRenderingContext2D,
@@ -63,31 +73,27 @@ export function drawMoonDisc(
   illuminatedFraction: number,
   brightLimbRad: number,
   dpr: number,
+  strength = 1,
 ): void {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(brightLimbRad);
 
-  // Dark disc + earthshine so a new moon is still visible.
+  // Dark disc + earthshine, enough that a named new moon can be found (DEC-073).
   ctx.fillStyle = THEME.shadow;
   ctx.beginPath();
   ctx.arc(0, 0, r, 0, TAU);
   ctx.fill();
   ctx.fillStyle = THEME.moonlight;
-  ctx.globalAlpha = 0.09;
+  ctx.globalAlpha = 0.2;
   ctx.beginPath();
   ctx.arc(0, 0, r, 0, TAU);
   ctx.fill();
   ctx.globalAlpha = 1;
 
-  // Lit portion: semicircle plus terminator half-ellipse, both signed by k so
-  // the half-ellipse subtracts toward new and adds toward full. The local +x axis now
-  // points at the bright limb.
-  const k = 1 - 2 * illuminatedFraction;
+  ctx.globalAlpha = strength;
   ctx.fillStyle = THEME.moonlight;
-  ctx.beginPath();
-  ctx.arc(0, 0, r, -Math.PI / 2, Math.PI / 2);
-  ctx.ellipse(0, 0, terminatorHalfWidth(illuminatedFraction) * r, r, 0, Math.PI / 2, -Math.PI / 2, k > 0);
+  litPath(ctx, r, illuminatedFraction);
   ctx.fill();
 
   // No outline (DESIGN-CONSOLIDATED #5): moonlight↔shadow adjacency is
@@ -100,22 +106,37 @@ export function drawMoonDisc(
 /**
  * The up-arc first — an ivory band along the orbit from moonrise to moonset,
  * a little heavier than it was when it sat on a construction ring — then
- * the disc riding over it.
+ * the disc riding over it, and MOON written on the same path beside it.
+ *
+ * At night the disc gives off a soft light in proportion to how much of it is
+ * lit, so a full moon leads the dial and a new one only marks its place
+ * (DEC-073). By day it steps back behind the sun.
  */
+export function moonGlow(night: number, illuminatedFraction: number): number {
+  return Math.min(1, Math.max(0, night * illuminatedFraction));
+}
+
 export function drawMoon(
   ctx: CanvasRenderingContext2D,
   R: number,
   dpr: number,
   moon: SceneMoon,
   dialRotation = 0,
+  sunHours?: number,
 ): void {
-  const orbitR = R * moon.orbit;
-  const discR = R * 0.075;
+  const orbitR = R * moonPath(R, dpr, moon.orbit);
+  const discR = R * MOON_DISC;
+  const name = moonName(R, dpr, moon.hours, dialRotation !== 0, moon.orbit);
 
   if (moon.upArc !== null) {
     ctx.save();
+    ctx.rotate(-dialRotation);
+    // It breaks for both names: on a narrow phone SUN reaches in as far as this.
+    const sun = sunHours === undefined ? null : sunName(R, dpr, sunHours, moon.hours, dialRotation !== 0, moon.orbit);
+    sparing(ctx, R, dpr, [name, sun].filter((w) => w !== null));
+    ctx.rotate(dialRotation);
     ctx.strokeStyle = THEME.moonlight;
-    ctx.globalAlpha = 0.5;
+    ctx.globalAlpha = 0.28 + 0.17 * moon.night;
     ctx.lineWidth = 2.8 * dpr;
     ctx.lineCap = "round";
     ctx.beginPath();
@@ -126,5 +147,24 @@ export function drawMoon(
   }
 
   const pos = pointOnCircle(hourToAngle(moon.hours), orbitR);
-  drawMoonDisc(ctx, pos.x, pos.y, discR, moon.illuminatedFraction, moon.brightLimbRad - dialRotation, dpr);
+  const glow = moonGlow(moon.night, moon.illuminatedFraction);
+  if (glow > 0.01) {
+    const halo = ctx.createRadialGradient(pos.x, pos.y, discR * 0.9, pos.x, pos.y, discR * 2.8);
+    halo.addColorStop(0, `${THEME.moonlight}A0`);
+    halo.addColorStop(0.4, `${THEME.moonlight}30`);
+    halo.addColorStop(1, `${THEME.moonlight}00`);
+    ctx.globalAlpha = glow;
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, discR * 2.8, 0, TAU);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  drawMoonDisc(ctx, pos.x, pos.y, discR, moon.illuminatedFraction, moon.brightLimbRad - dialRotation, dpr, 0.85 + 0.15 * moon.night);
+
+  if (name === null) return;
+  ctx.save();
+  ctx.rotate(-dialRotation);
+  writeWord(ctx, name, `600 ${labelFontPx(R, dpr)}px ${THEME.fontCaps}`, dpr, THEME.moonlight);
+  ctx.restore();
 }

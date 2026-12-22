@@ -8,6 +8,7 @@
  * band unshaded.
  */
 import { FACE, hourToAngle, pointOnCircle, TAU } from "./clockface";
+import { labelFontPx, LABEL_FLOOR_PX, numeralWords, writeWord } from "./labels";
 import { goldLeaf, THEME } from "./theme";
 import type { SceneBand } from "../app/scene";
 
@@ -15,12 +16,14 @@ import type { SceneBand } from "../app/scene";
 export type TickRank = "major" | "hourly" | "minor";
 
 /**
- * A human clock, not a military one (REQ-012): midnight and noon are both
- * twelve, and the two sixes carry which half of the day they are. These four
- * strings are the only words the dial is allowed, per DEC-038's dial-text rule.
+ * A clock that reads without lessons (REQ-012, DEC-073): two twelves left a
+ * reader to guess which was which, so noon and midnight are written out, and
+ * the two sixes carry their half of the day. With SUN and MOON beside their
+ * marks (labels.ts) these are the only words the dial is allowed.
  */
 export function dialNumeral(h: number): string {
-  if (h === 0 || h === 12) return "12";
+  if (h === 0) return "MIDNIGHT";
+  if (h === 12) return "NOON";
   return h === 6 ? "6 AM" : "6 PM";
 }
 
@@ -77,7 +80,7 @@ export function tickAlpha(rank: TickRank): number {
 
 /** The smallest a dial numeral may be, in CSS px: a 60-year-old reads it at
  * arm's length on a phone (DEC-053). */
-export const NUMERAL_FLOOR_PX = 12;
+export const NUMERAL_FLOOR_PX = LABEL_FLOOR_PX;
 
 /**
  * The numerals' font size in canvas px: 7.2% of the face radius, which is the
@@ -88,7 +91,7 @@ export const NUMERAL_FLOOR_PX = 12;
  * pixels and not the device's.
  */
 export function numeralFontPx(R: number, dpr: number): number {
-  return Math.max(Math.round(NUMERAL_FLOOR_PX * dpr), Math.round(R * 0.072));
+  return labelFontPx(R, dpr);
 }
 
 /**
@@ -196,9 +199,8 @@ export function drawDial(
   // minor at ≥2:1 length steps — rank by length and weight before opacity.
   // The band yields the rim to the rete, so its numerals keep their size by
   // taking a larger share of the (smaller) face radius.
-  ctx.font = `600 ${numeralFontPx(R, dpr)}px ${THEME.fontCaps}`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
+  const size = numeralFontPx(R, dpr);
+  const font = `600 ${size}px ${THEME.fontCaps}`;
   for (let i = 0; i < 48; i++) {
     const h = i / 2;
     const a = hourToAngle(h);
@@ -219,12 +221,12 @@ export function drawDial(
     ctx.stroke();
     if (ink === "gold") {
       ctx.globalAlpha = 1;
-      const p = pointOnCircle(a, rIn - R * 0.062);
       ctx.save();
       if (midnight) ctx.rotate(-Math.PI);
-      const y = midnight ? -p.y : p.y;
-      ctx.fillStyle = goldLeaf(ctx, y - R * 0.04, y + R * 0.04);
-      ctx.fillText(dialNumeral(h), midnight ? -p.x : p.x, y);
+      for (const w of numeralWords(h as 0 | 6 | 12 | 18, R, dpr, midnight)) {
+        // The leaf's shadow side falls below the letters, never across them.
+        writeWord(ctx, w, font, dpr, goldLeaf(ctx, w.y - size * 0.4, w.y + size * 1.1));
+      }
       ctx.restore();
     }
   }

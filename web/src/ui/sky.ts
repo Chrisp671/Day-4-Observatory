@@ -61,6 +61,16 @@ const mix = (
   t: number,
 ): readonly [number, number, number] => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 
+/**
+ * 0..1, how far the evening has gone: 0 while the sun is up, 1 once it is 12°
+ * down, smooth between (DEC-073). By day the sun leads and the rings recede;
+ * through dusk the rings and the well come up; at night the moon leads.
+ */
+export function nightStrength(sunAltitudeDeg: number): number {
+  const t = Math.min(1, Math.max(0, sunAltitudeDeg / -12));
+  return t * t * (3 - 2 * t);
+}
+
 /** Continuous palette for a given solar altitude in degrees. */
 export function skyPalette(sunAltitudeDeg: number): SkyPalette {
   const first = STOPS[0] as Stop;

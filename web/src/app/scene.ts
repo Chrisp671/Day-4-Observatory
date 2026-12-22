@@ -84,6 +84,9 @@ export interface SceneLight {
   readonly horizonGlow: number;
   /** 0..1 presence of the lapis medallion beneath the dial (ground.ts). */
   readonly ground: number;
+  /** 0..1, how far the evening has gone: 0 with the sun up, 1 once it is 12°
+   * down (sky.nightStrength). It hands the lead from sun to moon (DEC-073). */
+  readonly night: number;
   /** 0..1 luminosity of the axis (Col 1:17): plain by day, light by night. */
   readonly axis: number;
   readonly sunColor: string;
@@ -107,6 +110,8 @@ export interface SceneBand {
 
 export interface SceneSun {
   readonly hours: number;
+  /** 0..1 strength of its halo: the complement of SceneLight.night. */
+  readonly day: number;
   readonly color: string;
 }
 
@@ -125,6 +130,8 @@ export interface SceneMoon {
   readonly illuminatedFraction: number;
   /** Direction of the illuminated limb clockwise from screen right, zenith up. */
   readonly brightLimbRad: number;
+  /** SceneLight.night, for the soft light and the disc's own strength. */
+  readonly night: number;
   /** True while the moon is growing. */
   readonly waxing: boolean;
   /** Orbit radius as a fraction of R. */
@@ -159,6 +166,8 @@ export interface SceneRing {
   /** The peak (culmination), or null when it falls outside the up-window. */
   readonly peakHours: number | null;
   readonly weight: RingWeight;
+  /** SceneLight.night, set by scene(); absent reads as full night. */
+  readonly night?: number;
 }
 
 /** The gnomon: the hour the viewer is actually living in (DEC-020). */
@@ -166,6 +175,8 @@ export interface SceneMarks {
   readonly nowHours: number;
   /** True once the instrument has been scrubbed away from the present. */
   readonly travelled: boolean;
+  /** SceneLight.night: the mark is brightest by day. */
+  readonly night: number;
 }
 
 /* ————————————————————————————— the plinth ————————————————————————————— */
@@ -368,14 +379,15 @@ export function scene(request: SceneRequest): Scene {
   useZone(request.station.tz);
   const f = frameFor(request);
   const input = { frame: f, request };
+  const light = sceneLight(input);
   return {
-    light: sceneLight(input),
+    light,
     band: sceneBand(input),
     sun: sceneSun(input),
     moon: sceneMoon(input),
     earth: sceneEarth(input),
     orbits: diagram(f.orbits),
-    rete: sceneRete(input),
+    rete: sceneRete(input).map((ring) => ({ ...ring, night: light.night })),
     marks: sceneMarks(input),
     readouts: sceneReadouts(input),
     tonight: sceneTonight(input),

@@ -17,14 +17,14 @@
  * weight is a stroke width, an alpha and, for the lit ring, a glow.
  */
 import { hourToAngle, pointOnCircle } from "./clockface";
-import { goldLeaf } from "./theme";
+import { goldLeaf, THEME } from "./theme";
 import type { RingWeight, SceneRing } from "../app/scene";
 
 /** The dark bed under every ring, as colour and alpha, so the contrast gate
  * (DEC-053, contrast.test.ts) measures a ring on the bed it is actually drawn
  * on and not on the bare sky. Both keels below are derived from it, so the gate
  * can never measure a bed the painter does not draw. */
-export const RING_KEEL = { color: "#040A16", alpha: 0.55 } as const;
+export const RING_KEEL = { color: THEME.keel, alpha: 0.55 } as const;
 /** "#040A16" → "4,10,22": the keel colour as the channels of an rgba(). */
 export const keelChannels = (hex: string): string =>
   [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",");
@@ -32,14 +32,24 @@ const KEEL = `rgba(${keelChannels(RING_KEEL.color)},${RING_KEEL.alpha})`;
 const KEEL_DEEP = `rgba(${keelChannels(RING_KEEL.color)},0.8)`;
 
 const STROKE: Readonly<Record<RingWeight, { readonly width: number; readonly alpha: number }>> = {
-  lit: { width: 3.2, alpha: 1 },
-  bright: { width: 2.2, alpha: 0.92 },
-  faint: { width: 2.2, alpha: 0.32 },
-  dim: { width: 2.2, alpha: 0.24 },
+  lit: { width: 2.4, alpha: 1 },
+  bright: { width: 1.6, alpha: 0.92 },
+  faint: { width: 1.6, alpha: 0.32 },
+  dim: { width: 1.6, alpha: 0.24 },
 };
 
 /** The weight ladder, dimmest last — "honest by night and day" (DEC-036). */
 export const RING_STROKE = STROKE;
+
+/**
+ * How much of its night strength a ring keeps (DEC-073). By day the sun leads,
+ * so every ring recedes to half; the lit one keeps enough to stay readable at
+ * every hour. Through dusk they come up with the real solar altitude.
+ */
+export function ringPresence(weight: RingWeight, night: number): number {
+  const day = weight === "lit" ? 0.92 : 0.5;
+  return day + (1 - day) * night;
+}
 
 /**
  * How many hours of the dial one ring spans, from rise to set.
@@ -94,22 +104,25 @@ export function drawRete(
     const r = R * ring.radius;
     const a0 = hourToAngle(ring.riseHours);
     const a1 = hourToAngle(ring.setHours);
-    const { width, alpha } = STROKE[ring.weight];
+    const { width } = STROKE[ring.weight];
+    const presence = ringPresence(ring.weight, ring.night ?? 1);
+    const alpha = STROKE[ring.weight].alpha * presence;
     const isLit = ring.weight === "lit";
 
     // Keel: a dark bed under the colour so it holds against the field.
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = presence;
     ctx.strokeStyle = KEEL;
     ctx.lineWidth = (width + 1.6) * dpr;
     ctx.beginPath();
     ctx.arc(0, 0, r, a0, a1);
     ctx.stroke();
 
-    // The planet's own colour; the lit ring glows a little.
+    // The planet's own colour; the lit ring glows a little
+    // after dark, and never enough to rival the sun, the moon or the cross.
     ctx.save();
     if (isLit) {
       ctx.shadowColor = ring.color;
-      ctx.shadowBlur = 6 * dpr;
+      ctx.shadowBlur = 2.5 * dpr * (ring.night ?? 1);
     }
     ctx.globalAlpha = alpha;
     ctx.strokeStyle = ring.color;
@@ -125,7 +138,7 @@ export function drawRete(
       const halfLong = R * 0.016;
       const halfWide = R * 0.010;
       const py = pointOnCircle(ta, r).y;
-      ctx.globalAlpha = ring.weight === "dim" ? 0.35 : 1;
+      ctx.globalAlpha = (ring.weight === "dim" ? 0.35 : 1) * presence;
       ctx.fillStyle = KEEL_DEEP;
       diamond(ctx, ta, r, halfLong + 1.2 * dpr, halfWide + 1.2 * dpr);
       ctx.fillStyle = goldLeaf(ctx, py - halfLong, py + halfLong);

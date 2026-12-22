@@ -13,7 +13,8 @@
  * ninth for this station and date is the Scene's reckoning (DEC-024), not
  * this file's; a null passion means the sky gives no such hours here.
  */
-import { FACE, hourToAngle, pointOnCircle, TAU } from "./clockface";
+import { FACE, hourToAngle, pointOnCircle, TAU, type Point } from "./clockface";
+import { crossStrokes } from "./labels";
 import { goldLeaf } from "./theme";
 import type { SceneBand, SceneLight } from "../app/scene";
 
@@ -29,22 +30,47 @@ export function drawAxis(
   R: number,
   dpr: number,
   light: SceneLight,
+  dialRotation = 0,
 ): void {
   const strength = light.axis;
+  const { head, foot, arm, armY } = crossStrokes(R, dpr, dialRotation !== 0);
   ctx.save();
   ctx.lineCap = "butt";
   ctx.shadowColor = `rgba(247,222,147,${0.8 * strength})`;
   ctx.shadowBlur = R * 0.075;
-  ctx.strokeStyle = `rgba(247,222,147,${0.42 * strength})`;
+  ctx.strokeStyle = `rgba(247,222,147,${0.55 * strength})`;
   // R is already in device pixels; scaling by dpr again would double-count it.
   ctx.lineWidth = R * 0.016;
   ctx.beginPath();
-  ctx.moveTo(0, -R * 0.60);
-  ctx.lineTo(0, R * 0.74);
-  ctx.moveTo(-R * 0.47, -R * 0.20);
-  ctx.lineTo(R * 0.47, -R * 0.20);
+  ctx.moveTo(0, head);
+  ctx.lineTo(0, foot);
+  ctx.moveTo(-arm, armY);
+  ctx.lineTo(arm, armY);
   ctx.stroke();
   ctx.restore();
+}
+
+export interface HoursCross {
+  readonly arm: number;
+  readonly centre: Point;
+  /** What it covers, stroke included, from its centre across and up. */
+  readonly halfW: number;
+  readonly halfH: number;
+}
+
+/** Where the small cross stands outside the rim, so that the pointer can keep
+ * off it (DEC-073). Null when the sky gives no such hours. */
+export function hoursCross(R: number, dpr: number, band: SceneBand): HoursCross | null {
+  if (band.passion === null) return null;
+  const arm = R * 0.052;
+  const angle = hourToAngle(midHours(band.passion.fromHours, band.passion.toHours));
+  const stroke = 1.3 * dpr;
+  return {
+    arm,
+    centre: pointOnCircle(angle, R * FACE.dialOuter + arm * 1.45),
+    halfW: arm * 0.66 + stroke,
+    halfH: arm * 1.15 + stroke,
+  };
 }
 
 /**
@@ -120,8 +146,7 @@ export function drawPassionHours(
   }
 
   // The cross, standing over the hours it remembers.
-  const arm = R * 0.052;
-  const centre = pointOnCircle(hourToAngle(midHours(fromHours, toHours)), rOut + arm * 1.45);
+  const { arm, centre } = hoursCross(R, dpr, band) as HoursCross;
   ctx.save();
   ctx.translate(centre.x, centre.y);
   ctx.rotate(-dialRotation);
@@ -139,10 +164,13 @@ export function drawPassionHours(
   ctx.restore();
 }
 
+/** The well's strength: low by day, coming up through dusk (DEC-073). */
+export const wellAlpha = (night: number): number => 0.08 + 0.1 * night;
+
 /** A light-well behind the world, so the axis reads as glow and not as a scratch. */
-export function drawWell(ctx: CanvasRenderingContext2D, R: number): void {
+export function drawWell(ctx: CanvasRenderingContext2D, R: number, light?: SceneLight): void {
   const well = ctx.createRadialGradient(0, 0, R * FACE.earth * 0.9, 0, 0, R * 0.62);
-  well.addColorStop(0, "rgba(247,222,147,0.13)");
+  well.addColorStop(0, `rgba(247,222,147,${wellAlpha(light?.night ?? 0.5)})`);
   well.addColorStop(1, "rgba(247,222,147,0)");
   ctx.fillStyle = well;
   ctx.beginPath();

@@ -16,7 +16,7 @@ import { civilDayKey } from "../engine/civil";
 import { FACE, localHoursOfDay } from "../ui/clockface";
 import { groundStrength } from "../ui/ground";
 import { moonDialHours } from "../ui/moon";
-import { skyPalette } from "../ui/sky";
+import { nightStrength, skyPalette } from "../ui/sky";
 import { passionHours } from "./hours";
 import type {
   SceneBand,
@@ -74,6 +74,7 @@ export function sceneLight(input: CoreInput): SceneLight {
     stars: pal.starAlpha,
     horizonGlow: pal.horizonGlow,
     ground: groundStrength(alt),
+    night: nightStrength(alt),
     // Plain by day, luminous once the sky darkens.
     axis: 0.55 + 0.45 * pal.starAlpha,
     sunColor: pal.sunCore,
@@ -106,6 +107,7 @@ export function sceneBand(input: CoreInput): SceneBand {
 export function sceneSun(input: CoreInput): SceneSun {
   return {
     hours: sunHoursOf(input),
+    day: 1 - nightStrength(input.frame.sun.altitudeDeg),
     color: skyPalette(input.frame.sun.altitudeDeg).sunCore,
   };
 }
@@ -153,6 +155,7 @@ export function sceneMoon(input: CoreInput): SceneMoon {
     illuminatedFraction: frame.moon.illuminatedFraction,
     brightLimbRad: frame.moon.brightLimbRad,
     waxing: frame.moon.waxing,
+    night: nightStrength(frame.sun.altitudeDeg),
     orbit: FACE.moonOrbit,
     upArc,
   };
@@ -172,5 +175,6 @@ export function sceneMarks(input: CoreInput): SceneMarks {
   return {
     nowHours: localHoursOfDay(input.request.nowUnixMillis),
     travelled: isTravelled(input.request),
+    night: nightStrength(input.frame.sun.altitudeDeg),
   };
 }

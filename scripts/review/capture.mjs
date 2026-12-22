@@ -71,6 +71,9 @@ export async function capture(url, output) {
         });
         const response = await page.goto(target.href, { waitUntil: 'networkidle' });
         assert(response?.ok(), 'Preview page did not load');
+        // The app opens on its front door (DEC-080); the instrument is under Clock.
+        await page.locator('#home').waitFor({ state: 'visible' });
+        await page.locator('#bar [data-go="day4"]').click();
         await page.locator('#tonight-list .lrow').nth(1).waitFor({ state: 'visible' });
         await settle(page);
         const beforeCanvas = await page.locator('canvas').evaluateAll((nodes) => nodes.map((node) => node.toDataURL()));
@@ -103,7 +106,8 @@ export async function capture(url, output) {
           await row.click();
           assert.equal(await page.evaluate(() => localStorage.getItem('day4.lit')), planet);
         } else if (state === 'planets') {
-          await page.getByRole('tab', { name: 'Planets', exact: true }).click();
+          await page.locator('#bar [data-go="planets"]').click();
+          await page.locator('#pg-all').click();
           await page.locator('#view-planets').waitFor({ state: 'visible' });
           // Choose the second planet row so the chosen state is in the picture.
           const row = page.locator('#planets-list button[data-planet]').nth(1);
@@ -127,7 +131,8 @@ export async function capture(url, output) {
               && (credit.rel || '').includes('noopener') && credit.target === '_blank');
           }), 'Reference photo caption or NASA credit missing or dishonest');
         } else if (state === 'constellations') {
-          await page.getByRole('tab', { name: 'Constellations', exact: true }).click();
+          await page.locator('#bar [data-go="stars"]').click();
+          await page.locator('#pg-all').click();
           await page.locator('#view-constellations').waitFor({ state: 'visible' });
           // The view opens on a constellation that is up; wait for its chart to load.
           await page.waitForFunction(() => document.getElementById('chart-load')?.textContent === '');
@@ -249,6 +254,13 @@ export async function capture(url, output) {
             return box.height > 0 && box.top >= 0 && box.bottom <= window.innerHeight;
           }).length);
           assert(rows >= LEDGER_ROWS_IN_FRAME, `${viewport.name}-${state}: the expanded TONIGHT ledger is not in the frame (${rows} whole rows)`);
+        }
+        // The loaded frame is what a visitor meets: back to the front door.
+        if (state === 'loaded') {
+          await page.locator('#bar [data-go="home"]').click();
+          await page.locator('#home-title').waitFor({ state: 'visible' });
+          await settle(page);
+          await page.waitForTimeout(600);
         }
         const file = `${viewport.name}-${state}.png`;
         await page.screenshot({ path: resolve(output, file), scale: 'css', fullPage: false, animations: 'disabled' });

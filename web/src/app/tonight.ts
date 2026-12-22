@@ -39,6 +39,12 @@ const MAX_STOPS = 3;
 /** Above this sun altitude only the brighter stars have come out. */
 const FULLY_DARK_DEG = -12;
 
+/** Told by one bright star, so out at first dark. A shape waits for its fainter
+ * stars, and nobody should be sent to look for the Dipper before it is there. */
+const FIRST_OUT: ReadonlySet<string> = new Set([
+  "Canis Major", "Lyra", "Aquila", "Boötes", "Auriga", "Centaurus", "Carina", "Eridanus",
+]);
+
 export { heightWords };
 
 export function whereWords(d: SkyDirection): string {
@@ -128,8 +134,10 @@ function candidates(viewAt: number, station: Station, moonFraction: number, dusk
   if (moonFraction >= THIN_MOON) offer(moon, moonAt, 30, () => setWithinDay("Moon", viewAt, lat, lon));
 
   for (const name of ["Venus", "Jupiter", "Mars", "Saturn", "Mercury"] as const) {
-    const ease = planetEase(name, magnitude(name, viewAt));
-    if (ease === null) continue;
+    const mag = magnitude(name, viewAt), easy = planetEase(name, mag);
+    if (easy === null) continue;
+    // A dim Mars comes out after the bright stars do.
+    const ease = easy - (duskOnly && mag > 0.2 ? 8 : 0);
     const target: SkyTarget = { kind: "planet", name };
     offer(target, locate(target, viewAt, station), ease, () => setWithinDay(name, viewAt, lat, lon));
   }
@@ -147,7 +155,8 @@ function candidates(viewAt: number, station: Station, moonFraction: number, dusk
     const inGlare = moonlit && separationDeg(direction, moonAt) < 15;
     if (inGlare && words.faint) continue;
     const washed = words.faint && (duskOnly || moonlit) ? 3 : 0;
-    offer(target, direction, words.ease - washed - (inGlare ? 4 : 0), () => {
+    const early = duskOnly && !FIRST_OUT.has(name) ? 6 : 0;
+    offer(target, direction, words.ease - washed - early - (inGlare ? 4 : 0), () => {
       const wait = skyEntry(c, lst, lat).untilMillis;
       return wait === null ? null : viewAt + wait;
     });

@@ -19,13 +19,13 @@ const dallas = (iso: string): TonightPlan => see(iso, 32.78, -96.8, "America/Chi
 const titles = (p: TonightPlan): string[] => p.stops.map((s) => s.title);
 
 describe("Dallas, 21 December 2026", () => {
-  it("at noon waits for first dark and words everything for it", () => {
+  it("at noon waits for first dark, brightest out first, and words everything for it", () => {
     const p = dallas("2026-12-21T18:00");
     expect(p.state).toBe("waiting");
     expect(p.viewAt).toBe(utc("2026-12-21T23:56"));
     expect(p.line).toBe("Dark enough from 5:56 pm.");
     expect(p.headline).toBe("After dark, look east for the Moon.");
-    expect(titles(p)).toEqual(["The Moon", "Saturn", "Vega"]);
+    expect(titles(p)).toEqual(["The Moon", "Vega", "Saturn"]);
     expect(p.sign.title).toBe("Winter solstice");
   });
   it("at 8 pm says go look", () => {
@@ -56,9 +56,11 @@ describe("other skies", () => {
     expect(p.headline).toBe("Look east for Venus. It is up until daybreak.");
     expect(p.line).toBe("Go soon. Daylight is on its way.");
   });
-  it("Sydney's evening finds Orion in the east", () => {
-    const p = see("2026-12-22T10:00", -33.87, 151.2, "Australia/Sydney");
-    expect(p.stops.find((s) => s.title === "Orion")?.where).toMatch(/^Look east/);
+  it("Sydney's evening waits for Orion, then finds it in the east", () => {
+    // At first dusk Canopus is out and Orion's belt is not; two hours on it is.
+    expect(titles(see("2026-12-22T09:00", -33.87, 151.2, "Australia/Sydney"))[0]).not.toBe("Orion");
+    const p = see("2026-12-22T10:30", -33.87, 151.2, "Australia/Sydney");
+    expect(p.stops.find((s) => s.title === "Orion")?.where).toMatch(/^Look (north)?east/);
   });
   it("Sydney in late October: no Orion while Betelgeuse, which the words name, is still down", () => {
     const p = see("2026-10-28T11:17", -33.87, 151.2, "Australia/Sydney");

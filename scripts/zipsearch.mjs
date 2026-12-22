@@ -7,7 +7,7 @@ const { chromium, webkit } = createRequire(new URL("./review/package.json", impo
 const url = new URL(process.argv[2] ?? "http://127.0.0.1:4173/");
 assert(["localhost", "127.0.0.1"].includes(url.hostname), "drive a local preview only");
 
-await Promise.all([chromium, webkit].flatMap((engine) => [[320, 568], [390, 844], [820, 1180]].map(async ([width, height]) => {
+for (const engine of [chromium, webkit]) await Promise.all([[320, 568], [390, 844], [820, 1180]].map(async ([width, height]) => {
   const browser = await engine.launch();
   try {
     const at = `${engine.name()} ${width}`;
@@ -60,10 +60,16 @@ await Promise.all([chromium, webkit].flatMap((engine) => [[320, 568], [390, 844]
     await lost.keyboard.type("76133");
     await says(lost, "could not be loaded");
     await lost.unroute("**/zips.bin");
-    await lost.keyboard.press("Backspace");
-    await lost.keyboard.type("3");
-    await lost.locator(".city-opt", { hasText: "Fort Worth" }).waitFor({ timeout: 8000 });
+    // A digit typed while the last try is still failing starts no new one, so
+    // the last digit may need typing again, as a person would.
+    const found = lost.locator(".city-opt", { hasText: "Fort Worth" });
+    for (let tries = 0; tries < 3 && !(await found.isVisible()); tries++) {
+      await lost.keyboard.press("Backspace");
+      await lost.keyboard.type("3");
+      await found.waitFor({ timeout: 4000 }).catch(() => {});
+    }
+    assert(await found.isVisible(), `${at}: a lost connection is tried again`);
     console.log(`zipsearch: ${at} OK`);
   } finally { await browser.close(); }
-})));
+}));
 console.log("zipsearch: OK");

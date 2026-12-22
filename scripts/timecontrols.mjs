@@ -36,6 +36,7 @@ const VIEWPORTS = [
   // the height-bound dial gives up nothing for them.
   { name: "tablet-wide", width: 1180, height: 820, stacked: false },
 ];
+const UNITS = ["Second", "Minute", "Hour", "Day", "Moon phase", "Month", "Year"];
 const DIAL_FLOOR = 320;
 const THUMB = 44;
 /** iOS Safari zooms the page on focusing a field set smaller than this. */
@@ -52,7 +53,12 @@ const shot = async (page, file) => {
 const text = (page, sel) => page.locator(sel).evaluate((el) => el.textContent.trim());
 const when = (page) => text(page, "#when");
 const moved = (page) => page.locator("#when").evaluate((el) => el.classList.contains("shifted"));
-const step = (page, name) => page.getByRole("button", { name, exact: true }).click();
+/** One stepper with a unit picker (DEC-073): choose the unit the name ends in, then press. */
+const step = async (page, name) => {
+  const unit = name.split(" ").at(-1);
+  if (await page.locator("#step-unit").inputValue() !== unit) await page.locator("#step-unit").selectOption(unit);
+  await page.getByRole("button", { name, exact: true }).click();
+};
 /** The field's value to the second: a browser hands a whole minute back
  *  without its ":00", which is the same instant. */
 const toSecond = (value) => (/T\d{2}:\d{2}$/.test(value) ? `${value}:00` : value);
@@ -185,8 +191,10 @@ try {
     say(`moon ${bays.phase.text} ${bays.moonRise.text} ${bays.moonSet.text} — in the sun's ${bays.sunRise.size} and ${bays.sunSet.size}`);
 
     /* ————— 2a. the second and the minute, on the rail ————— */
-    const cells = await page.locator(".cell span").allTextContents();
-    assert.deepEqual(cells, ["SEC", "MIN", "HOUR", "DAY", "PHASE", "MONTH"], `${vp.name}: the rail's units`);
+    const units = await page.locator("#step-unit option").allTextContents();
+    assert.deepEqual(units, UNITS, `${vp.name}: the picker's units`);
+    assert.equal(await page.locator("#step-unit").inputValue(), "hour", `${vp.name}: the picker opens on the hour`);
+    assert.equal(await page.locator("#steppers button").count(), 2, `${vp.name}: one arrow each way`);
     await step(page, "Forward one minute");
     assert.equal(await when(page), "Wed Sep 2 · 7:01:00 pm", `${vp.name}: one minute forward`);
     assert.equal(await moved(page), true, `${vp.name}: a moved clock is not marked`);

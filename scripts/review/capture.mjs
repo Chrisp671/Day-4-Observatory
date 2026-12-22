@@ -79,6 +79,7 @@ export async function capture(url, output) {
             'The captured Moon needs a spoken orientation (DEC-066)');
         }
         if (state === 'month') {
+          await page.locator('#step-unit').selectOption('month');
           await page.getByRole('button', { name: 'Forward one month', exact: true }).click();
           await page.waitForFunction(() => document.querySelector('#when')?.textContent?.includes('Oct '));
           await page.locator('#station').click();
@@ -176,7 +177,8 @@ export async function capture(url, output) {
           await page.locator('#city-in').fill('DFW');
           await page.locator('#city-opt-0 .d').waitFor();
           assert.match(await page.locator('#city-opt-0').innerText(), /Dallas/i);
-          await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+          // The page scrolls now (DEC-073): opening the editor must itself have
+          // brought the search and its results on screen.
           await settle(page);
           const dial = await page.locator('#sky').boundingBox();
           assert(dial && dial.width >= 320, 'tablet dial must retain its 320px floor during city search');
@@ -189,8 +191,9 @@ export async function capture(url, output) {
           await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
           await settle(page);
           const rail = await page.locator('.rail-acts').boundingBox();
-          const lastStep = await page.locator('.cell').last().boundingBox();
-          assert(rail.y >= lastStep.y + lastStep.height - 1, 'Tablet clock actions crowd the step labels');
+          const stepper = await page.locator('#steppers').boundingBox();
+          assert(rail.y >= stepper.y + stepper.height - 1 || rail.x >= stepper.x + stepper.width - 1,
+            'Tablet clock actions crowd the stepper');
           await page.locator('#sky').click();
           await page.locator('#earth-dialog').waitFor({ state: 'visible' });
           await page.locator('#earth-lat').press('Home');
@@ -223,8 +226,10 @@ export async function capture(url, output) {
           await page.locator('#observing').waitFor({ state: 'hidden' });
           await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
           await settle(page);
-          assert(await page.evaluate(() => Math.max(document.body.scrollHeight,
-            document.documentElement.scrollHeight) <= innerHeight), 'resting tablet must fit');
+          // DEC-073's larger type puts the TONIGHT ledger below the fold; the
+          // dial and every clock action still stand on arrival (DEC-070).
+          const resting = await page.locator('#sky').boundingBox();
+          assert(resting && resting.y >= 0 && resting.width >= 435, 'resting tablet must show a full-size dial');
           const actions = await page.locator('.rail-acts').boundingBox();
           assert(actions && actions.y >= 0 && actions.y + actions.height <= viewport.height,
             'tablet evidence must show the complete clock actions');

@@ -17,8 +17,10 @@ for (const engine of [chromium, webkit]) {
       const sky = await el("#sky").boundingBox();
       const rail = await el(".rail").boundingBox();
       if (engine === chromium) await page.screenshot({ path: "web/.shots/layout-" + width + ".png" });
-      assert(await el(".cell").evaluateAll(cells => cells.length === 6 &&
-        cells.every(cell => cell.getBoundingClientRect().width >= 88)), "each arrow needs half a 88px cell");
+      // One stepper with a unit picker (DEC-073): its two arrows and the picker are full thumb targets.
+      assert(await el("#steppers button, #step-unit").evaluateAll(parts => parts.length === 3 &&
+        parts.every(part => { const r = part.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; })),
+        "both arrows and the unit picker need 44px");
       assert(sky.width >= 320, width + "px layout collapsed the dial to " + sky.width + "px");
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       if (width >= 1024) {
@@ -40,6 +42,7 @@ for (const engine of [chromium, webkit]) {
         assert(sky.y + sky.height <= rail.y, "portrait controls overlap dial");
       }
       const before = await el("#when").textContent();
+      await page.locator("#step-unit").selectOption("month");
       await page.getByRole("button", { name: "Forward one month", exact: true }).tap();
       assert.notEqual(await el("#when").textContent(), before);
       console.log(engine.name(), width, "layout passed");

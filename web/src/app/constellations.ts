@@ -170,7 +170,7 @@ export interface SkyEntry {
   readonly status: SkyStatus;
   /**
    * Milliseconds until it rises (`status: "down"`) or sets (`status: "up"`);
-   * null when it never rises or never sets from this location.
+   * null when it never rises or never sets from this station.
    */
   readonly untilMillis: number | null;
 }

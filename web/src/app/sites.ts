@@ -54,7 +54,7 @@ export function openSites(store: Pick<Storage, "getItem" | "setItem">, message =
     try {
       if (store.getItem(KEY) !== raw) return openSites(store, "Sites changed in another tab. Try again.");
       const encoded = JSON.stringify(next);
-      if (!decode(encoded)) return openSites(store, "Invalid site. Check the location and try again.");
+      if (!decode(encoded)) return openSites(store, "Invalid site. Check the station and try again.");
       store.setItem(KEY, encoded);
       if (store.getItem(KEY) !== encoded) return openSites(store, "Could not confirm changes on this device.");
       return openSites(store, success);
@@ -76,7 +76,7 @@ export function openSites(store: Pick<Storage, "getItem" | "setItem">, message =
     },
     remove(site) {
       if (!sites.includes(site)) return book;
-      return update(sites.filter((s) => s !== site), "Site removed. The active location is unchanged.");
+      return update(sites.filter((s) => s !== site), "Site removed. The active station is unchanged.");
     },
   };
   return book;

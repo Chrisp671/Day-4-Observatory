@@ -81,7 +81,7 @@ export function transcript(s: TranscriptState): string {
         : "The sun is down and the sky is dark.";
   const light =
     s.riseHHMM === null || s.setHHMM === null
-      ? "There is no sunrise or sunset at this location today."
+      ? "There is no sunrise or sunset at this station today."
       : `Sunrise at ${s.riseHHMM}, sunset at ${s.setHHMM}.`;
   const directions = ["right", "lower right", "down", "lower left", "left", "upper left", "up", "upper right"];
   const limb = s.limbRad === undefined ? "" :

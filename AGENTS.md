@@ -115,6 +115,8 @@ Browser drivers for layout, keyboard and rendering work, after
 `node scripts/modes.mjs|planets.mjs|constellations.mjs|freeze.mjs|trouble.mjs|timecontrols.mjs <url>`
 (`timecontrols.mjs` drives the steppers, the SET TIME entry and the sun drag with real
 touch points, a resting second finger included — REQ-017).
+The words on the dial have `dial-words.mjs`, which checks the painted ink against
+the boxes in `ui/labels.ts`, with the web font and without it (DEC-075).
 Phone touch behaviour has three more: `touch.mjs` (44 px hit boxes, rapid
 stepping), and `zoom.mjs` plus the independently written `zoom-spec.mjs`
 (no point on screen may allow double-tap zoom; desktop browsers cannot

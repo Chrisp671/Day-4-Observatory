@@ -30,9 +30,10 @@ export function drawAxis(
   R: number,
   dpr: number,
   light: SceneLight,
+  dialRotation = 0,
 ): void {
   const strength = light.axis;
-  const { head, foot, arm, armY } = crossStrokes(R, dpr);
+  const { head, foot, arm, armY } = crossStrokes(R, dpr, dialRotation !== 0);
   ctx.save();
   ctx.lineCap = "butt";
   ctx.shadowColor = `rgba(247,222,147,${0.8 * strength})`;

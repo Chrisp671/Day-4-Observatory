@@ -3,8 +3,8 @@
  * scripts/touch.mjs, which measures computed sizes, hit boxes and clipping at
  * 320, 360, 390, 430 and 820. This half is fast and fails by selector.
  *
- * Falsifiable by construction: a font-size under 11px anywhere in index.html,
- * a content size under 12px, an ellipsis, or the station fields' old
+ * Falsifiable by construction: a size under 14px anywhere in index.html, in
+ * `font-size` or the `font` shorthand, a content size under 16px, an ellipsis, or the station fields' old
  * `outline:none` all fail here, each naming what it found.
  */
 import { describe, expect, it } from "vitest";
@@ -48,16 +48,22 @@ function fontSizes(): { selector: string; value: string }[] {
     for (const d of (m[2] as string).matchAll(/font-size\s*:\s*([^;]+)/g)) {
       out.push({ selector, value: (d[1] as string).trim() });
     }
+    // The shorthand hides a size just as well: "font:700 12px/46px var(--caps)".
+    for (const d of (m[2] as string).matchAll(/font\s*:\s*([^;]+)/g)) {
+      const px = /(?:^|\s)([\d.]+px)/.exec(d[1] as string);
+      if (px !== null) out.push({ selector, value: px[1] as string });
+    }
   }
   return out;
 }
 
 describe("the floors themselves", () => {
-  it("are the numbers DEC-053 records", () => {
-    expect(TEXT_FLOOR_PX).toBe(11);
-    expect(CONTENT_FLOOR_PX).toBe(12);
-    expect(NUMERAL_FLOOR_PX).toBe(12);
-    expect(COMPASS_PX).toBeGreaterThanOrEqual(CONTENT_FLOOR_PX);
+  it("are the numbers DEC-073 records", () => {
+    expect(TEXT_FLOOR_PX).toBe(14);
+    expect(CONTENT_FLOOR_PX).toBe(16);
+    // The canvases keep DEC-053's floor of their own.
+    expect(NUMERAL_FLOOR_PX).toBeGreaterThanOrEqual(12);
+    expect(COMPASS_PX).toBeGreaterThanOrEqual(12);
     expect(TARGET_PX).toBe(44);
     expect(TARGET_FLOOR_PX).toBe(24);
   });
@@ -103,7 +109,6 @@ describe("nothing is cut off, and focus is visible (DEC-053)", () => {
   });
 
   it("lets the moon's phase break at its space: no nowrap on the key or the phase (DEC-059)", () => {
-    // "waxing crescent" is 108px at 12px and a 320px phone's moon bay has 96.
     const rules = [...css().matchAll(/\.bay \.k(?: \.phase)?\s*\{([^}]*)\}/g)];
     expect(rules.length).toBeGreaterThanOrEqual(2);
     for (const f of rules) {
@@ -249,16 +254,20 @@ describe("the rail's controls look pressable and show a press (DEC-053, DEC-057)
   };
 
   it("draws each stepper arrow as a bright glyph in a keyed chip, not a dim 14px mark", () => {
-    const arrow = exact(".cell button");
+    const arrow = exact(".stepper button");
     expect(arrow).toMatch(/color\s*:\s*var\(--ink-hi\)/);
     expect(arrow).toMatch(/border\s*:\s*1px solid var\(--hair\)/);
     expect(parseFloat(/font-size\s*:\s*([\d.]+)px/.exec(arrow)?.[1] ?? "0")).toBeGreaterThanOrEqual(16);
+    // One pair of arrows, so each can be a full 48px and more (DEC-073).
+    for (const side of ["min-width", "min-height"]) {
+      expect(parseFloat(new RegExp(`${side}\\s*:\\s*([\\d.]+)px`).exec(arrow)?.[1] ?? "0"), side).toBeGreaterThanOrEqual(48);
+    }
   });
 
   it("gives every rail control a pressed state, in colour alone", () => {
     const active = rules().filter(([s]) => s.includes(":active"));
     const selectors = active.map(([s]) => s).join(" , ");
-    for (const control of [".cell button", ".jump", "#now", "#freeze", "#time-toggle", "#observing-toggle"]) {
+    for (const control of [".stepper button", ".jump", "#now", "#freeze", "#time-toggle", "#observing-toggle"]) {
       expect(selectors, `${control} has no :active rule`).toContain(control);
     }
     // Nothing grows, shrinks or slides under a finger, with or without reduced
@@ -277,15 +286,14 @@ describe("the rail's controls look pressable and show a press (DEC-053, DEC-057)
     expect(/<button[^>]*id="set"/.test(indexHtml)).toBe(true);
     const chip = exact(".jump");
     expect(chip).toMatch(/border\s*:\s*1px solid var\(--hair\)/);
-    // The sun's lines share a bay row with the moon's three: 32px, named in
-    // touch.mjs FLOORS; a planet's three are full thumb targets.
-    expect(exact(".bay .jump")).toMatch(/min-height\s*:\s*32px/);
+    // Sun, Moon and planets alike are full thumb targets (DEC-073).
+    expect(exact(".bay .jump")).toMatch(/min-height\s*:\s*44px/);
     expect(exact(".ptimes .jump")).toMatch(/min-height\s*:\s*44px/);
     expect(exact(".ptimes .jump")).toMatch(/min-width\s*:\s*44px/);
   });
 
-  it("says why a planet's jump went nowhere in the detail's own 15px serif, and takes no room otherwise", () => {
-    expect(exact(".jumpnote")).toMatch(/font-size\s*:\s*15px/);
+  it("says why a planet's jump went nowhere in the detail's own serif, and takes no room otherwise", () => {
+    expect(exact(".jumpnote")).toMatch(/font-family\s*:\s*var\(--serif\)/);
     expect(exact(".jumpnote[hidden]")).toMatch(/display\s*:\s*none/);
   });
 
@@ -293,6 +301,39 @@ describe("the rail's controls look pressable and show a press (DEC-053, DEC-057)
     const focus = rules().filter(([s]) => s.includes(":focus-visible")).map(([s]) => s).join(" , ");
     for (const control of ["#now", "#freeze", "#time-toggle", "#observing-toggle"]) expect(focus).toContain(control);
     expect(exact(":is(#now,#freeze,#time-toggle,#observing-toggle):focus-visible")).toMatch(/outline-offset\s*:\s*-\d/);
+  });
+});
+
+describe("the top of the page and TOOLS (DEC-073)", () => {
+  const order = (...marks: string[]): number[] => marks.map((m) => {
+    const i = indexHtml.indexOf(m);
+    expect(i, `${m} is missing`).toBeGreaterThan(0);
+    return i;
+  });
+  const ascending = (xs: number[]): void => expect(xs).toEqual([...xs].sort((a, b) => a - b));
+
+  it("reads seal, Word, countdown, views, guess, invitation, dial", () => {
+    ascending(order('class="brand"', 'id="verse-text"', 'id="verse-ref"', 'class="hero"', 'id="modes"',
+      'id="guess"', 'id="invite"', 'id="tonight-begin"', 'id="stage"', 'id="darkened-open"'));
+  });
+  it("puts a location failure beside the question, as a status a reader hears", () => {
+    const box = /<section class="guess"[\s\S]*?<\/section>/.exec(indexHtml)?.[0] ?? "";
+    expect(box).toContain("Use my location");
+    expect(box).toContain("Choose a city");
+    expect(box).toMatch(/id="guess-status" role="status"/);
+  });
+  it("groups TOOLS under Jump to, Explore and Settings, each control in its place", () => {
+    ascending(order(">Jump to</h2>", 'id="sun-peak"', 'id="moon-peak"', 'id="prev-year"', 'id="play"',
+      ">Explore</h2>", 'id="keepsake-open"', 'id="orbit-open"', 'id="earth-open"', 'id="gauges"',
+      ">Settings</h2>", 'id="midnight"', 'id="awake"'));
+  });
+  it("quotes Mark 15:33 whole and marks it ESV", () => {
+    expect(indexHtml).toContain("And when the sixth hour had come, there was darkness over the whole land until the ninth hour.");
+    expect(indexHtml).toContain("Mark 15:33 &middot; ESV");
+  });
+  it("keeps the full Word on Stargazer and hides it only where a view is named", () => {
+    expect(css()).toMatch(/html:is\(\[data-mode="constellations"\],\[data-mode="planets"\]\) :is\(\.masthead,\.hero\)\{display:none\}/);
+    expect(css()).not.toMatch(/(^|\})\s*\.(masthead|verse)\s*\{[^}]*display\s*:\s*none/);
   });
 });
 

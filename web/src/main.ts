@@ -9,12 +9,22 @@
  * offset, the lit ring, the mode, and whether the first-visit hint has done
  * its job. Nothing else is remembered.
  */
+import "./styles/experience.css";
+import "./styles/keepsake.css";
 import { readView, shareFragment } from "./app/share";
 import { midnightUp } from "./app/playback";
 import { scene, type Scene } from "./app/scene";
 import { bind, type Shell, type Stage } from "./app/shell";
 import { loadStation, saveStation, type Station } from "./app/location";
-import { cityIndex, cityLabel, placeName, type City, type CityIndex } from "./app/cities";
+import {
+  deviceZone, guessStation, guessWords, locateFailure, LOCATING_WORDS, planKey, refineGuess,
+} from "./app/firstsky";
+import { deviceOffsetHours } from "./app/clockzone";
+import { darkenedWords, openingChart } from "./app/scene-plinth";
+import { tonightPlan } from "./app/tonight";
+import { mountExperience } from "./app/experience";
+import { mountKeepsake } from "./app/keepsake";
+import { cityIndex, cityLabel, coordinateName, placeName, type City, type CityIndex } from "./app/cities";
 import { loadCities } from "./app/citydata";
 import { useZone, zoneShortName } from "./engine/civil";
 import { loadMode, saveMode, type Mode } from "./app/mode";
@@ -52,7 +62,11 @@ const invalidLink = !shared && location.hash.startsWith("#sky=");
 if (location.hash.startsWith("#sky=")) {
   try { history.replaceState(null, "", location.pathname + location.search); } catch { /* Restricted history. */ }
 }
-let station: Station = shared?.station ?? loadStation();
+// A station the viewer chose always wins; with none, the first sky is a guess
+// from the device's time zone, labelled as one and never saved (DEC-073).
+const chosen = shared?.station ?? loadStation();
+let station: Station = chosen ?? guessStation(deviceZone(), deviceOffsetHours(Date.now()));
+let guessed = chosen === null;
 // Every local reading is on the station's clock: a picked city's, or the device's (DEC-060).
 useZone(station.tz);
 
@@ -68,17 +82,23 @@ let stationName: string | undefined;
 function nameStation(): void {
   stationName = station.city !== undefined
     ? station.city.split(",")[0]?.trim()
-    : cities === null ? undefined : placeName(cities, station.lat, station.lon).text;
+    // A guess without a city is a line on the map: naming a town would overclaim.
+    : cities === null || guessed ? undefined : placeName(cities, station.lat, station.lon).text;
 }
+/** The short name the page is using for the station. */
+const shownName = (): string => stationName ?? coordinateName(station.lat, station.lon);
+const sayGuess = (): void => shell.showGuess(guessed ? guessWords(shownName()) : null);
 /** A new station: remembered, its clock in use, its name worked out. */
 let stationRevision = 0;
 // Repeated previews share one return point. Live clocks resume their
 // original offset, while held clocks return to the exact pinned instant.
-let previewOrigin: { station: Station; offsetMillis: number; frozenAt: number | null } | null = null;
+let previewOrigin: { station: Station; guessed: boolean; offsetMillis: number; frozenAt: number | null } | null = null;
 function moveStation(next: Station, action: "preview" | "restore" | "keep" = "keep"): void {
   const preview = action === "preview";
-  if (preview) previewOrigin ??= { station, offsetMillis, frozenAt };
-  else previewOrigin = null;
+  if (preview) previewOrigin ??= { station, guessed, offsetMillis, frozenAt };
+  // Reverting a preview goes back to the guess it left; anything else is a choice.
+  guessed = action === "restore" && previewOrigin?.guessed === true;
+  if (!preview) previewOrigin = null;
   shell.showPreview(preview);
   stationRevision++;
   station = next;
@@ -87,6 +107,8 @@ function moveStation(next: Station, action: "preview" | "restore" | "keep" = "ke
   nameStation();
   shell.showStation(station);
   shell.stationStatus("");
+  sayGuess();
+  openChart();
   tick();
 }
 /** Time-travel offset: displayed time = real now + offset. 0 = live. */
@@ -129,9 +151,11 @@ if (shared) {
   if (mode !== "constellations") lit = shared.target;
 }
 
-/** The constellation chosen in the Constellations view; the first one up
- * when the view is first opened. Its chart is fetched only then. */
+/** The constellation chosen in the Constellations view. Until the viewer picks
+ * one it is the page's own choice, high and well known (DEC-073). Its chart
+ * is fetched only when the view is open. */
 let chart: string | null = null;
+let chartPicked = false;
 const charts = chartLoader("charts/");
 let chartData: Chart | null = null;
 let chartDataFor: string | null = null;
@@ -257,6 +281,12 @@ const shell = bind(document, {
     ...(area ? { station } : {}),
   }),
   sharedArea: shared ? (shared.station ? "approximate" : "own") : invalidLink ? "invalid" : null,
+  onBegin: () => experience.open(),
+  onKeepsake: () => keepsake.open(),
+  darkened: () => {
+    const s = currentScene();
+    return darkenedWords(s.band.passion, shownName(), s.marks.travelled);
+  },
   onReport: () => {
     shell.showReport(composeReport(troubles.all(), troubleEnv()));
   },
@@ -301,12 +331,18 @@ const shell = bind(document, {
     moveStation({ lat: c.lat, lon: c.lon, tz: c.tz, city: cityLabel(c) });
   },
   onLocate: () => {
+    // Said in both places: in the editor, and beside the question at the top
+    // of the page, which is the one most first visitors asked from (DEC-073).
+    const say = (words: string): void => {
+      shell.stationStatus(words);
+      shell.guessStatus(guessed ? words : "");
+    };
     if (!("geolocation" in navigator)) {
-      shell.stationStatus("geolocation unavailable — enter coordinates");
+      say(locateFailure(null));
       return;
     }
     shell.setLocating(true);
-    shell.stationStatus("locating…");
+    say(LOCATING_WORDS);
     const revision = ++stationRevision;
     navigator.geolocation.getCurrentPosition(
       (pos) => {
@@ -314,10 +350,10 @@ const shell = bind(document, {
         // A located spot keeps the device's clock: it is where the device is.
         moveStation({ lat: pos.coords.latitude, lon: pos.coords.longitude });
       },
-      () => {
+      (failure) => {
         if (revision !== stationRevision) return;
         shell.setLocating(false);
-        shell.stationStatus("location unavailable — enter coordinates");
+        say(locateFailure(failure.code));
       },
       { timeout: 15000 },
     );
@@ -354,18 +390,63 @@ const shell = bind(document, {
     shell.showMode(mode);
     // Day 4's stage may have just come back into the layout: refit before painting.
     stage = shell.fit();
-    if (mode === "constellations" && chart === null) {
-      // Open on something: the first constellation that is up right now.
-      const up = currentScene().tonight.programme[1]?.rows[0];
-      if (up !== undefined) chooseChart(up.name);
-    }
+    openChart();
     tick();
   },
   onChart: (name: string) => {
+    chartPicked = true;
     chooseChart(name);
     tick();
   },
 }, midnight);
+
+/* ————— begin tonight, and the sky on a special day (DEC-073, SEAM-004) ————— */
+const displayedAt = (): number => clockAt(Date.now(), offsetMillis, frozenAt).displayedUnixMillis;
+const experience = mountExperience(document, {
+  at: displayedAt,
+  live: () => frozenAt === null && offsetMillis === 0,
+  station: () => station,
+  placeName: shownName,
+  guessed: () => guessed,
+  chooseLocation: () => shell.chooseLocation(),
+});
+const keepsake = mountKeepsake(document, {
+  station: () => station,
+  placeName: shownName,
+  searchCities: (query) => (cities?.search(query, 6) ?? []).map((c) => ({
+    label: cityLabel(c),
+    station: { lat: c.lat, lon: c.lon, tz: c.tz, city: cityLabel(c) },
+  })),
+});
+
+/** The invitation is a search over the night, so it is made once a minute at
+ * most, and a drag or a held arrow waits until the hand is still. */
+let invitedFor = "";
+let inviting: number | undefined;
+function invite(): void {
+  invitedFor = planKey(displayedAt(), station);
+  const plan = tonightPlan(displayedAt(), station);
+  shell.showInvitation(plan.headline, plan.sign.title);
+}
+function refreshInvitation(): void {
+  const key = planKey(displayedAt(), station);
+  if (mode !== "day4" || key === invitedFor) return;
+  window.clearTimeout(inviting);
+  // A new place is answered at once: its words must not name the old sky.
+  const place = (k: string): string => k.slice(k.indexOf("|"));
+  if (place(key) !== place(invitedFor)) {
+    invite();
+    return;
+  }
+  inviting = window.setTimeout(invite, 300);
+}
+
+/** Open on something high and staying, until the viewer picks for themselves. */
+function openChart(): void {
+  if (mode !== "constellations" || chartPicked) return;
+  const name = openingChart(displayedAt(), station);
+  if (name !== null) chooseChart(name);
+}
 
 /** Choose a constellation and fetch its chart if it is not already here. */
 function chooseChart(name: string): void {
@@ -418,13 +499,13 @@ function paint(s: Scene): void {
   drawDial(ctx, R, dpr, s.band, midnight);
   drawPassionHours(ctx, R, dpr, s.band, dialRotation);
   ctx.rotate(-dialRotation);
-  drawWell(ctx, R);
+  drawWell(ctx, R, s.light);
   drawAxis(ctx, R, dpr, s.light);
   drawEarth(ctx, R, dpr, s.earth, dialRotation);
   ctx.rotate(dialRotation);
   drawRete(ctx, R, dpr, s.rete);
   drawMoon(ctx, R, dpr, s.moon, dialRotation);
-  drawSun(ctx, R, dpr, s.sun);
+  drawSun(ctx, R, dpr, s.sun, s.moon, dialRotation);
   drawFiducial(ctx, R, dpr, s.marks);
 }
 
@@ -461,6 +542,7 @@ function tick(): void {
   paint(s);
   paintChart();
   shell.paint(s);
+  refreshInvitation();
 }
 
 /* ————— boot ————— */
@@ -468,10 +550,12 @@ shell.showStation(station);
 shell.showHint(!hinted);
 shell.showFrozen(frozenAt !== null);
 nameStation();
-if (mode === "constellations") {
-  const first = shared?.target ?? currentScene().tonight.programme[1]?.rows[0]?.name;
-  if (first) chooseChart(first);
+sayGuess();
+if (mode === "constellations" && shared?.target) {
+  chartPicked = true;
+  chooseChart(shared.target);
 }
+openChart();
 tick();
 void loadCities().then((list) => {
   // No list: the file did not arrive (the app was opened, then the network
@@ -479,7 +563,17 @@ void loadCities().then((list) => {
   // still set it; nothing is broken.
   if (list === null) return;
   cities = cityIndex(list);
+  // A zone the small table lacks is guessed again, by its largest city. Not
+  // while the viewer is in the editor: that would close it under their hands.
+  const better = guessed && !shell.isChoosing() ? refineGuess(station, deviceZone(), cities) : null;
+  if (better !== null) {
+    station = better;
+    useZone(station.tz);
+    shell.showStation(station);
+    openChart();
+  }
   nameStation();
+  sayGuess();
   tick();
 });
 // The heavens move slowly; for those who ask for reduced motion, the

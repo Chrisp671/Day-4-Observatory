@@ -25,12 +25,10 @@
       --gild:linear-gradient(90deg,transparent,#D9A62B 22%,#F7DE93 50%,#D9A62B 78%,transparent);
     }
     *{box-sizing:border-box;margin:0;padding:0}
-    /* ————— the legibility floors (DEC-053): do what is best for someone who is 60 —————
-       No visible text under 11px; readouts and content (times, names, rows,
-       detail text) under 12px; the dial's numerals under 12px on a 390px phone
-       (ui/dial.ts). Targets 44px wherever the layout allows and never under
-       24px; the ones that cannot reach 44 are named in scripts/touch.mjs with
-       their reason. Nothing may be cut off with an ellipsis or clipped at 320,
+    /* ————— the legibility floors (DEC-053, raised by DEC-073): do what is best for someone who is 60 —————
+       No label under 14px; readouts and content (times, names, rows, detail
+       text) no smaller than 16px; the dial's numerals have their own floor
+       (ui/dial.ts). Targets 44px. Nothing may be cut off with an ellipsis or clipped at 320,
        360, 390, 430 or 820: a readout that wraps is a readout, a readout that
        ends in "…" is a wrong one. Scale, do not redesign: the hierarchy is
        still logo, verse, countdown, dial, plinth. legibility.test.ts reads this
@@ -60,12 +58,12 @@
       filter:drop-shadow(0 2px 10px rgba(4,10,22,.6))}
     .masthead{text-align:center;margin-top:clamp(8px,1.4vh,14px)}
     .verse{font-family:var(--serif);font-style:italic;font-weight:700;
-      font-size:clamp(18px,2.7vh,25px);line-height:1.3;color:var(--scripture);
+      font-size:clamp(18px,2.3vh,24px);line-height:1.3;color:var(--scripture);
       max-width:52ch;margin:0 auto;text-wrap:balance;padding:0 6px;
       text-shadow:0 1px 14px rgba(4,10,22,.85)}
-    .verse-ref{font-family:var(--caps);font-weight:700;font-size:11px;
-      letter-spacing:.34em;text-transform:uppercase;color:var(--gold-soft);
-      margin-top:clamp(6px,1vh,10px);text-shadow:0 1px 10px rgba(4,10,22,.8);
+    .verse-ref{font-family:var(--caps);font-weight:700;font-size:14px;
+      letter-spacing:.16em;text-transform:uppercase;color:var(--gold-soft);
+      margin-top:clamp(3px,.6vh,8px);text-shadow:0 1px 10px rgba(4,10,22,.8);
       display:flex;align-items:center;justify-content:center;gap:10px}
     .verse-ref::before,.verse-ref::after{content:"";width:18px;height:1px;
       background:var(--gold-soft);opacity:.55}
@@ -75,7 +73,7 @@
        "from when"; gold once the instrument has left the present, which is
        what the line under the hero used to say with a date alone. It wraps
        only at its dot (app/glyphs.ts), and a far year never truncates it. */
-    .when{font-family:var(--mono);font-weight:500;font-size:clamp(15px,2.1vh,18px);
+    .when{font-family:var(--mono);font-weight:500;font-size:clamp(16px,2.1vh,18px);
       line-height:1.3;color:var(--ink-hi);text-align:center;
       margin-top:clamp(8px,1.4vh,14px);font-variant-numeric:tabular-nums;
       text-shadow:0 1px 10px rgba(4,10,22,.8)}
@@ -95,7 +93,7 @@
     /* When the event falls, beside the countdown: "at 4:52 pm". The countdown
        says how long; this says to when, on the event's own date. */
     .hero i{font-family:var(--mono);font-style:normal;font-weight:400;
-      font-size:clamp(14px,1.9vh,16px);color:var(--ink-hi);line-height:1.2;
+      font-size:16px;color:var(--ink-hi);line-height:1.2;
       font-variant-numeric:tabular-nums}
     .hero i:empty{display:none}
     /* A wide, short screen — a tablet on its side — has no height to give: the
@@ -106,8 +104,11 @@
       .heroblock{flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:0 22px}
       .heroblock .when,.heroblock .hero{margin-top:clamp(8px,1.6vh,16px)}
     }
-    .zone-note{font-family:var(--serif);font-style:italic;font-size:12.5px;
-      color:var(--gold-soft);margin-top:4px;text-align:center}
+    .zone-note{font-family:var(--serif);font-style:italic;font-size:16px;
+      color:var(--gold-soft);margin-top:4px;text-align:center;text-wrap:balance}
+    /* Outside Stargazer the masthead is the seal and one line (DEC-073): the
+       date and time, so the sky the visitor chose stands high on the screen. */
+    html:is([data-mode="constellations"],[data-mode="planets"]) :is(.masthead,.hero){display:none}
     .zone-note:empty{display:none}
 
     /* ————— the threshold: three views, one instrument (DEC-038) —————
@@ -117,19 +118,19 @@
        when chosen and stand on the same station and clock. */
     .modes{display:flex;justify-content:center;align-items:baseline;
       gap:clamp(18px,3.4vw,32px);margin-top:clamp(10px,1.6vh,16px)}
-    .modes button{font-family:var(--caps);font-weight:700;font-size:11px;
-      letter-spacing:.3em;text-transform:uppercase;color:var(--ink-mid);
+    .modes button{font-family:var(--caps);font-weight:700;font-size:clamp(15px,1.5vh,17px);
+      letter-spacing:.08em;color:var(--ink-mid);
       background:transparent;border:none;cursor:pointer;padding:4px 1px 5px;
       border-bottom:1px solid transparent;position:relative;
       text-shadow:0 1px 10px rgba(4,10,22,.8)}
-    /* A thumb's target is 44px; the word is 22px. The slop reaches 22px up over
+    /* A thumb's target is 44px; the word is 30px. The slop reaches 18px up over
        the hero and verse text, and not down: the stage below is positioned and
        would paint over it. The trade-off, taken on purpose: a tap on the
        bottom of the hero lands on a tab. Nothing is lost by it, because the
        hero and the verse are not controls (touch.mjs probes every point of
        the slop for anything interactive beneath it). */
     .modes button::after{content:"";position:absolute;left:-8px;right:-8px;
-      top:-22px;bottom:0}
+      top:-18px;bottom:0}
     .modes button:hover{color:var(--ink-hi)}
     .modes button[aria-selected="true"]{color:var(--gold-soft);
       border-bottom-color:var(--gold-soft)}
@@ -140,21 +141,7 @@
     main{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
     /* Day 4 is the stage and the plinth as they were: the wrapper adds no box. */
     #view-day4{display:contents}
-    .focus{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;
-      justify-content:center;text-align:center;gap:clamp(10px,1.8vh,16px);
-      padding:clamp(20px,5vh,56px) var(--pad)}
-    .focus-t{font-family:var(--caps);font-weight:700;font-size:13px;letter-spacing:.36em;
-      text-transform:uppercase;color:var(--gold-soft);
-      display:flex;align-items:center;gap:14px;text-shadow:0 1px 10px rgba(4,10,22,.8)}
-    .focus-t::before,.focus-t::after{content:"";width:28px;height:1px;
-      background:var(--gold-soft);opacity:.55}
-    .focus-lead{font-family:var(--serif);font-style:italic;font-weight:600;
-      font-size:clamp(19px,2.8vh,25px);line-height:1.35;color:var(--scripture);
-      max-width:34ch;text-wrap:balance;text-shadow:0 1px 14px rgba(4,10,22,.85)}
-    .focus-note{font-family:var(--serif);font-weight:500;font-size:clamp(15px,2.1vh,17px);
-      line-height:1.5;color:var(--ink-mid);max-width:40ch;text-wrap:balance;
-      text-shadow:0 1px 10px rgba(4,10,22,.8)}
-    .focus-context{flex:none;font-family:var(--mono);font-size:12.5px;color:var(--ink-hi);
+    .focus-context{flex:none;font-family:var(--mono);font-size:16px;color:var(--ink-hi);
       text-align:center;padding:10px var(--pad) clamp(14px,2.4vh,22px);
       font-variant-numeric:tabular-nums;border-top:1px solid;border-image:var(--gild) 1;
       max-width:820px;width:100%;margin:0 auto;position:relative}
@@ -163,8 +150,37 @@
       background:linear-gradient(180deg,rgba(8,22,39,0) 0%,rgba(8,22,39,.82) 36px,rgba(8,22,39,.9) 100%)}
     .focus-context b{font-weight:500}
     .focus-context b.shifted{color:var(--sunlight)}
-    .focus-context .zone{font-family:var(--caps);font-weight:600;font-size:12px;letter-spacing:.14em;
+    .focus-context .zone{font-family:var(--caps);font-weight:600;font-size:14px;letter-spacing:.14em;
       color:var(--ink-mid);white-space:nowrap}
+
+    /* ————— the first sky is a guess, and says so (DEC-073) —————
+       One question and its two answers, at the top of the page in every view,
+       gone for good once the viewer has chosen. */
+    .guess,.invite{position:relative;flex:none;width:min(100%,680px);margin:0 auto;padding:10px var(--pad) 0}
+    .guess[hidden],.invite[hidden]{display:none}
+    .guess{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;text-align:center}
+    #guess-words{flex:0 1 auto;font-family:var(--serif);font-weight:600;font-size:19px;line-height:1.25;color:var(--ink-hi);
+      text-shadow:0 1px 10px rgba(4,10,22,.8)}
+    .guess button{font-family:var(--serif);font-weight:600;font-size:18px;line-height:1.1;min-height:44px;padding:6px 16px;
+      color:var(--scripture);background:rgba(8,22,39,.82);border:1px solid var(--gold-soft);border-radius:6px;cursor:pointer}
+    .guess button:hover{color:var(--sunlight)}
+    #guess-status{flex:1 1 100%;font-family:var(--serif);font-weight:600;font-size:17px;line-height:1.3;color:var(--sunlight);
+      text-wrap:balance}
+    #guess-status:empty{display:none}
+    /* The one invitation. The only filled control on the page: everything else
+       is a line or a word, so the eye has one place to begin. */
+    .invite{display:flex;align-items:center;justify-content:center;gap:10px 18px}
+    .invite-words{flex:0 1 auto;min-width:0}
+    #tonight-line{font-family:var(--serif);font-weight:600;font-size:clamp(18px,2.2vh,23px);line-height:1.2;color:var(--scripture);
+      text-wrap:pretty;text-shadow:0 1px 12px rgba(4,10,22,.75)}
+    #tonight-sign{font-family:var(--serif);font-style:italic;font-weight:600;font-size:clamp(16px,1.9vh,18px);line-height:1.25;
+      color:var(--gold-soft);margin-top:2px;text-shadow:0 1px 10px rgba(4,10,22,.8)}
+    #tonight-sign:empty{display:none}
+    #tonight-begin{flex:0 0 auto;font-family:var(--caps);font-weight:700;font-size:16px;line-height:1.15;letter-spacing:.02em;
+      color:#081627;background:var(--sunlight);border:1px solid var(--gold-soft);border-radius:8px;
+      min-height:52px;padding:8px 18px;cursor:pointer}
+    #tonight-begin:hover{background:var(--gold-soft)}
+    #tonight-begin:focus-visible{outline-color:var(--scripture)}
 
     /* ————— stage: the dial, alone ————— */
     .stage{position:relative;flex:1;min-height:0;display:grid;place-items:center;
@@ -196,37 +212,42 @@
       z-index:-1;pointer-events:none;
       background:linear-gradient(180deg,rgba(8,22,39,0) 0%,rgba(8,22,39,.82) 36px,rgba(8,22,39,.9) 100%)}
     .plinth-in{border-top:1px solid;border-image:var(--gild) 1}
-    .passion{font-family:var(--serif);font-style:italic;font-weight:600;font-size:13px;
-      color:var(--gold-soft);text-align:center;padding-top:7px}
+    .passion{font-family:var(--serif);font-style:italic;font-weight:600;font-size:16px;
+      color:var(--gold-soft);text-align:center;padding:2px 0 14px}
     .passion:empty{display:none}
-    .bays{display:grid;grid-template-columns:1fr 1.3fr 1fr;padding:clamp(8px,1.2vh,12px) 0}
+    /* What the dark hours on the band are, for whoever wonders (DEC-073):
+       always here, at any hour, directly under the dial that shows them. */
+    #darkened-open{display:block;margin:0 auto;min-height:44px;padding:0 14px;font-family:var(--serif);font-style:italic;
+      font-weight:600;font-size:18px;color:var(--gold-soft);background:transparent;border:0;cursor:pointer;
+      text-decoration:underline;text-decoration-color:rgba(231,190,90,.5);text-underline-offset:4px}
+    #darkened-open:hover{color:var(--sunlight)}
+    .bays{display:grid;grid-template-columns:1fr 1.15fr 1fr;padding:clamp(4px,.8vh,10px) 0 clamp(8px,1.2vh,12px)}
     .bay{padding:0 12px;border-left:1px solid var(--hair);min-width:0}
     .bay:first-child{border-left:none;padding-left:2px}
-    .bay .k{font-family:var(--caps);font-weight:700;font-size:11px;
-      letter-spacing:.24em;color:var(--ink-mid)}
+    .bay .k{font-family:var(--caps);font-weight:700;font-size:14px;
+      letter-spacing:.14em;color:var(--ink-mid)}
     /* A readout wraps at a space rather than ending in an ellipsis (DEC-053):
        "40.0°N 74.0°W" becomes two lines in a 320px station bay, and the moon's
        "↑11:41p · ↓1:41p Thu" breaks only at its separator — the shell renders
        each part between separators as a nowrap span (app/glyphs.ts). */
-    .bay .v{font-size:clamp(13.5px,1.9vh,17px);line-height:1.4;color:var(--ink-hi);margin-top:4px;
+    .bay .v{font-size:clamp(16px,1.9vh,18px);line-height:1.4;color:var(--ink-hi);margin-top:4px;
       font-variant-numeric:tabular-nums}
-    .bay .s{font-size:12px;line-height:1.5;color:var(--ink-mid);margin-top:1px;
+    .bay .s{font-size:16px;line-height:1.4;color:var(--ink-mid);margin-top:1px;
       font-variant-numeric:tabular-nums}
     /* The moon's phase rides its key, so the two lines under it are the
        moon's rise and set in the same places, sizes and inks as the sun's
        beside them (REQ-017). Where the bay is too narrow to hold the phase
        beside MOON it drops under the key as a line of its own, and where
-       that line is still wider than the bay ("waxing crescent" is 108px
-       and a 320px phone's bay has 96) it breaks at its space into two.
-       It stays 12px and is never cut off (DEC-053, DEC-059). */
+       that line is still wider than the bay it breaks at its space into two.
+       It is never cut off (DEC-053, DEC-059). */
     .bay .k{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}
-    .bay .k .phase{font-family:var(--mono);font-weight:400;font-size:12px;letter-spacing:0;
+    .bay .k .phase{font-family:var(--mono);font-weight:400;font-size:16px;letter-spacing:-.02em;
       color:var(--ink-hi)}
     .part{white-space:nowrap}
     .part.prose{white-space:normal}
     .bay .s b{font-weight:500;color:var(--ink-hi);white-space:nowrap}
     .bay .s b.shifted{color:var(--sunlight)}
-    .bay .s .zone{font-family:var(--caps);font-weight:600;font-size:12px;letter-spacing:.14em;
+    .bay .s .zone{font-family:var(--caps);font-weight:600;font-size:14px;letter-spacing:.1em;
       white-space:nowrap}
 
     /* Station entry hides behind the coordinates: the readout is the
@@ -241,14 +262,14 @@
     .stationbar{display:none;gap:8px;flex-wrap:wrap;padding:8px 0}
     .stationbar.open{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
     .stationbar .citysearch,.stationbar .citycredit{grid-column:1/-1}
-    .stationbar label{font:14px var(--serif);color:var(--ink-mid)}
+    .stationbar label{font:600 17px var(--serif);color:var(--ink-mid)}
     .stationbar input,.stationbar button{min-height:44px}
     .stationbar input{font-family:var(--mono);font-size:16px;width:100%;min-width:0;text-align:right;
       color:var(--ink-hi);background:transparent;border:1px solid var(--ink-low);
       padding:8px 6px}
     .stationbar input:focus{border-color:var(--ink-mid)}
-    .stationbar button{font-family:var(--caps);font-weight:600;font-size:11px;
-      letter-spacing:.14em;color:var(--ink-mid);background:transparent;
+    .stationbar button{font-family:var(--caps);font-weight:600;font-size:14px;
+      letter-spacing:.1em;color:var(--ink-mid);background:transparent;
       border:1px solid var(--ink-low);padding:8px 8px;cursor:pointer;position:relative}
     /* Offsets count from the padding box, so -3px is 2px past the 1px border. */
     .stationbar button::after{content:"";position:absolute;inset:-3px}
@@ -263,72 +284,58 @@
     .city-opt{overflow-wrap:anywhere;min-height:44px;padding:5px 8px;cursor:pointer;display:flex;flex-direction:column;
       justify-content:center;border-top:1px solid var(--hair-soft)}
     .city-opt:first-child{border-top:none}
-    .city-opt .n{font-family:var(--serif);font-size:14px;color:var(--ink-hi);line-height:1.2}
-    .city-opt .d{font-family:var(--caps);font-weight:600;font-size:12px;letter-spacing:.1em;
+    .city-opt .n{font-family:var(--serif);font-weight:600;font-size:18px;color:var(--ink-hi);line-height:1.2}
+    .city-opt .d{font-family:var(--serif);font-weight:500;font-size:16px;letter-spacing:.01em;
       color:var(--ink-mid);line-height:1.3}
     .city-opt:hover,.city-opt.active{background:var(--hair-soft)}
     /* CC BY 4.0 asks for the credit where the data is used: under the search. */
     .citycredit{flex:1 1 100%;display:flex;align-items:center;min-height:28px;
-      font-size:12px;letter-spacing:.04em}
+      font-size:14px;letter-spacing:0}
     .city-opt.active{outline:2px solid var(--sunlight);outline-offset:-2px}
-    #station-status{display:block;margin-top:5px;font-size:12px;letter-spacing:.1em;
+    #station-status{display:block;margin-top:5px;font-family:var(--serif);font-weight:600;font-size:17px;
       color:var(--sunlight)}
     #station-status:empty{display:none}
 
-    /* the rail: time travel as one row of cells — six units, finest first
-       (REQ-017: Parker asked for the minute and the second "in the area with
-       the back and forward buttons"), then NOW, HOLD and SET TIME. It wraps:
-       the words take a row of their own wherever the cells need the width,
-       and the date-and-time entry, when open, takes the row under them. */
+    /* the rail: one stepper with a unit picker (DEC-073), then NOW, HOLD,
+       SET TIME and TOOLS. It wraps: the words take a row of their own wherever
+       the stepper needs the width, and the date-and-time entry, when open,
+       takes the row under them. */
     .rail{display:flex;flex-wrap:wrap;align-items:stretch;border-top:1px solid var(--hair)}
-    /* 44px tall: a thumb's minimum. NOW and HOLD stretch to the cells' height. */
-    .cell{flex:1;display:flex;align-items:stretch;justify-content:center;min-width:0;
-      min-height:44px;position:relative}
-    /* An arrow reads as a button, not a mark: a bright glyph in a small keyed
-       chip. It used to be a 14px glyph in the secondary ink, and its half-cell
-       hit box was fine while nothing on screen said "press here". The glyph is
-       inkHi, which carries the control (AA on the plinth); the chip's hairline
-       is decoration only, like the rail's own rules. The chip stays narrow
-       (18px): a tablet's cell is about 90px and a 320px phone's 96, MONTH
-       needs about 52 of either, and a chip that crossed the cell's middle
-       would sit in the other arrow's half (touch.mjs holds both). */
-    .cell button{font-family:var(--mono);font-size:17px;line-height:1;font-weight:400;
+    .stepper{flex:1 1 100%;display:flex;align-items:center;justify-content:center;gap:14px;padding:8px 0}
+    /* An arrow reads as a button, not a mark: a large bright glyph in a keyed
+       chip, wider than a thumb. The glyph is inkHi, which carries the control;
+       the chip's hairline is decoration only. */
+    .stepper button{font-family:var(--mono);font-size:30px;line-height:1;font-weight:400;
       color:var(--ink-hi);background:transparent;border:1px solid var(--hair);
-      border-radius:6px;align-self:center;min-width:18px;
-      padding:3px 2px 5px;cursor:pointer}
-    .cell button:hover{border-color:var(--ink-mid)}
-    .cell span{font-family:var(--caps);font-weight:600;font-size:11px;
-      letter-spacing:.1em;color:var(--ink-mid);text-align:center;
-      min-width:34px;align-self:center}
-    /* The arrows were 16px wide on a phone and the rail has no width to spare,
-       so each stepper's hit box is its half of the cell, the label's half
-       included: a transparent box placed against the cell, not the button,
-       so the glyph sits exactly where it did. Back owns the left half. */
-    .cell button::before{content:"";position:absolute;top:0;bottom:0;width:50%}
-    .cell button:first-child::before{left:0}
-    .cell button:last-child::before{right:0}
-    /* NOW and HOLD travel as one group so that, where the rail is too narrow
-       for six words at 11px, they take a second row together (see the phone
-       rules below) rather than HOLD alone being cut off at the edge. */
+      border-radius:8px;min-width:64px;min-height:52px;padding:0 4px 5px;cursor:pointer;
+      user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+    .stepper button:hover{border-color:var(--ink-mid)}
+    .stepper label{display:flex;flex-direction:column;align-items:stretch;text-align:center;gap:2px;min-width:0}
+    .stepper label span{font-family:var(--serif);font-weight:600;font-size:16px;line-height:1.1;color:var(--ink-mid)}
+    .stepper select{font-family:var(--serif);font-weight:600;font-size:19px;color:var(--ink-hi);background:var(--print-0);
+      border:1px solid var(--hair);border-radius:6px;min-height:44px;min-width:128px;padding:0 8px;cursor:pointer;
+      text-align:center;text-align-last:center;color-scheme:dark}
+    .stepper option{color:CanvasText;background:Canvas}
+    /* The four words travel as one group, sharing a row by their own widths. */
     .rail-acts{display:flex;flex:0 0 auto;align-items:stretch;min-height:44px}
-    #now{flex:0 0 auto;font-family:var(--caps);font-weight:700;font-size:11px;
-      letter-spacing:.22em;color:var(--gold-soft);background:transparent;
+    #now{flex:0 0 auto;font-family:var(--caps);font-weight:700;font-size:14px;
+      letter-spacing:.1em;color:var(--gold-soft);background:transparent;
       border:0;padding:9px 12px;cursor:pointer}
     #now:hover{color:var(--scripture)}
     #now.armed{color:var(--sunlight)}
     /* Freeze-time (DEC-051): dressed as the rail's own word, because it is one
        of its controls. A pressed state that reads in gold and says so, rather
        than a tint on the button alone. */
-    #freeze{flex:0 0 auto;font-family:var(--caps);font-weight:700;font-size:11px;
-      letter-spacing:.22em;color:var(--ink-mid);background:transparent;
+    #freeze{flex:0 0 auto;font-family:var(--caps);font-weight:700;font-size:14px;
+      letter-spacing:.1em;color:var(--ink-mid);background:transparent;
       border:0;border-left:1px solid var(--hair-soft);padding:9px 12px;cursor:pointer}
     #freeze:hover{color:var(--ink-hi)}
     #freeze[aria-pressed="true"]{color:var(--sunlight)}
     /* SET TIME (DEC-057): the rail's third word, and the door to typing a date
        and time. It is a word that is always there, not a gesture: the entry
        it opens is absent until asked for, so the rail pays for it only then. */
-    :is(#time-toggle,#observing-toggle){flex:0 0 auto;font-family:var(--caps);font-weight:700;font-size:11px;
-      letter-spacing:.22em;color:var(--ink-mid);background:transparent;
+    :is(#time-toggle,#observing-toggle){flex:0 0 auto;font-family:var(--caps);font-weight:700;font-size:14px;
+      letter-spacing:.1em;color:var(--ink-mid);background:transparent;
       border:0;border-left:1px solid var(--hair-soft);padding:9px 12px;cursor:pointer;
       white-space:nowrap}
     :is(#time-toggle,#observing-toggle):hover{color:var(--ink-hi)}
@@ -340,10 +347,10 @@
        the feedback is colour alone with or without reduced motion (DEC-055:
        nothing on this page moves on its own). Listed by id so it outranks each
        word's own :hover and armed colours while the finger is down. */
-    .cell button:active,.jump:active,
+    .stepper button:active,.jump:active,#darkened-open:active,.guess button:active,
     :is(#now,#freeze,#time-toggle,#observing-toggle):active{background:rgba(231,190,90,.16);
       color:var(--scripture)}
-    .cell button:active,.jump:active{border-color:var(--gold-soft)}
+    .stepper button:active,.jump:active{border-color:var(--gold-soft)}
     /* The page's gold ring (below) sits outside a control; the words fill
        their cells edge to edge, so their ring is drawn inside instead, where
        a neighbour cannot cover it. */
@@ -354,49 +361,41 @@
     .timeentry{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;
       gap:6px 14px;padding:8px 2px 9px;border-top:1px solid var(--hair-soft)}
     .timeentry[hidden]{display:none}
-    .timeentry label{font-family:var(--caps);font-weight:700;font-size:11px;
-      letter-spacing:.22em;color:var(--ink-mid)}
+    .timeentry label{font-family:var(--caps);font-weight:700;font-size:14px;
+      letter-spacing:.12em;color:var(--ink-mid)}
     .timeentry input{font-family:var(--mono);font-size:16px;line-height:1.2;color:var(--ink-hi);
       background:var(--print-0);border:1px solid var(--ink-mid);border-radius:3px;
       padding:8px 10px;min-height:44px;min-width:0;max-width:100%;color-scheme:dark}
-    .timeentry-note{flex:1 1 100%;font-family:var(--serif);font-style:italic;font-size:12.5px;
-      line-height:1.4;color:var(--ink-mid);text-align:center;text-wrap:pretty}
+    .timeentry-note{flex:1 1 100%;font-family:var(--serif);font-style:italic;font-size:16px;
+      line-height:1.35;color:var(--ink-mid);text-align:center;text-wrap:pretty}
 
     /* the ledger: tonight's program */
     .ledger{border-top:1px solid var(--hair);padding:10px 2px 0}
     .ledger-h{display:flex;align-items:baseline;gap:10px;padding-bottom:3px}
     /* The word TONIGHT is the header's own button (a direct child); the ring
        key's buttons live one level down and keep their own dress (DEC-055). */
-    .ledger-h > button{font-family:var(--caps);font-weight:700;font-size:11px;
-      letter-spacing:.3em;color:var(--ink-mid);background:transparent;border:none;
-      cursor:pointer;padding:0;border-bottom:1px dotted transparent;position:relative}
-    /* About 28px is what the ledger allows (DEC-053): the row above is the
-       rail, whose buttons fill their cells, and the rows below are the
-       planets' own buttons, so the slop reaches exactly the ledger's own
-       padding above the word and the header's padding below it, and no
-       further — a slop over either neighbour would steal their taps. */
-    .ledger-h > button::after{content:"";position:absolute;left:-4px;right:-4px;top:-10px;bottom:-3px}
-    .ledger-h > button:hover{border-bottom-color:var(--ink-mid)}
+    .ledger-h > button{font-family:var(--caps);font-weight:700;font-size:15px;
+      letter-spacing:.14em;color:var(--ink-hi);background:transparent;border:none;
+      cursor:pointer;padding:0;min-height:44px;text-decoration:underline;text-decoration-color:var(--hair);
+      text-underline-offset:5px}
+    .ledger-h > button:hover{text-decoration-color:var(--ink-mid)}
     .ledger-h em{font-family:var(--serif);font-style:italic;font-weight:600;
-      font-size:12px;color:var(--ink-mid)}
+      font-size:16px;color:var(--ink-mid)}
     .ledger-h .rule{flex:1;height:1px;background:var(--hair-soft);align-self:center}
-    /* 32px rows (DEC-053): three glance rows at 44px would push the ledger
-       off a 390×844 fold with the dial; 32 clears the 24px floor and the rows
-       stack with nothing between them to borrow. */
-    .lrow{display:flex;justify-content:space-between;align-items:baseline;gap:10px;
-      padding:8px 2px;border-bottom:1px solid var(--hair-soft)}
+    .lrow{display:flex;justify-content:space-between;align-items:baseline;gap:10px;min-height:44px;
+      padding:11px 2px;border-bottom:1px solid var(--hair-soft)}
     /* A planet row is a real button (REQ-014) dressed exactly as the row it was. */
     button.lrow{width:100%;background:transparent;border:0;border-bottom:1px solid var(--hair-soft);
       font:inherit;color:inherit;text-align:left;cursor:pointer;
       -webkit-appearance:none;appearance:none;border-radius:0}
     .lrow:last-child{border-bottom:none}
     .lrow[hidden]{display:none}
-    .lrow .n{font-family:var(--caps);font-weight:600;font-size:12px;
-      letter-spacing:.14em;color:var(--ink-mid);white-space:nowrap;flex-shrink:0}
+    .lrow .n{font-family:var(--caps);font-weight:600;font-size:16px;
+      letter-spacing:.06em;color:var(--ink-mid);white-space:nowrap;flex-shrink:0}
     /* The line wraps at its separators when the row is too narrow for it
        (Jupiter's "rises in 9h 10m · season from Dec 22" at 360px), set
        ragged-left so the times stay on the ledger's right edge. */
-    .lrow .d{font-size:clamp(12px,1.5vh,12.5px);color:var(--ink-hi);
+    .lrow .d{font-size:16px;letter-spacing:-.02em;color:var(--ink-hi);
       font-variant-numeric:tabular-nums;min-width:0;text-align:right}
     /* Prefer breaks at separators, allowing prose to wrap only if the
        whole part is wider than the available column. */
@@ -432,7 +431,7 @@
       gap:3px;min-height:44px;min-width:44px;padding:4px 2px;background:transparent;border:0;
       cursor:pointer;font:inherit;color:inherit;-webkit-appearance:none;appearance:none;border-radius:0}
     .kbtn .sw{margin:0}
-    .kbtn .kn{font-family:var(--caps);font-weight:600;font-size:12px;letter-spacing:.06em;
+    .kbtn .kn{font-family:var(--caps);font-weight:600;font-size:14px;letter-spacing:0;
       color:var(--ink-mid);white-space:nowrap}
     .kbtn.is-up .kn{color:var(--scripture)}
     .kbtn:hover .kn{color:var(--ink-hi)}
@@ -440,13 +439,13 @@
     /* The lit ring, echoed in words (DEC-055): "Jupiter · up until 4:35 am",
        in the same parts-and-separator shape as the rows, so it wraps only at
        the dot. Empty means nothing is lit, and the line takes no room. */
-    .ringecho{flex:1 1 100%;order:3;font-size:12.5px;line-height:1.4;color:var(--ink-hi);
+    .ringecho{flex:1 1 100%;order:3;font-size:16px;line-height:1.4;color:var(--ink-hi);
       text-align:center;padding:3px 2px 4px;font-variant-numeric:tabular-nums}
     .ringecho:empty{display:none}
     /* The first-visit hint (DEC-055), in the plinth's own italic. It stays
        until a planet has been lit or released once, never on a timer. */
     .ringhint{flex:1 1 100%;order:4;font-family:var(--serif);font-style:italic;font-weight:600;
-      font-size:13.5px;line-height:1.4;color:var(--gold-soft);text-align:center;
+      font-size:17px;line-height:1.3;color:var(--gold-soft);text-align:center;
       padding:3px 2px 2px;text-wrap:pretty}
     .ringhint[hidden]{display:none}
     /* On a tablet the TONIGHT header is a small grid: the word, the note and
@@ -473,9 +472,9 @@
     .trouble{border-top:1px solid var(--hair-soft);padding:8px 2px 2px;
       text-align:center}
     .trouble-note{font-family:var(--serif);font-style:italic;font-weight:600;
-      font-size:12.5px;color:var(--scripture);margin-bottom:4px}
-    #trouble-open{font-family:var(--caps);font-weight:700;font-size:11px;
-      letter-spacing:.22em;color:var(--gold-soft);background:transparent;
+      font-size:17px;color:var(--scripture);margin-bottom:4px}
+    #trouble-open{font-family:var(--caps);font-weight:700;font-size:14px;
+      letter-spacing:.1em;color:var(--gold-soft);background:transparent;min-height:44px;
       border:1px solid var(--hair);padding:6px 12px;cursor:pointer}
     #trouble-open:hover,#trouble-open[aria-expanded="true"]{color:var(--sunlight)}
     .trouble-report{margin-top:8px;display:flex;flex-direction:column;
@@ -485,23 +484,23 @@
        not compete for the same emphasis. */
     .trouble-ask{display:flex;align-items:center;gap:12px;flex-wrap:wrap;
       justify-content:center}
-    #trouble-dismiss{font-family:var(--mono);font-size:11px;letter-spacing:.16em;
-      color:var(--ink-mid);background:transparent;border:0;padding:6px 4px;
+    #trouble-dismiss{font-family:var(--mono);font-size:14px;letter-spacing:.06em;
+      color:var(--ink-mid);background:transparent;border:0;padding:6px 8px;min-height:44px;
       cursor:pointer;text-decoration:underline;
       text-underline-offset:2px;text-decoration-color:var(--hair)}
     #trouble-dismiss:hover{color:var(--ink-hi)}
-    #trouble-text{width:100%;max-width:52ch;font-family:var(--mono);font-size:12px;
+    #trouble-text{width:100%;max-width:52ch;font-family:var(--mono);font-size:16px;
       line-height:1.45;color:var(--ink-hi);background:var(--print-0);
       border:1px solid var(--hair);border-radius:3px;padding:7px 8px;
       text-align:left;white-space:pre;overflow-wrap:normal;overflow-x:auto;
       resize:vertical}
     .trouble-actions{display:flex;align-items:center;gap:10px}
-    #trouble-copy{font-family:var(--caps);font-weight:700;font-size:11px;
-      letter-spacing:.22em;color:var(--gold-soft);background:transparent;
+    #trouble-copy{font-family:var(--caps);font-weight:700;font-size:14px;
+      letter-spacing:.1em;color:var(--gold-soft);background:transparent;min-height:44px;
       border:1px solid var(--hair);padding:5px 14px;cursor:pointer}
     #trouble-copy:hover{color:var(--sunlight)}
-    #trouble-copied{font-family:var(--mono);font-size:11px;color:var(--ink-mid)}
-    .trouble-hint{font-family:var(--serif);font-style:italic;font-size:12px;
+    #trouble-copied{font-family:var(--mono);font-size:14px;color:var(--ink-mid)}
+    .trouble-hint{font-family:var(--serif);font-style:italic;font-size:16px;
       color:var(--ink-mid);max-width:46ch;text-wrap:pretty}
 
     /* the fold: the whole sky as a program with movements, not a wall */
@@ -509,35 +508,35 @@
     .tonight.open .tonight-all{display:block}
     .tonight-all{display:none}
     .section{display:flex;align-items:center;gap:10px;margin:12px 0 2px}
-    .section .t{font-family:var(--caps);font-weight:700;font-size:11px;
-      letter-spacing:.28em;color:var(--gold-soft)}
+    .section .t{font-family:var(--caps);font-weight:700;font-size:14px;
+      letter-spacing:.14em;color:var(--gold-soft)}
     .section .rule{flex:1;height:1px;background:var(--hair-soft)}
-    .section .c{font-family:var(--mono);font-size:11px;color:var(--ink-mid)}
-    /* One column until two fit (DEC-053): the widest row, "Corona Australis ★
-       rises in 11h 20m" at 12px, is about 255px, so two columns need 530px of
-       plinth and four would need more than the plinth's 820px ever gives. */
+    .section .c{font-family:var(--mono);font-size:14px;color:var(--ink-mid)}
+    /* One column until two fit (DEC-053). Where a row is still too narrow for
+       "Corona Australis ★ rises 11h 20m" at 16px, the time drops under the
+       name, whole. */
     .cols{columns:1;column-gap:18px}
-    @media (min-width:600px){.cols{columns:2}}
-    .crow{display:flex;justify-content:space-between;gap:8px;padding:5px 0;
+    @media (min-width:740px){.cols{columns:2}}
+    .crow{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 8px;padding:8px 0;
       break-inside:avoid;border-bottom:1px solid var(--hair-soft)}
-    .crow .n{font-family:var(--caps);font-weight:600;font-size:12px;
-      letter-spacing:.03em;color:var(--ink-mid);white-space:nowrap;flex-shrink:0}
+    .crow .n{font-family:var(--caps);font-weight:600;font-size:16px;
+      letter-spacing:.01em;color:var(--ink-mid);white-space:nowrap;flex-shrink:0}
     .crow.is-up .n{color:var(--scripture)}
-    .crow .d{font-family:var(--mono);font-size:12px;color:var(--ink-mid);
-      white-space:nowrap;font-variant-numeric:tabular-nums}
+    .crow .d{font-family:var(--mono);font-size:16px;letter-spacing:-.02em;color:var(--ink-mid);
+      white-space:nowrap;margin-left:auto;font-variant-numeric:tabular-nums}
     .crow.is-up .d{color:var(--ink-hi)}
-    .crow .mz{color:var(--gold-soft);font-size:11px;margin-left:4px}
-    .tonight-foot{font-family:var(--serif);font-style:italic;font-size:12px;
+    .crow .mz{color:var(--gold-soft);font-size:14px;margin-left:4px}
+    .tonight-foot{font-family:var(--serif);font-style:italic;font-size:16px;
       color:var(--gold-soft);text-align:center;margin-top:10px}
 
     /* ————— the Planets view: five rows, the chosen one opened (REQ-014) ————— */
-    .planets .lh{font-family:var(--caps);font-weight:700;font-size:11px;
-      letter-spacing:.3em;color:var(--ink-mid)}
+    .planets .lh{font-family:var(--caps);font-weight:700;font-size:15px;
+      letter-spacing:.12em;color:var(--ink-mid)}
     .prow{border-bottom:1px solid var(--hair-soft)}
     .prow:last-child{border-bottom:none}
     /* Five rows, so each can be a full 44px thumb target (DEC-053). */
     .prow .pbtn{border-bottom:none;padding:12px 2px;min-height:44px}
-    .prow .pbtn .n{font-size:12px}
+    .prow .pbtn .n{font-size:16px}
     .prow.is-up .n{color:var(--scripture)}
     .prow.chosen .n{color:var(--sunlight)!important}
     .prow.chosen .d{color:var(--scripture)}
@@ -546,34 +545,31 @@
        the buttons that go to the next such event, so no control is added and
        no band (DEC-026). They read as buttons the way the rail's arrows do: a
        keyed hairline chip, decoration only, the text keeping its own ink and
-       size. The sun's two are 32px tall, as the station editor's fields are:
-       they share a bay row with the moon's three lines, and 44 each would
-       grow the plinth on every phone (touch.mjs names the floor). A planet's
-       three are full 44px targets, since that list scrolls. */
+       size. Every one is a full 44px target (DEC-073). */
     .jump{display:block;width:100%;text-align:left;font:inherit;cursor:pointer;
       background:transparent;border:1px solid var(--hair);border-radius:6px}
     .jump:hover{border-color:var(--ink-mid)}
-    .bay .jump{min-height:32px;padding:0 6px;margin-left:-7px;width:calc(100% + 7px)}
-    .bay .v.jump{margin-top:3px}
+    .bay .jump{min-height:44px;padding:0 8px;margin-left:-3px;width:calc(100% + 3px)}
+    .bay .v.jump{margin-top:4px}
     /* Keep the rail still when a missing event replaces a timestamp. */
-    .bay .jump:has(.prose){font:600 14px/1.1 var(--serif);text-wrap:balance}
-    .bay .s.jump{margin-top:3px}
+    .bay .jump:has(.prose){font:600 16px/1.1 var(--serif);text-wrap:balance}
+    .bay .s.jump{margin-top:4px}
     .ptimes .jump{display:inline-flex;align-items:center;width:auto;min-height:44px;
       min-width:44px;padding:0 10px;color:var(--ink-hi)}
-    .jumpnote{font-family:var(--serif);font-style:italic;font-weight:600;font-size:15px;
+    .jumpnote{font-family:var(--serif);font-style:italic;font-weight:600;font-size:17px;
       line-height:1.4;color:var(--scripture);margin-top:6px;max-width:52ch}
     .jumpnote[hidden]{display:none}
     .pdetail{padding:0 2px 12px 23px}
     .pdetail[hidden]{display:none}
-    .ptimes{display:flex;flex-wrap:wrap;gap:6px 8px;margin-left:-10px;font-size:13px;color:var(--ink-hi);
+    .ptimes{display:flex;flex-wrap:wrap;gap:6px 8px;margin-left:-10px;font-size:16px;letter-spacing:-.02em;color:var(--ink-hi);
       font-variant-numeric:tabular-nums}
-    .ptimes em{font-family:var(--caps);font-style:normal;font-weight:700;font-size:11px;
-      letter-spacing:.22em;color:var(--ink-mid);margin-right:7px}
+    .ptimes em{font-family:var(--caps);font-style:normal;font-weight:700;font-size:14px;
+      letter-spacing:.1em;color:var(--ink-mid);margin-right:7px}
     .ptimes b{font-weight:500}
-    .pwhere{margin-top:7px;font-size:12.5px;color:var(--ink-hi);font-variant-numeric:tabular-nums}
-    .pvis{font-family:var(--serif);font-style:italic;font-weight:600;font-size:15px;line-height:1.4;
+    .pwhere{margin-top:7px;font-size:16px;color:var(--ink-hi);font-variant-numeric:tabular-nums}
+    .pvis{font-family:var(--serif);font-style:italic;font-weight:600;font-size:18px;line-height:1.35;
       color:var(--scripture);margin-top:6px;max-width:52ch;text-wrap:pretty}
-    .parc{font-family:var(--serif);font-weight:500;font-size:13.5px;line-height:1.45;
+    .parc{font-family:var(--serif);font-weight:500;font-size:17px;line-height:1.45;
       color:var(--gold-soft);margin-top:5px;max-width:52ch;text-wrap:pretty}
     .parc:empty,.pwhere:empty{display:none}
     /* The reference photo (WI-033): band in the planet's token, the picture
@@ -588,7 +584,7 @@
     #planet-detail-venus .pphoto{background:#000}
     #planet-detail-venus .pimg{clip-path:inset(0 23% 0 0)}
     #planet-detail-venus .pcap{background:var(--print-0)}
-    .pcap{padding:7px 9px 8px;font-family:var(--serif);font-size:12.5px;line-height:1.45;
+    .pcap{padding:7px 9px 8px;font-family:var(--serif);font-weight:500;font-size:16px;line-height:1.4;
       color:var(--ink-mid);text-wrap:pretty}
     .pnotice{display:block;font-style:italic;font-weight:600;color:var(--scripture)}
     .ptitle{display:block;margin-top:2px}
@@ -606,12 +602,15 @@
       /* DEC-070. Keep a single document scrollport in every Stargazer
          state. A scrolling body would trap the sticky landscape dial. */
       html[data-mode="day4"] body{overflow:visible;height:auto;min-height:100dvh}
-      html[data-mode="day4"] #stage{min-height:344px;contain:size}
+      /* The dial's share is a floor, not what is left over (DEC-073): larger
+         type below it makes the page longer, never the dial smaller. 41dvh
+         keeps DEC-070's dial and leaves the time rail above the fold. */
+      html[data-mode="day4"] #stage{min-height:max(344px,41dvh);contain:size}
       html[data-mode="planets"] body{overflow-y:auto;height:auto;min-height:100dvh}
       /* `contain:size` so the stage is sized by the column and not by the
          canvas it holds — otherwise the dial's last size becomes the stage's
          content height, the column grows around it, and nothing ever shrinks. */
-      html[data-mode="planets"] .stage{min-height:344px;contain:size}
+      html[data-mode="planets"] .stage{min-height:max(349px,40dvh);contain:size}
     }
 
     /* ————— the Constellations view: one chart, then the sky to choose from (REQ-015) —————
@@ -620,29 +619,29 @@
     html[data-mode="constellations"] body{overflow-y:auto;height:auto;min-height:100dvh}
     .chart-stage{flex:none;height:clamp(260px,52vh,600px)}
     .chart-head{padding:10px 2px 6px;text-align:center}
-    .chart-title{font-family:var(--caps);font-weight:700;font-size:15px;letter-spacing:.3em;
+    .chart-title{font-family:var(--caps);font-weight:700;font-size:20px;letter-spacing:.12em;
       text-transform:uppercase;color:var(--gold-soft);display:flex;align-items:center;
       justify-content:center;gap:14px}
     .chart-title::before,.chart-title::after{content:"";width:24px;height:1px;
       background:var(--gold-soft);opacity:.55}
-    .chart-sub{margin-top:6px;font-size:12.5px;color:var(--ink-hi);font-variant-numeric:tabular-nums}
+    .chart-sub{margin-top:6px;font-size:16px;color:var(--ink-hi);font-variant-numeric:tabular-nums}
     .chart-sub b{font-weight:500}
-    .chart-sub span{font-family:var(--serif);font-style:italic;font-size:14px;color:var(--ink-mid)}
-    .chart-where{margin-top:4px;font-size:12.5px;color:var(--ink-hi);font-variant-numeric:tabular-nums}
-    .chart-vis{font-family:var(--serif);font-style:italic;font-weight:600;font-size:15px;line-height:1.4;
+    .chart-sub span{font-family:var(--serif);font-style:italic;font-size:17px;color:var(--ink-mid)}
+    .chart-where{margin-top:4px;font-size:16px;color:var(--ink-hi);font-variant-numeric:tabular-nums}
+    .chart-vis{font-family:var(--serif);font-style:italic;font-weight:600;font-size:18px;line-height:1.4;
       color:var(--scripture);margin:6px auto 0;max-width:46ch;text-wrap:pretty}
-    .chart-note{font-family:var(--serif);font-style:italic;font-size:12.5px;color:var(--gold-soft);
+    .chart-note{font-family:var(--serif);font-style:italic;font-size:16px;color:var(--gold-soft);
       margin:6px auto 0;max-width:46ch}
-    .chart-load{font-family:var(--caps);font-weight:600;font-size:11px;letter-spacing:.2em;
+    .chart-load{font-family:var(--caps);font-weight:600;font-size:14px;letter-spacing:.1em;
       color:var(--ink-mid);margin-top:6px}
     .chart-where:empty,.chart-note:empty,.chart-load:empty,.chart-sub span:empty{display:none}
-    .skylist .lh{font-family:var(--caps);font-weight:700;font-size:11px;letter-spacing:.3em;color:var(--ink-mid)}
+    .skylist .lh{font-family:var(--caps);font-weight:700;font-size:15px;letter-spacing:.12em;color:var(--ink-mid)}
     .skylist .ledger-h{margin-top:8px}
     .skylist .cols{padding-top:2px}
     /* A constellation row is a real button dressed as the column row it was. */
     /* Seventy-odd buttons, each a full 44px thumb target (DEC-053): the list
        scrolls anyway, so height costs nothing here that it would cost the fold. */
-    button.crow{width:100%;min-height:44px;align-items:center;background:transparent;border:0;border-bottom:1px solid var(--hair-soft);
+    button.crow{width:100%;min-height:44px;align-items:baseline;background:transparent;border:0;border-bottom:1px solid var(--hair-soft);
       font:inherit;color:inherit;text-align:left;cursor:pointer;-webkit-appearance:none;appearance:none;border-radius:0}
     button.crow:hover .n{color:var(--ink-hi)}
     .crow.chosen .n{color:var(--sunlight)!important}
@@ -652,13 +651,16 @@
       /* Portrait is a STACK: seal, verse, hero, dial, plinth. Nothing is
          absolutely positioned; nothing can overlap; the body scrolls. */
       body{overflow-y:auto;height:auto;min-height:100dvh}
-      header{padding-top:14px}
-      .brand{height:40px}
+      header{padding-top:10px}
+      .brand{height:32px}
       .brand img{height:26px}
-      .verse{font-size:19px;line-height:1.3;max-width:34ch}
-      .verse-ref{font-size:11px;letter-spacing:.3em}
-      .when{margin-top:12px;font-size:16px}
-      .hero{margin-top:3px}
+      /* The Word keeps its place under the seal and its whole text; it is set
+         smaller so that tonight's invitation fits above the dial (DEC-073). */
+      .masthead{margin-top:6px}
+      .verse{font-size:17px;line-height:1.24;max-width:none;padding:0}
+      .verse-ref{font-size:14px;letter-spacing:.12em;margin-top:2px}
+      .when{margin-top:7px;font-size:16px}
+      .hero{margin-top:1px}
       .hero span{font-size:24px}
       .hero b{font-size:22px}
       /* On a phone the event's time always takes the line under the
@@ -666,60 +668,55 @@
          dropped under "10h 15m · Thu Sep 3" — so the header changed height
          as the sun was dragged past sunset, and the dial moved 18px under
          the finger that was dragging it. A fixed place cannot do that. */
-      .hero i{font-size:14px;flex-basis:100%;text-align:center}
+      .hero i{font-size:16px;flex-basis:100%;text-align:center}
       .stage{flex:none;padding:4px 16px 2px}
       .plinth{padding:0 16px 14px}
-      .bays{grid-template-columns:.95fr 1.3fr 1.1fr;padding:10px 0 9px}
-      .bay{padding:0 8px}
-      .bay .k{font-size:11px}
-      .bay .v{font-size:13.5px}
-      #station-bay .v{font-size:12.5px}
-      .bay .s{font-size:12px}
-      /* Six units do not share a phone's one row — MONTH alone needs about
-         72px and a 320px rail has 48 for each — so they stand three to a row,
-         finest first: SEC MIN HOUR, then DAY PHASE MONTH (REQ-017). A third
-         of the rail each makes every arrow's half at least 48px wide, a full
-         thumb target, where four cells in a row had left them 28 (DEC-053's
-         exception for the steppers is retired on phones). NOW, HOLD and SET
-         TIME take the row under them, a third each and 44px tall. */
-      .cell{flex:1 1 30%;min-width:58px}
-      /* 45px: the hairline over the second row is inside the cell's box, and
-         the target under it must still be a whole 44. */
-      .cell:nth-child(n+4){border-top:1px solid var(--hair-soft);min-height:45px}
-      .cell span{min-width:0;font-size:11px;letter-spacing:.1em}
+      .guess,.invite{padding:8px 16px 0}
+      #tonight-begin{padding:8px 14px}
+      /* Sun and Moon side by side, the station across the row beneath them:
+         three columns cannot hold 16px times on a phone (DEC-073). */
+      .bays{grid-template-columns:1fr 1fr;padding:0 0 6px}
+      .bay{padding:0 0 0 10px;display:flex;flex-direction:column;justify-content:flex-end}
+      .bay:first-child{padding:0 10px 0 2px}
+      .bay .v{font-size:16px}
+      .bay .s{font-size:16px}
+      .bay .jump{letter-spacing:-.02em}
+      #station-bay{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start;
+        gap:0 12px;padding:0 2px;border-left:0;margin-top:8px;border-top:1px solid var(--hair-soft)}
+      #station-bay .v{font-size:17px;width:auto;flex:1 1 0;min-width:96px;min-height:44px;margin:0;
+        text-decoration:underline;text-decoration-color:var(--hair);text-underline-offset:4px}
+      #station-bay .s{margin:0}
+      #now,#freeze,#time-toggle,#observing-toggle{flex:1 1 auto;padding:9px 4px;letter-spacing:.04em}
       .rail-acts{flex:1 1 100%;border-top:1px solid var(--hair-soft);min-height:45px}
-      #now,#freeze,#time-toggle,#observing-toggle{flex:1 1 0;padding:9px 4px}
-      :is(#time-toggle,#observing-toggle){letter-spacing:.14em}
-      .lrow .d{font-size:12px}
-      /* Three tabs at 11px and .1em tracking measure 264px; a 320px phone
-         has 288px for them, so the gap gives way before the letters do. */
-      .modes{margin-top:12px;gap:clamp(10px,3vw,20px)}
-      .modes button{font-size:11px;letter-spacing:.1em}
-      /* The slop reaches 4px sideways, under half the smallest gap, so the
+      /* The gap gives way before the letters do: 288px at 320. */
+      .modes{margin-top:6px;gap:clamp(8px,3vw,20px)}
+      .modes button{font-size:15px;letter-spacing:.02em}
+      /* The slop reaches 4px sideways, never past half the smallest gap, so the
          tabs' hit boxes never meet (touch.mjs holds this at 320). */
       .modes button::after{left:-4px;right:-4px}
-      /* The focused views stand where the dial would: the page keeps its height. */
-      .focus{min-height:52vh;padding:24px 16px}
-      .focus-lead{font-size:19px}
-      .focus-note{font-size:15px}
     }
-    /* At 320px the arrows sit flush against the month label. */
-    @media (min-width:360px) and (max-width:720px){.cell{gap:6px}}
+    @media (max-width:340px){
+      .modes button{font-size:14px;letter-spacing:0}
+      .stepper{gap:10px}
+      .pdetail{padding-left:12px}
+    }
     @media screen and (min-width:721px){
-      .cell{flex:1 1 16%;gap:6px}
-      .rail-acts{flex:1 1 100%;border-top:1px solid var(--hair-soft);min-height:45px}
+      /* A tablet has room for the stepper and the words on one row. */
+      .stepper{flex:1 1 44%}
+      .rail-acts{flex:1 1 52%;align-items:center;min-height:45px}
+      .rail-acts button{min-height:52px}
       #now,#freeze,#time-toggle,#observing-toggle{flex:1 1 0}
     }
     @media screen and (min-width:1024px) and (orientation:landscape){
       html[data-mode="day4"] main{display:grid;grid-template-columns:minmax(0,44fr) minmax(0,56fr);
         max-width:1480px;width:100%;margin:0 auto;align-items:start;align-content:start}
-      html[data-mode="day4"] .view-tools{grid-column:1/-1}
+      html[data-mode="day4"] :is(.view-tools,.guess,.invite){grid-column:1/-1}
       html[data-mode="day4"] #stage{position:sticky;top:0;height:min(44vw,95dvh);min-height:344px;
         padding:12px;grid-column:1}
       #view-day4 .plinth{grid-column:2;min-width:0;padding-left:8px}
       #view-day4 .plinth::before{width:100%;top:0;background:var(--print-0)}
-      #view-day4 .cell{flex:1 1 30%}
-      #view-day4 .cell:nth-child(n+4){border-top:1px solid var(--hair-soft);min-height:45px}
+      #view-day4 :is(.stepper,.rail-acts){flex:1 1 100%}
+      #view-day4 .rail-acts{border-top:1px solid var(--hair-soft)}
     }
     .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;
       overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
@@ -772,8 +769,8 @@
       #firmament{position:absolute; height:100%}
 
       /* Chrome that cannot be operated on paper. */
-      .rail, .station-toggle, #stationbar, #station-status, .modes, .focus-t, #now, #freeze, .tonight-toggle,
-      .trouble{display:none}
+      .rail, .station-toggle, #stationbar, #station-status, .modes, #now, #freeze, .tonight-toggle,
+      .guess, #tonight-begin, #darkened-open, .trouble{display:none}
       .plinth::before, .focus-context::before{display:none}
       /* The plinth's own scrim is the ground under the type; keep it. */
       .plinth{page-break-inside:auto; padding-top:4mm}
@@ -790,9 +787,9 @@
       .ledger-h, .section{page-break-after:avoid}
       thead{display:table-header-group}
     }
-    .sites{border-top:1px solid var(--hair);padding:12px 0;font:16px/1.4 var(--serif)}
+    .sites{border-top:1px solid var(--hair);padding:12px 0;font:600 17px/1.4 var(--serif)}
     .sites ul{list-style:none;padding:0;margin:0}
-    .sites h2{font:700 12px var(--caps);letter-spacing:.12em;text-transform:uppercase}
+    .sites h2{font:700 15px var(--caps);letter-spacing:.08em}
     .sites p{margin:6px 0;overflow-wrap:anywhere}
     .site-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:6px 0}
     .sites :is(input,button){min-width:0;min-height:44px;border:1px solid var(--ink-mid);
@@ -800,7 +797,7 @@
     .sites button{cursor:pointer}
     .sites button:hover{border-color:var(--sunlight)}
     .sites .recall{text-align:left}
-    .sites small{display:block;color:var(--ink-mid);font:12px/1.5 var(--mono)}
+    .sites small{display:block;color:var(--ink-mid);font:16px/1.4 var(--mono);letter-spacing:-.02em}
     .sites input::placeholder{color:var(--ink-mid)}
     @media print{.sites{display:none}}
     /* Stargazer already has a TOOLS door. Keep its resting dial intact (DEC-026). */
@@ -812,7 +809,8 @@
     .view-tools{position:relative;flex:none;width:min(100%,820px);margin:0 auto;padding:0 var(--pad) 12px;box-sizing:border-box}
     .view-tools input[type=url]{width:100%;box-sizing:border-box;color:inherit;background:transparent;
       border:1px solid var(--hair);font:16px var(--mono);min-height:44px}
-    .observing summary{cursor:pointer;font:700 12px/46px var(--caps);letter-spacing:.12em;text-transform:uppercase}
+    /* One typeface for everything that is pressed in TOOLS and the dialogs. */
+    .observing summary{cursor:pointer;font:600 18px/46px var(--serif)}
     .view-tools label{cursor:pointer}
     .view-tools button{margin:4px 0}
     .view-tools[hidden],.view-tools input[hidden]{display:none}
@@ -820,7 +818,6 @@
     .tool-row details{flex:1;min-width:0}
     .tool-row:has(details[open]){display:block}
     .tool-row summary{list-style:revert}
-    .tool-row button{font-size:15px}
     dialog.explorer{margin:auto;background:var(--print-0);color:var(--ink-hi);width:min(94vw,660px);
       max-height:92dvh;overflow:auto;padding:16px;border:1px solid var(--ink-mid);border-radius:8px}
     dialog.explorer::backdrop{background:rgba(0,0,0,.68)}
@@ -833,37 +830,47 @@
       #orbit-dialog > :not(canvas){grid-column:2}
       #orbit-chart{grid-column:1;grid-row:1/6;position:sticky;top:0;margin:0}
     }
-    #orbit-list{padding-left:2em;font:15px/1.65 var(--mono);font-variant-numeric:tabular-nums}
+    #orbit-list{padding-left:2em;font:16px/1.6 var(--mono);font-variant-numeric:tabular-nums}
     #earth-preview:disabled{color:var(--ink-mid);border-style:dashed;cursor:not-allowed}
-    .explorer h2{font:600 20px var(--serif)}
+    .explorer h2{font:600 24px var(--serif)}
+    /* The darkened hours, explained (DEC-073). */
+    #darkened-dialog blockquote{margin:14px 0 10px;padding-left:14px;border-left:2px solid var(--gold-soft)}
+    #darkened-dialog blockquote p{font:italic 700 21px/1.35 var(--serif);color:var(--scripture);margin:0}
+    #darkened-dialog cite{display:block;font:700 14px var(--caps);letter-spacing:.08em;color:var(--gold-soft);margin-top:6px}
+    #darkened-times{color:var(--sunlight)}
     .explorer .map{position:relative;margin:12px 0}
     .map img,.map canvas{display:block;width:100%;height:auto}
     .map canvas{position:absolute;inset:0;cursor:crosshair;touch-action:manipulation}
     .explorer input{flex:1;min-width:0;height:44px}
-    .explorer label{font-size:16px}
+    .explorer label{font-size:17px}
     .gauges{padding:0 0 8px;border-bottom:1px solid var(--hair)}
     .gauges svg{display:block;max-width:440px;width:100%;margin:auto;stroke:var(--ink-mid);fill:none}
-    .gauges svg text{stroke:none;fill:var(--ink-hi);text-anchor:middle;font:14px var(--mono)}
+    .gauges svg text{stroke:none;fill:var(--ink-hi);text-anchor:middle;font:16px var(--mono)}
     .gauges svg .needle{stroke:var(--sunlight);stroke-width:3;stroke-linecap:round}
     .gauges svg .pivot{fill:var(--sunlight);stroke:none}
     .gauges p{text-align:center}
     .observing .gauges label{justify-content:center}
-    .observing .gauges select{font-size:16px}
     .field-guide figure{display:grid;grid-template-columns:84px 1fr;gap:12px;align-items:center;
       margin:0;padding:12px 0;border-top:1px solid var(--hair);font:16px/1.45 var(--serif)}
     .field-guide svg{width:100%;fill:none;stroke:var(--sunlight);stroke-width:1.5;stroke-linecap:round}
-    .field-guide svg text{fill:var(--ink-hi);stroke:none;font:13px var(--mono);text-anchor:middle}
+    .field-guide svg text{fill:var(--ink-hi);stroke:none;font:17px var(--mono);text-anchor:middle}
     .field-guide strong{display:block;color:var(--sunlight)}
     .observing #screen-notice:empty{margin:0}
-    .observing{border-top:1px solid var(--hair);color:var(--ink-hi);font-size:15px}
+    .observing{border-top:1px solid var(--hair);color:var(--ink-hi);font-size:17px}
+    /* TOOLS in three groups: what moves the clock, what opens, what stays set. */
+    .toolgroup{padding:4px 0 12px}
+    .toolgroup + .toolgroup{border-top:1px solid var(--hair-soft)}
+    .toolgroup h2{font:700 15px/1.2 var(--caps);letter-spacing:.08em;color:var(--gold-soft);padding:10px 0 8px}
+    .toolgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:8px}
     @media screen and (min-width:721px){
-      .rail-acts :is(#now,#freeze,#time-toggle,#observing-toggle){padding-inline:5px;letter-spacing:.08em;min-width:46px}
+      .rail-acts :is(#now,#freeze,#time-toggle,#observing-toggle){padding-inline:5px;letter-spacing:.06em;min-width:46px}
     }
-    .observing p{margin:8px 0;font:16px/1.45 var(--serif)}
+    .observing p{margin:8px 0;font:500 17px/1.4 var(--serif)}
     .observing input{accent-color:var(--sunlight)}
-    .bearings span{font:16px/1.35 var(--serif)}
-    .observing .guide{font-size:15px;color:var(--ink-mid)}
-    .observing button,.observing select,.observing label{color:inherit;font:inherit;min-height:44px;padding:0 6px}
+    .observing input[type=checkbox]{flex:none;width:22px;height:22px}
+    .bearings span{font:500 17px/1.3 var(--serif)}
+    .observing .guide{font-size:16px;color:var(--ink-mid)}
+    .observing button,.observing select,.observing label{color:inherit;font:600 18px/1.15 var(--serif);min-height:44px;padding:4px 10px}
     .observing button,.observing select{border:1px solid var(--hair);background:transparent;border-radius:4px}
     .observing button:hover,.observing button[aria-pressed=true]{color:var(--sunlight);border-color:currentColor}
     .observing option{color:CanvasText;background:Canvas}
@@ -871,7 +878,7 @@
     .observing label,.playback{display:flex;align-items:center;gap:6px}
     .playback{flex-wrap:wrap;margin:8px 0}
     .playback button{flex:1 0 auto}
-    .bearings{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px 12px}
+    .bearings{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);align-items:center;gap:8px 12px}
     .observing button{touch-action:manipulation;user-select:none;cursor:pointer}
     @media print{.observing{display:none}}
   </style>
@@ -912,6 +919,20 @@
       <p id="shared-description"></p>
       <button id="exit-shared">Return to my view</button>
     </div>
+    <section class="guess" id="guess" aria-label="Where you are" hidden>
+      <p id="guess-words"></p>
+      <button id="guess-locate">Use my location</button>
+      <button id="guess-city">Choose a city</button>
+      <p id="guess-status" role="status"></p>
+    </section>
+    <!-- The one invitation (DEC-073): what is up, and the button that shows it. -->
+    <section class="invite" id="invite" aria-label="Tonight’s sky" hidden>
+      <div class="invite-words">
+        <p id="tonight-line"></p>
+        <p id="tonight-sign"></p>
+      </div>
+      <button id="tonight-begin" aria-haspopup="dialog" aria-describedby="tonight-line">Begin tonight</button>
+    </section>
   <div class="stage" id="stage">
     <canvas id="sky" role="img" aria-describedby="sky-transcript"
       aria-label="Live astronomical dial: the sun rides a 24-hour ring showing day, night, and the current time"></canvas>
@@ -921,6 +942,7 @@
   <div class="view" id="view-day4" role="tabpanel" aria-labelledby="tab-day4">
   <section class="plinth" aria-label="Readouts and controls">
     <div class="plinth-in">
+      <button id="darkened-open" aria-haspopup="dialog">The darkened hours</button>
       <p class="passion" id="passion"></p>
       <div class="bays">
         <div class="bay">
@@ -971,7 +993,8 @@
           <ul id="site-list"></ul>
         </section>
         <div class="rail" role="group" aria-label="Time travel">
-        <div id="steppers" style="display:contents"></div>
+        <!-- One stepper and its unit picker, built by the shell (DEC-073). -->
+        <div id="steppers" class="stepper"></div>
         <div class="rail-acts">
           <button id="now" aria-label="Return to the present">NOW</button>
           <button id="freeze" aria-pressed="false" aria-label="Hold the clock where it is">HOLD</button>
@@ -989,54 +1012,66 @@
       </div>
       <p class="jumpnote" role="status" id="jump-feedback" hidden></p>
         <div class="observing" id="observing" hidden>
-          <div class="bearings">
-            <button id="sun-peak">Next solar noon</button><span id="sun-bearing"></span>
-            <button id="moon-peak">Next Moon peak</button><span id="moon-bearing"></span>
-          </div>
-          <button id="orbit-open" aria-haspopup="dialog">Solar system</button>
-          <button id="earth-open" aria-haspopup="dialog">Explore Earth</button>
-          <details id="gauges" class="gauges">
-            <summary id="gauge-toggle">Altitude and azimuth</summary>
-            <label>Object <select id="gauge-body" aria-label="Gauge object">
-              <option>Sun</option><option>Moon</option><option>Mercury</option><option>Venus</option>
-              <option>Mars</option><option>Jupiter</option><option>Saturn</option>
-            </select></label>
-            <svg viewBox="0 0 320 180" aria-hidden="true">
-              <g transform="translate(70 78)">
-                <path d="M0-52A52 52 0 0 1 0 52M0-52V52M-25 0H52M33-33L37-37M33 33L37 37"/>
-                <text y="-60">+90°</text><text y="70">−90°</text><text x="67" y="5">0°</text>
-                <path class="needle" id="alt-needle" d="M0 0H46"/><circle class="pivot" r="4"/>
-                <text y="94">Altitude</text>
-              </g>
-              <g transform="translate(240 78)">
-                <circle r="52"/><path d="M0-52V52M-52 0H52M33-33L37-37M33 33L37 37M-33-33L-37-37M-33 33L-37 37"/>
-                <text y="-60">N</text><text x="65" y="5">E</text><text y="70">S</text><text x="-65" y="5">W</text>
-                <path class="needle" id="az-needle" d="M0 0V-46"/><circle class="pivot" r="4"/>
-                <text y="94">Azimuth</text>
-              </g>
-            </svg>
-            <p id="gauge-reading"></p>
-          </details>
-          <p>Astronomical twilight on this date · <span id="twilight"></span></p>
-          <p class="guide">Rise, peak and set buttons go to the next event. Hold an arrow to repeat.</p>
-          <div class="playback">
-            <button id="prev-year" aria-label="Back one year">‹ Year</button>
-            <button id="next-year" aria-label="Forward one year">Year ›</button>
+          <section class="toolgroup" aria-labelledby="tools-jump">
+            <h2 id="tools-jump">Jump to</h2>
+            <div class="bearings">
+              <button id="sun-peak">Next solar noon</button><span id="sun-bearing"></span>
+              <button id="moon-peak">Next Moon peak</button><span id="moon-bearing"></span>
+            </div>
+            <div class="playback">
+              <button id="prev-year" aria-label="Back one year">‹ Year</button>
+              <button id="next-year" aria-label="Forward one year">Year ›</button>
+            </div>
+            <div class="playback">
+              <label>Play by <select id="pace" aria-label="Playback step">
+                <option value="minute">minute</option><option value="hour" selected>hour</option>
+                <option value="day">day</option><option value="month">month</option>
+                <option value="year">year</option>
+              </select></label>
+              <button id="reverse" aria-pressed="false">Reverse</button>
+              <button id="play" aria-pressed="false">Play</button>
+            </div>
+            <p class="guide">Rise, peak and set buttons go to the next event. Hold an arrow to repeat.</p>
+          </section>
+          <section class="toolgroup" aria-labelledby="tools-explore">
+            <h2 id="tools-explore">Explore</h2>
+            <div class="toolgrid">
+              <button id="keepsake-open" aria-haspopup="dialog">Sky on a special day</button>
+              <button id="orbit-open" aria-haspopup="dialog">Solar system</button>
+              <button id="earth-open" aria-haspopup="dialog">Explore Earth</button>
+            </div>
+            <details id="gauges" class="gauges">
+              <summary id="gauge-toggle">Altitude and azimuth</summary>
+              <label>Object <select id="gauge-body" aria-label="Gauge object">
+                <option>Sun</option><option>Moon</option><option>Mercury</option><option>Venus</option>
+                <option>Mars</option><option>Jupiter</option><option>Saturn</option>
+              </select></label>
+              <svg viewBox="0 0 320 180" aria-hidden="true">
+                <g transform="translate(70 78)">
+                  <path d="M0-52A52 52 0 0 1 0 52M0-52V52M-25 0H52M33-33L37-37M33 33L37 37"/>
+                  <text y="-60">+90°</text><text y="70">−90°</text><text x="70" y="5">0°</text>
+                  <path class="needle" id="alt-needle" d="M0 0H46"/><circle class="pivot" r="4"/>
+                  <text y="94">Altitude</text>
+                </g>
+                <g transform="translate(240 78)">
+                  <circle r="52"/><path d="M0-52V52M-52 0H52M33-33L37-37M33 33L37 37M-33-33L-37-37M-33 33L-37 37"/>
+                  <text y="-60">N</text><text x="65" y="5">E</text><text y="70">S</text><text x="-65" y="5">W</text>
+                  <path class="needle" id="az-needle" d="M0 0V-46"/><circle class="pivot" r="4"/>
+                  <text y="94">Azimuth</text>
+                </g>
+              </svg>
+              <p id="gauge-reading"></p>
+            </details>
+            <p>Astronomical twilight on this date · <span id="twilight"></span></p>
+          </section>
+          <section class="toolgroup" aria-labelledby="tools-settings">
+            <h2 id="tools-settings">Settings</h2>
             <label><input id="midnight" type="checkbox"> Midnight on top</label>
-          </div>
-          <div class="playback">
-            <label id="awake-label"><input id="awake" type="checkbox" autocomplete="off" aria-describedby="awake-status"> Keep screen awake</label>
-            <span id="awake-status" role="status"></span>
-          </div>
-          <div class="playback">
-            <label>Play by <select id="pace" aria-label="Playback step">
-              <option value="minute">minute</option><option value="hour" selected>hour</option>
-              <option value="day">day</option><option value="month">month</option>
-              <option value="year">year</option>
-            </select></label>
-            <button id="reverse" aria-pressed="false">Reverse</button>
-            <button id="play" aria-pressed="false">Play</button>
-          </div>
+            <div class="playback">
+              <label id="awake-label"><input id="awake" type="checkbox" autocomplete="off" aria-describedby="awake-status"> Keep screen awake</label>
+              <span id="awake-status" role="status"></span>
+            </div>
+          </section>
         </div>
         <section class="ledger tonight" aria-label="Constellations tonight">
         <div class="ledger-h">
@@ -1161,7 +1196,7 @@
           <svg aria-hidden="true" viewBox="0 0 96 96">
             <circle cx="48" cy="48" r="31"/><path d="M48 48 70 26 M36 21Q48 15 60 21l-3-6m3 6-7 1"/>
             <circle cx="70" cy="26" r="5" fill="currentColor"/>
-            <text x="48" y="12">12</text><text x="48" y="94">12</text>
+            <text x="48" y="12">NOON</text><text x="48" y="94">MIDNIGHT</text>
           </svg>
           <figcaption><strong>One turn is one day</strong>In Stargazer, read clockwise from noon at the top. Drag the Sun to change time. Open TOOLS to put midnight at the top instead.</figcaption>
         </figure>
@@ -1185,6 +1220,17 @@
       </details>
     </section>
   </main>
+  <!-- What the dark arc on the band is (DEC-073). The verse is ESV, whole. -->
+  <dialog id="darkened-dialog" class="observing explorer" aria-labelledby="darkened-title">
+    <div class="tool-row"><h2 id="darkened-title">The darkened hours</h2><button id="darkened-close" autofocus>Close</button></div>
+    <blockquote>
+      <p>&ldquo;And when the sixth hour had come, there was darkness over the whole land until the ninth hour.&rdquo;</p>
+      <cite>Mark 15:33 &middot; ESV</cite>
+    </blockquote>
+    <p>These are the hours when Jesus hung on the cross. The dark part of the dial marks them every day, under a small gold cross.</p>
+    <p>The Gospel counts the hours from sunrise, with twelve hours from sunrise to sunset. So the sixth hour is the middle of the day, and the ninth is halfway from there to sunset.</p>
+    <p id="darkened-times"></p>
+  </dialog>
   <dialog id="orbit-dialog" class="observing explorer" aria-labelledby="orbit-title">
     <div class="tool-row"><h2 id="orbit-title">Around the Sun</h2><button id="orbit-close" autofocus>Close</button></div>
     <p class="guide">From ecliptic north, planets move counterclockwise. Rings are evenly spaced and planets are enlarged. Top left: enlarged Moon orbit around Earth (3).</p>

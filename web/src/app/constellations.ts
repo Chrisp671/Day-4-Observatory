@@ -227,10 +227,52 @@ export const DARK_ENOUGH_ALTITUDE_DEG = -6;
 export const isDarkEnough = (sunAltitudeDeg: number): boolean =>
   sunAltitudeDeg < DARK_ENOUGH_ALTITUDE_DEG;
 
+/** Under this, a setting constellation is as good as gone: nobody gets outside
+ * and finds it in time, so it does not head a list (DEC-073). */
+export const LEAVING_MILLIS = 10 * 60_000;
+
+const leaving = (e: SkyEntry): boolean =>
+  e.status === "up" && e.untilMillis !== null && e.untilMillis < LEAVING_MILLIS;
+
+/** What the Constellations view opens on must stay up at least this long. */
+export const OPENING_MILLIS = 30 * 60_000;
+/** High enough to clear trees and houses, not so high it strains the neck. */
+const OPENING_ALTITUDE_DEG = [25, 80] as const;
+
+/**
+ * The constellation to open on (DEC-073): high, well known, and staying —
+ * whether or not it is dark. Each requirement is dropped in turn, fame before
+ * height and height before staying, until something fits; the highest wins.
+ * Null only when nothing at all is up.
+ */
+export function openingConstellation(
+  lstHours: number,
+  latitudeDeg: number,
+  catalog: readonly Constellation[] = CONSTELLATIONS,
+): Constellation | null {
+  const up = catalog
+    .map((c) => ({
+      c,
+      e: skyEntry(c, lstHours, latitudeDeg),
+      alt: altAz(c.raHours, c.decDeg, lstHours, latitudeDeg).altitudeDeg,
+    }))
+    .filter(({ e }) => e.status === "up" || e.status === "circumpolar")
+    .sort((a, b) => b.alt - a.alt);
+  const stays = ({ e }: (typeof up)[number]): boolean => e.untilMillis === null || e.untilMillis >= OPENING_MILLIS;
+  const high = ({ alt }: (typeof up)[number]): boolean =>
+    alt >= OPENING_ALTITUDE_DEG[0] && alt <= OPENING_ALTITUDE_DEG[1];
+  const pick = up.find((x) => stays(x) && high(x) && x.c.notable === true)
+    ?? up.find((x) => stays(x) && high(x))
+    ?? up.find(stays)
+    ?? up[0];
+  return pick?.c ?? null;
+}
+
 /**
  * The board, ordered as an observer reads it: what's already up (soonest to
- * leave first — catch it now), then what's coming (soonest to arrive), then
- * the ones that never rise here. Callers may show fewer than the full list.
+ * leave first — catch it now; the ones already leaving go last), then what's
+ * coming (soonest to arrive), then the ones that never rise here. Callers may
+ * show fewer than the full list.
  */
 export function tonightBoard(
   lstHours: number,
@@ -242,6 +284,7 @@ export function tonightBoard(
     .map((c) => skyEntry(c, lstHours, latitudeDeg))
     .sort((a, b) => {
       if (rank[a.status] !== rank[b.status]) return rank[a.status] - rank[b.status];
+      if (leaving(a) !== leaving(b)) return leaving(a) ? 1 : -1;
       return (a.untilMillis ?? Infinity) - (b.untilMillis ?? Infinity);
     });
 }

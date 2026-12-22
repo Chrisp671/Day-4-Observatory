@@ -5,7 +5,7 @@ import { fmt12 } from "./clock12";
 import { parseEntry } from "./timeentry";
 import { CONSTELLATIONS, skyEntry } from "./constellations";
 import { RING_ORDER } from "../ui/clockface";
-import { type PlinthInput, sceneConstellation, scenePlanets, sceneReadouts, sceneRete, sceneSpoken, sceneTonight } from "./scene-plinth";
+import { darkenedWords, openingChart, type PlinthInput, sceneConstellation, scenePlanets, sceneReadouts, sceneRete, sceneSpoken, sceneTonight } from "./scene-plinth";
 import type { SceneRequest } from "./scene";
 
 const NYC = { lat: 40.0, lon: -74.0 };
@@ -347,7 +347,7 @@ describe("sceneTonight", () => {
     const rows = [...(out.programme[1]?.rows ?? []), ...(out.programme[2]?.rows ?? [])];
     expect(rows.length).toBeGreaterThan(0);
     for (const r of rows) {
-      expect(r.line).toMatch(/^(sets \d|rises \d|all night)/);
+      expect(r.line).toMatch(/^(sets [1-9]|rises [1-9]|setting now|rising now|all night)/);
       expect(r.color).toBeNull();
     }
     expect(rows.some((r) => r.starred)).toBe(true);
@@ -381,6 +381,33 @@ describe("sceneSpoken", () => {
         expect(spoken).toMatch(new RegExp(`until ${h12}:\\d{2} ${setHours < 12 ? "am" : "pm"}\\.$`));
       }
     }
+  });
+});
+
+describe("what the Constellations view opens on (DEC-073)", () => {
+  it("is up, at least 25° high and not about to set, day or night", () => {
+    for (const t of [NOON, NIGHT]) {
+      const name = openingChart(t, NYC) as string;
+      const row = sceneTonight(input(t, null)).programme[1]?.rows.find((r) => r.name === name);
+      expect(row, name).toBeDefined();
+      expect(row?.line).toMatch(/all night|^sets (\d+h|[3-5]\dm)/);
+    }
+  });
+});
+
+describe("the darkened hours in words (DEC-073)", () => {
+  it("gives the band's own span as clock times, and how long an hour ran", () => {
+    expect(darkenedWords({ fromHours: 11.8, toHours: 14.1 }, "Chicago", false)).toBe(
+      "Today in Chicago the sixth hour comes at 11:48 am and the ninth at 2:06 pm. Each of these hours lasts 46 minutes.",
+    );
+  });
+  it("crosses midnight on a borrowed clock without a negative hour", () => {
+    expect(darkenedWords({ fromHours: 23.5, toHours: 2.5 }, "Tokyo", true)).toBe(
+      "On the date shown in Tokyo the sixth hour comes at 11:30 pm and the ninth at 2:30 am. Each of these hours lasts 60 minutes.",
+    );
+  });
+  it("says plainly that a polar day or night has no such hours", () => {
+    expect(darkenedWords(null, "Longyearbyen", false)).toContain("no sunrise to count the hours from");
   });
 });
 
@@ -493,7 +520,7 @@ describe("sceneConstellation (REQ-015)", () => {
       const out = sceneConstellation(withChart(NIGHT + e.untilMillis - 30_000, c.name));
       if (out === null || out.where !== "") continue;
       seen++;
-      expect(out.status, c.name).toMatch(/^Up now · sets in 0m$/);
+      expect(out.status, c.name).toMatch(/^(Setting now|Up now · sets in [1-9]m)$/);
       expect(out.visibility, c.name).toMatch(/^Setting now, right on the [a-z]+ horizon/);
     }
     expect(seen).toBeGreaterThan(3);

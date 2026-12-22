@@ -75,6 +75,16 @@ describe("naming a spot by the nearest city", () => {
   });
 });
 
+describe("the largest city of a zone (DEC-073)", () => {
+  const entry = (name: string, tz: string) =>
+    ({ name, region: "", country: "US", lat: 1, lon: 2, tz, ascii: "" });
+  const index = cityIndex([entry("Big", "America/Chicago"), entry("Small", "America/Chicago")]);
+  it("is the first in the list, which is most populous first; null for a zone with none", () => {
+    expect(index.largestIn("America/Chicago")?.name).toBe("Big");
+    expect(index.largestIn("Asia/Tokyo")).toBeNull();
+  });
+});
+
 describe("folding", () => {
   it("is what the index searches by", () => {
     expect(fold("  Zürich ")).toBe("zurich");

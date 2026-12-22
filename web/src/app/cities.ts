@@ -99,6 +99,8 @@ export interface CityIndex {
   search(query: string, limit?: number): City[];
   /** The nearest city and how far it is, or null for an empty list. */
   nearest(lat: number, lon: number): { readonly city: City; readonly km: number } | null;
+  /** The most populous city keeping this zone, or null when none does. */
+  largestIn(tz: string): City | null;
 }
 
 /** Build the index once, over entries given most populous first. */
@@ -155,6 +157,8 @@ export function cityIndex(entries: readonly CityEntry[]): CityIndex {
       }
       return best === null ? null : { city: best, km: bestKm };
     },
+    // Rows are most-populous first.
+    largestIn: (tz: string) => cities.find((c) => c.tz === tz) ?? null,
   };
 }
 

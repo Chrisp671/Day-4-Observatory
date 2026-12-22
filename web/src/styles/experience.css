@@ -1,0 +1,165 @@
+/* Begin tonight (DEC-073): one dark room, one thing in it at a time.
+   Content is never under 18px, labels never under 14px, targets never under
+   48px (experience.test.ts reads this file). Every colour is a variable on
+   .exp so that red mode can replace all of them at once. */
+.exp{
+  --e-text:#F3ECDA; --e-soft:#C3D0DE; --e-gold:#E7BE5A; --e-line:rgba(231,190,90,.5);
+  --e-go:#E7BE5A; --e-go-ink:#0B0F18; --e-quiet:rgba(4,9,18,.72); --e-focus:#F7DE93;
+  position:fixed;inset:0;width:100%;height:100vh;height:100dvh;max-width:none;max-height:none;
+  margin:0;padding:0;border:0;overflow:hidden;color:var(--e-text);background:#02040A;
+  color-scheme:dark;font-family:var(--serif);font-weight:600;
+  /* Cormorant's old-style 1 reads as a capital I in "1:42 am". */
+  font-variant-numeric:lining-nums;
+  -webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-size-adjust:100%;
+}
+.exp[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
+.exp::backdrop{background:#000}
+.exp.red{
+  --e-text:#F04A36; --e-soft:#DE4030; --e-gold:#F04A36; --e-line:#8E2217;
+  --e-go:#3A0804; --e-go-ink:#FF5440; --e-quiet:#0C0100; --e-focus:#FF5440;
+  background:#000;
+}
+.exp ::selection{background:var(--e-gold);color:#000}
+
+.exp-night,.exp-glow{position:absolute;top:0;left:0;pointer-events:none;max-width:none}
+.exp-night{transition:transform 2.4s cubic-bezier(.22,.7,.2,1)}
+.exp-glow{animation:exp-breathe 9s ease-in-out infinite}
+@keyframes exp-breathe{50%{opacity:.78}}
+@keyframes exp-rise{from{opacity:0;transform:translateY(10px)}}
+
+/* ————— the bar: three quiet switches ————— */
+.exp-bar{position:relative;display:flex;gap:4px;padding:max(8px,env(safe-area-inset-top)) 12px 4px}
+.exp button{font-family:var(--serif);font-weight:700;color:var(--e-text);background:none;
+  border:1px solid transparent;border-radius:999px;cursor:pointer;min-height:48px;min-width:48px;
+  touch-action:manipulation}
+.exp button:focus-visible{outline:3px solid var(--e-focus);outline-offset:3px}
+.exp [hidden]{display:none}
+.exp .exp-bar button{font-size:18px;padding:0 10px;color:var(--e-soft);white-space:nowrap}
+.exp .exp-shut{margin-left:auto}
+/* On is a filled mark and a drawn edge, never a colour alone. */
+.exp-toggle::before{content:"";display:inline-block;width:11px;height:11px;margin-right:8px;
+  border:2px solid currentColor;border-radius:50%}
+.exp .exp-bar .exp-toggle[aria-pressed=true]{border-color:currentColor;color:var(--e-text)}
+.exp-toggle[aria-pressed=true]::before{background:currentColor}
+
+/* ————— the stage ————— */
+.exp-stage{grid-row:2;grid-column:1}
+.exp-stage.fades{-webkit-mask-image:linear-gradient(#000 calc(100% - 92px),transparent calc(100% - 44px));
+  mask-image:linear-gradient(#000 calc(100% - 92px),transparent calc(100% - 44px))}
+.exp .exp-more{grid-row:2;grid-column:1;align-self:end;justify-self:center;position:relative;
+  min-height:48px;font-size:18px;padding:4px 22px}
+.exp-more::after{content:"";display:inline-block;width:9px;height:9px;margin:0 0 4px 12px;
+  border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.exp-bar{grid-row:1}.exp-nav{grid-row:3}
+.exp-stage{position:relative;overflow:hidden auto;overscroll-behavior:contain;
+  display:flex;flex-direction:column;align-items:center;padding:0 24px 24px;text-align:center;
+  scrollbar-width:thin;scrollbar-color:var(--e-line) transparent}
+.exp-stage::before,.exp-stage::after{content:"";flex:1 0 0}
+.exp-stage>*{flex:none}
+.exp-words{width:100%;max-width:620px}
+.exp-words>*{animation:exp-rise .9s cubic-bezier(.2,.7,.2,1) backwards}
+.exp-words>:nth-child(2){animation-delay:.08s}
+.exp-words>:nth-child(3){animation-delay:.18s}
+.exp-words>:nth-child(4){animation-delay:.3s}
+.exp-words>:nth-child(n+5){animation-delay:.42s}
+.exp-stage h2{outline:none;text-wrap:balance}
+.exp-stage p{text-wrap:pretty}
+.exp-stage :is(.exp-caption,.exp-look,.exp-hint,.exp-note,.exp-line,.exp-where){text-wrap:balance}
+.exp-picture{width:100%;max-width:620px}
+.exp-slot{height:clamp(104px,27vh,320px)}
+.exp-story .exp-slot{height:clamp(72px,16vh,190px)}
+.exp-threshold .exp-slot{height:clamp(84px,19vh,230px)}
+.exp-caption{font-size:16px;font-style:italic;color:var(--e-soft);line-height:1.25}
+
+.exp-headline{font-size:clamp(34px,9.8vw,64px);line-height:1.08;font-weight:600;letter-spacing:-.01em;margin-top:18px}
+.exp-line{font-size:clamp(23px,6.2vw,31px);line-height:1.3;color:var(--e-gold);margin-top:14px}
+.exp-note{font-size:19px;line-height:1.35;color:var(--e-soft);margin-top:14px}
+.exp-place{margin-top:20px;font-size:20px;line-height:1.35;color:var(--e-soft)}
+.exp-place button{margin-top:10px}
+.exp-sign{margin:24px auto 0;padding-top:20px;max-width:480px;position:relative}
+.exp-sign::before,.exp-verse::before{content:"";position:absolute;top:0;left:50%;width:56px;margin-left:-28px;
+  border-top:1px solid var(--e-gold)}
+.exp-sign h3{font-family:var(--caps);font-weight:600;font-size:18px;letter-spacing:.06em;color:var(--e-gold)}
+.exp-sign p{font-size:21px;line-height:1.35;margin-top:6px}
+
+.exp-count{font-family:var(--caps);font-weight:600;font-size:16px;letter-spacing:.12em;color:var(--e-gold);margin-top:16px}
+.exp-name{font-size:clamp(48px,14vw,88px);line-height:1;font-weight:500;letter-spacing:-.015em;margin-top:2px;overflow-wrap:anywhere}
+.exp-when{font-size:19px;color:var(--e-gold);margin-top:12px}
+.exp-where{font-size:clamp(25px,6.6vw,36px);line-height:1.18;margin-top:14px;text-wrap:balance}
+.exp-until{font-size:20px;color:var(--e-gold);margin-top:8px}
+.exp-look{font-size:clamp(20px,5.2vw,24px);line-height:1.38;color:var(--e-soft);margin-top:14px}
+.exp-help{margin-top:20px}
+.exp-tale{font-size:clamp(21px,5.6vw,27px);line-height:1.4;margin-top:16px}
+.exp-verse{margin-top:26px;padding-top:22px;position:relative}
+.exp-verse p{font-style:italic;font-weight:700;font-size:clamp(23px,6vw,31px);line-height:1.3;text-wrap:balance}
+.exp-verse cite{display:block;font-family:var(--caps);font-style:normal;font-weight:600;font-size:16px;
+  letter-spacing:.08em;color:var(--e-gold);margin-top:12px}
+.exp-closing .exp-headline{font-size:clamp(38px,10.4vw,72px)}
+
+/* ————— the way on ————— */
+.exp-nav{position:relative;display:flex;gap:12px;width:100%;max-width:668px;margin:0 auto;
+  padding:10px 24px max(16px,env(safe-area-inset-bottom))}
+.exp .exp-go,.exp .exp-quiet{font-size:21px;line-height:1.1;min-height:56px;padding:8px 26px}
+.exp .exp-go{flex:1.5 1 0;color:var(--e-go-ink);background:var(--e-go);border-color:var(--e-go)}
+.exp.red .exp-go{border-color:var(--e-text)}
+.exp .exp-quiet{border-color:var(--e-line);background:var(--e-quiet)}
+.exp-nav .exp-quiet{flex:1 1 0}
+
+/* ————— the finder ————— */
+.exp-finding{font-size:28px;font-weight:600;line-height:1.15}
+.exp-arrow{width:min(66vw,34vh,320px);min-width:150px;margin:14px auto 0;aspect-ratio:1}
+.exp-arrow svg{display:block;width:100%;height:100%;overflow:visible}
+.exp-arrow .track{fill:var(--e-quiet);stroke:var(--e-line);stroke-width:1.5}
+.exp-arrow .arrow{fill:var(--e-gold);transition:transform .16s linear}
+.exp-arrow .here{display:none;fill:none;stroke:var(--e-text);stroke-width:9}
+.exp-arrow .here.dot{fill:var(--e-text);stroke:none}
+.near .exp-arrow .arrow{display:none}
+.near .exp-arrow .here{display:block}
+.near .exp-arrow .track{stroke:var(--e-text);stroke-width:7}
+.exp-turn{font-size:clamp(38px,11vw,64px);line-height:1.05;font-weight:700;margin-top:16px}
+.near .exp-turn{text-decoration:underline;text-decoration-thickness:5px;text-underline-offset:9px;margin-bottom:22px}
+.exp-hint{font-size:21px;line-height:1.32;margin-top:12px}
+.exp-finder .exp-where{font-size:22px;line-height:1.3;color:var(--e-gold)}
+.exp-finder .exp-words>*{animation:none}
+.exp-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;bottom:0;left:0}
+
+@media (max-width:379px){
+  .exp-bar{padding-left:6px;padding-right:6px;gap:2px}
+  .exp .exp-bar button{padding:0 7px}
+  .exp-stage{padding-left:18px;padding-right:18px}
+  .exp-nav{padding-left:16px;padding-right:16px}
+  .exp .exp-go,.exp .exp-quiet{padding-left:14px;padding-right:14px}
+}
+@media (min-width:700px) and (min-height:700px){
+  .exp-note,.exp-place{font-size:22px}
+  .exp-sign p,.exp-hint{font-size:24px}
+  .exp-until,.exp-when{font-size:23px}
+}
+/* A phone on its side has width to give and no height: picture beside words. */
+@media (max-height:520px) and (min-width:640px){
+  .exp-find,.exp-story,.exp-threshold{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);
+    gap:0 28px;align-content:safe center;padding:0 40px 16px}
+  .exp-find::before,.exp-find::after,.exp-story::before,.exp-story::after,
+  .exp-threshold::before,.exp-threshold::after{display:none}
+  .exp-stage .exp-picture{align-self:start}
+  .exp-stage .exp-slot{height:clamp(120px,46vh,220px)}
+  .exp-stage .exp-headline{font-size:36px;margin-top:0}
+  .exp-stage .exp-name{font-size:52px}
+  .exp-stage .exp-where{font-size:26px}
+  .exp-stage .exp-count{margin-top:4px}
+  /* There is room for it under the picture, clear of the words. */
+  .exp-stage:is(.exp-find,.exp-story,.exp-threshold)~.exp-more{justify-self:start;margin-left:calc(20% - 56px)}
+  .exp-stage.fades:is(.exp-find,.exp-story,.exp-threshold){
+    -webkit-mask-image:linear-gradient(#000 calc(100% - 30px),transparent);mask-image:linear-gradient(#000 calc(100% - 30px),transparent)}
+  .exp-words:only-child{grid-column:1/-1;justify-self:center}
+  .exp-nav{padding-top:6px;padding-bottom:10px}
+  .exp .exp-nav button{min-height:50px}
+  .exp-finder .exp-words{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 32px;max-width:760px;text-align:left}
+  .exp-finder .exp-words>*{grid-column:2}
+  .exp-finder .exp-arrow{grid-column:1;grid-row:1/span 6;width:190px;margin:4px 0}
+  .exp-stage .exp-turn{font-size:42px;margin-top:6px}
+}
+@media (prefers-reduced-motion:reduce){
+  .exp-night,.exp-arrow .arrow{transition:none}
+  .exp-glow,.exp-words>*{animation:none}
+}

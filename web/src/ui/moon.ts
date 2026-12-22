@@ -130,7 +130,7 @@ export function drawMoon(
   if (moon.upArc !== null) {
     ctx.save();
     ctx.rotate(-dialRotation);
-    sparing(ctx, R, dpr, [name]);
+    sparing(ctx, R, dpr, name ? [name] : []);
     ctx.rotate(dialRotation);
     ctx.strokeStyle = THEME.moonlight;
     ctx.globalAlpha = 0.28 + 0.17 * moon.night;
@@ -159,6 +159,7 @@ export function drawMoon(
   }
   drawMoonDisc(ctx, pos.x, pos.y, discR, moon.illuminatedFraction, moon.brightLimbRad - dialRotation, dpr, 0.85 + 0.15 * moon.night);
 
+  if (name === null) return;
   ctx.save();
   ctx.rotate(-dialRotation);
   writeWord(ctx, name, `600 ${labelFontPx(R, dpr)}px ${THEME.fontCaps}`, dpr, THEME.moonlight);

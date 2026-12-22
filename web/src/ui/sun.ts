@@ -12,10 +12,6 @@
  * it also writes SUN beside itself, clear of the moon and of every numeral.
  */
 
-/** The name's ink: the sun's gold, lifted until it clears AA at every hour and
- * stands apart from the paler leaf of the numerals. */
-export const SUN_NAME_INK = "#FFC83A";
-
 import { FACE, hourToAngle, pointOnCircle, TAU } from "./clockface";
 import { allNumerals, labelFontPx, moonName, sparing, sunName, writeWord } from "./labels";
 import { THEME } from "./theme";
@@ -39,8 +35,9 @@ export function drawSun(
   // Annotation radial: the sun is the hand. It breaks for any word in its way.
   ctx.save();
   if (moon && name) {
+    const moonWord = moonName(R, dpr, moon.hours, midnight, moon.orbit);
     ctx.rotate(-dialRotation);
-    sparing(ctx, R, dpr, [...allNumerals(R, dpr, midnight), name, moonName(R, dpr, moon.hours, midnight, moon.orbit)]);
+    sparing(ctx, R, dpr, [...allNumerals(R, dpr, midnight), name, ...(moonWord ? [moonWord] : [])]);
     ctx.rotate(dialRotation);
   }
   const from = pointOnCircle(a, R * FACE.sunAnnotationInner);
@@ -81,7 +78,7 @@ export function drawSun(
   if (name) {
     ctx.save();
     ctx.rotate(-dialRotation);
-    writeWord(ctx, name, `600 ${labelFontPx(R, dpr)}px ${THEME.fontCaps}`, dpr, SUN_NAME_INK);
+    writeWord(ctx, name, `600 ${labelFontPx(R, dpr)}px ${THEME.fontCaps}`, dpr, THEME.sunName);
     ctx.restore();
   }
 }

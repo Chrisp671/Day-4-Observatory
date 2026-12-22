@@ -9,10 +9,10 @@ import { useZone } from "../engine/civil";
 import { parseChart, type Chart } from "./charts";
 import { contrastRatio } from "../ui/contrast";
 import {
-  basisOf, captionFor, carryOn, CLOSING_VERSE, closingWords, drawMoon, figureFor, finderBar, outOfDate, placeKnown, placeLine, RED_LIGHT, spoken,
+  basisOf, captionFor, carryOn, CLOSING_VERSE, closingWords, deviceVoice, drawMoon, figureFor, finderBar, outOfDate, placeKnown, placeLine, RED_LIGHT, spoken,
   targetLight, walk, whenLine,
 } from "./experience";
-import { THEME } from "../ui/theme";
+import { THEME, WALK_NIGHT, WALK_RED } from "../ui/theme";
 import { PATTERNS } from "./stories";
 import type { TonightPlan, TonightStop } from "./tonight-contract";
 import { VERSES } from "./verse";
@@ -101,8 +101,9 @@ describe("a walk that keeps up with the sky", () => {
     expect(next.why).toBe("");
   });
   it("does not take away a thing still well up, but words its direction again", () => {
-    const next = carryOn(old, 1, plan("dark", [stop("Venus"), stop("Mars")]), false, { azimuthDeg: 270, altitudeDeg: 15 });
-    expect(next.steps[next.at]).toMatchObject({ kind: "find", n: 1, stop: { title: "Saturn", where: "Look west, low in the sky." } });
+    const next = carryOn(old, 1, plan("dark", [stop("Venus"), stop("Mars")]), false,
+      { ...stop("Saturn"), direction: { azimuthDeg: 270, altitudeDeg: 15 }, where: "Look west, low in the sky.", until: "Up until 2:10 am" });
+    expect(next.steps[next.at]).toMatchObject({ kind: "find", n: 1, stop: { title: "Saturn", where: "Look west, low in the sky.", until: "Up until 2:10 am" } });
     expect(next.steps).toHaveLength(6);
   });
   it("goes back to the door, and says why, when it is low, when day has come, and when the place is another", () => {
@@ -113,7 +114,7 @@ describe("a walk that keeps up with the sky", () => {
       ["waiting", false, up, /Saturn can no longer be seen well/],
       ["dark", true, up, /place has changed/],
     ] as const) {
-      const next = carryOn(old, 1, plan(state, others), moved, standing);
+      const next = carryOn(old, 1, plan(state, others), moved, { ...stop("Saturn"), direction: standing });
       expect(next.at).toBe(0);
       expect(next.why).toMatch(why);
     }
@@ -281,5 +282,41 @@ describe("the stylesheet", () => {
   });
   it("stands still for anyone who asks for less motion", () => {
     expect(css).toMatch(/prefers-reduced-motion:reduce[\s\S]*animation:none/);
+  });
+});
+
+describe("the two lights", () => {
+  it("are the theme's in the stylesheet too, and red is red alone", () => {
+    const css = readFileSync(new URL("../styles/experience.css", import.meta.url), "utf8");
+    const second = css.indexOf("--e-text:", css.indexOf("--e-text:") + 1);
+    const [night, red] = [css.slice(0, second), css.slice(second)];
+    const names = { text: "text", soft: "soft", gold: "gold", go: "go", goInk: "go-ink", focus: "focus" } as const;
+    for (const [key, name] of Object.entries(names) as [keyof typeof names, string][]) {
+      expect(night, name).toContain(`--e-${name}:${WALK_NIGHT[key]};`);
+      expect(red, name).toContain(`--e-${name}:${WALK_RED[key]};`);
+    }
+    expect(red).toContain(`--e-line:${WALK_RED.line};`);
+    expect(red).toContain(`--e-quiet:${WALK_RED.quiet};`);
+    expect(night).toContain(`background:${WALK_NIGHT.high}`);
+    for (const c of Object.values(WALK_RED)) {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)) as [number, number, number];
+      expect(Math.max(g, b) * 2, c).toBeLessThanOrEqual(r);
+    }
+  });
+});
+
+describe("the voice (SEAM-004: a place is never sent)", () => {
+  const v = (lang: string, localService: boolean, isDefault = false) => ({ lang, localService, default: isDefault });
+  it("is only ever one that lives on the device", () => {
+    expect(deviceVoice([v("en-US", false, true), v("en-GB", false)])).toBeNull();
+    expect(deviceVoice([])).toBeNull();
+    expect(deviceVoice([v("fr-FR", true, true)])).toBeNull();
+    const own = v("en-GB", true);
+    expect(deviceVoice([v("en-US", false, true), own])).toBe(own);
+  });
+  it("is American English where there is one, and the viewer's own choice first", () => {
+    const [us, chosen] = [v("en-US", true), v("en_US", true, true)];
+    expect(deviceVoice([v("en-AU", true, true), us])).toBe(us);
+    expect(deviceVoice([us, chosen])).toBe(chosen);
   });
 });

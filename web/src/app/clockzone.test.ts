@@ -76,8 +76,8 @@ describe("zoneReport", () => {
 
 describe("mismatchPhrase", () => {
   it("says which way the device clock runs", () => {
-    expect(mismatchPhrase(-6)).toBe("6h behind the station");
-    expect(mismatchPhrase(3)).toBe("3h ahead of the station");
+    expect(mismatchPhrase(-6)).toBe("6h behind this location");
+    expect(mismatchPhrase(3)).toBe("3h ahead of this location");
   });
 });
 

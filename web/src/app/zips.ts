@@ -1,24 +1,27 @@
 /**
  * US ZIP codes in the city search (DEC-077): the format, the check, the lookup.
  *
- * The list is data the app ships (`public/zips/zips.json`, GeoNames, CC BY 4.0,
+ * The list is data the app ships (`public/zips/zips.txt`, GeoNames, CC BY 4.0,
  * built by `web/scripts/build-zips.mjs`), fetched whole from the app's own
  * origin the first time a digit is typed. The ZIP itself is looked up here and
  * goes nowhere. As with the city file, nothing is trusted until all of it has
  * passed, and a caller gets the complete list or null.
  *
- * Format 1:
+ * Format 1, five sections parted by NUL, one entry to a line:
+ *   "day4-zips 1", and the credit on the next line
  *   zones   IANA zone names
  *   areas   "region|zone-index"
  *   places  "name|area-index"
  *   zips    "zip|place-index|lat*100|lon*100", in ZIP order
+ *
+ * It is plain text on purpose. A gzipped copy unpacked with DecompressionStream
+ * crashed WebKit about one load in thirty; the host's own compression does not.
  */
 import { isKnownZone } from "../engine/civil";
 import type { City } from "./cities";
 
-export const ZIP_FILE = "zips/zips.json";
-const FORMAT = 1;
-const KEYS = ["areas", "format", "places", "source", "zips", "zones"];
+export const ZIP_FILE = "zips/zips.txt";
+const HEAD = "day4-zips 1";
 /* The shipped file is about 1.5 million characters: 41,197 ZIPs, 29,670 places. */
 export const MAX_ZIP_CHARS = 3_000_000;
 const MAX = { zones: 100, areas: 1_000, places: 60_000, zips: 60_000 } as const;
@@ -40,9 +43,6 @@ export interface ZipIndex {
   find(zip: string): City | null;
 }
 
-function strings(value: unknown, max: number): readonly string[] | null {
-  return Array.isArray(value) && value.length <= max && value.every((v) => typeof v === "string") ? value as string[] : null;
-}
 const at = <T>(list: readonly T[], i: string | undefined): T | undefined =>
   i !== undefined && INDEX.test(i) ? list[Number(i)] : undefined;
 const degrees = (text: string | undefined, limit: number): number => {
@@ -51,18 +51,14 @@ const degrees = (text: string | undefined, limit: number): number => {
   return Math.abs(v) <= limit ? v : NaN;
 };
 
-/** The index for a parsed ZIP file, or null unless every part is well formed. */
-export function parseZips(raw: unknown): ZipIndex | null {
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
-  const file = raw as Record<string, unknown>;
-  const keys = Object.keys(file).sort();
-  if (keys.length !== KEYS.length || keys.some((k, i) => k !== KEYS[i]) || file["format"] !== FORMAT) return null;
-  if (typeof file["source"] !== "string" || file["source"].length > 600) return null;
-  const zones = strings(file["zones"], MAX.zones);
-  const areaRows = strings(file["areas"], MAX.areas);
-  const placeRows = strings(file["places"], MAX.places);
-  const zipRows = strings(file["zips"], MAX.zips);
-  if (zones === null || areaRows === null || placeRows === null || zipRows === null) return null;
+/** The index for a ZIP file's text, or null unless every part is well formed. */
+export function parseZips(text: string): ZipIndex | null {
+  if (text.length > MAX_ZIP_CHARS) return null;
+  const parts = text.split("\0", 6);
+  if (parts.length !== 5) return null;
+  const [head = [], zones = [], areaRows = [], placeRows = [], zipRows = []] = parts.map((part) => part.split("\n"));
+  if (head.length !== 2 || head[0] !== HEAD || (head[1] as string).length > 600) return null;
+  if (zones.length > MAX.zones || areaRows.length > MAX.areas || placeRows.length > MAX.places || zipRows.length > MAX.zips) return null;
   if (!zones.every((z) => ZONE.test(z) && isKnownZone(z))) return null;
 
   const areas: { readonly region: string; readonly tz: string }[] = [];
@@ -90,6 +86,24 @@ export function parseZips(raw: unknown): ZipIndex | null {
   return { size: byZip.size, find: (zip) => byZip.get(zip) ?? null };
 }
 
+/** A body as text, or null once more than `max` bytes have come: a length may be
+ * missing, or be that of a compressed body, so what arrives is counted. */
+async function textUpTo(body: ReadableStream<Uint8Array<ArrayBuffer>>, max: number): Promise<string | null> {
+  const reader = body.getReader();
+  const decode = new TextDecoder("utf-8", { fatal: true });
+  let text = "", size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return text + decode.decode();
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel();
+      return null;
+    }
+    text += decode.decode(value, { stream: true });
+  }
+}
+
 /** Fetch and check the ZIP file; null when it cannot be had. Never rejects. */
 export async function loadZips(
   url: string = ZIP_FILE,
@@ -97,9 +111,9 @@ export async function loadZips(
 ): Promise<ZipIndex | null> {
   try {
     const res = await get(url);
-    if (!res.ok || Number(res.headers.get("content-length") ?? "0") > MAX_ZIP_CHARS) return null;
-    const body = await res.text();
-    return body.length > MAX_ZIP_CHARS ? null : parseZips(JSON.parse(body) as unknown);
+    if (!res.ok || res.body === null || Number(res.headers.get("content-length") ?? "0") > MAX_ZIP_CHARS) return null;
+    const text = await textUpTo(res.body, MAX_ZIP_CHARS);
+    return text === null ? null : parseZips(text);
   } catch {
     return null;
   }

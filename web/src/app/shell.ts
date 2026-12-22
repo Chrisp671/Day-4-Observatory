@@ -875,7 +875,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
       ? [...tabs.values()].find(tab => tab.tabIndex === 0)
       : els.station;
     target?.focus();
-    setText("previewNotice", keep ? "Using the previewed station." : "Station and clock restored.");
+    setText("previewNotice", keep ? "Using the previewed location." : "Location and clock restored.");
   };
   els.previewKeep?.addEventListener("click", () => finishPreview(true));
   els.previewRevert?.addEventListener("click", () => finishPreview(false));
@@ -936,7 +936,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     if (els.station !== undefined && els.station.title !== r.stationLabel) {
       els.station.title = r.stationLabel;
       // The name stays the visible words; the rest is the description (DEC-060).
-      els.station.setAttribute("aria-description", `${r.stationLabel}. Change station`);
+      els.station.setAttribute("aria-description", `${r.stationLabel}. Change location`);
     }
     setText("clock", r.clock);
     setText("zone", r.zone);
@@ -1090,7 +1090,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     setText("sharedDescription", handlers.sharedArea === "invalid"
       ? "This sky link is invalid. Your usual view is open."
       : handlers.sharedArea === "own"
-      ? "Shared view · opened on hold at your station."
+      ? "Shared view · opened on hold at your location."
       : "Shared view · opened on hold at an approximate location.");
   }
   els.exitShared?.addEventListener("click", () => win.location.replace(win.location.pathname));
@@ -1391,6 +1391,8 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     // A name is what most people know of where they are: the search comes first.
     if (open) {
       (cityIn ?? latIn)?.focus();
+      // A search left in the field is answered with what is known by now.
+      if (cityIn !== null && cityIn.value.trim() !== "") searchCities();
       bay?.scrollIntoView?.({ block: "start", behavior: "instant" });
     } else {
       closeCities();
@@ -1775,7 +1777,8 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
   }
 
   return {
-    searchAgain: () => { if (cityIn !== null && cityIn.value.trim() !== "") searchCities(); },
+    // Only for a search still open: a late list may not write over what came next.
+    searchAgain: () => { if (bay?.classList.contains("open") && cityIn !== null && cityIn.value.trim() !== "") searchCities(); },
     fit, paint, isFoldOpen, showPreview, showStation, stationStatus, showGuess, guessStatus, chooseLocation, isChoosing, showInvitation, setLocating, jumpNote, clearJumpNotes, showMode, showFrozen, showTrouble, showReport, reportCopied, chartStatus, showHint };
 }
 

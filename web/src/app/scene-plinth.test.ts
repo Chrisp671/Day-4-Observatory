@@ -5,7 +5,8 @@ import { fmt12 } from "./clock12";
 import { parseEntry } from "./timeentry";
 import { CONSTELLATIONS, skyEntry } from "./constellations";
 import { RING_ORDER } from "../ui/clockface";
-import { darkenedWords, openingChart, type PlinthInput, sceneConstellation, scenePlanets, sceneReadouts, sceneRete, sceneSpoken, sceneTonight } from "./scene-plinth";
+import { useZone } from "../engine/civil";
+import { darkenedNextDay, darkenedWords, openingChart, type PlinthInput, sceneConstellation, scenePlanets, sceneReadouts, sceneRete, sceneSpoken, sceneTonight } from "./scene-plinth";
 import type { SceneRequest } from "./scene";
 
 const NYC = { lat: 40.0, lon: -74.0 };
@@ -406,6 +407,19 @@ describe("the darkened hours in words (DEC-073)", () => {
       "On the date shown in Tokyo the sixth hour comes at 11:30 pm and the ninth at 2:30 am. Each of these hours lasts 60 minutes.",
     );
   });
+  it("names tomorrow once the sun has set, and today again after midnight", () => {
+    useZone("America/Chicago");
+    try {
+      const next = (iso: string) => darkenedNextDay(Date.parse(iso), 41.88, -87.63);
+      expect(next("2026-12-22T18:00:00Z")).toBe(false); // noon
+      expect(next("2026-12-23T01:00:00Z")).toBe(true); // 7 pm
+      expect(next("2026-12-23T07:00:00Z")).toBe(false); // 1 am
+    } finally { useZone(null); }
+    const span = { fromHours: 11.8, toHours: 14.1 };
+    expect(darkenedWords(span, "Chicago", false, true)).toMatch(/^Tomorrow in Chicago the sixth hour comes at 11:48 am/);
+    expect(darkenedWords(span, "Chicago", true, true)).toMatch(/^On the day after the date shown in Chicago /);
+    expect(darkenedWords(null, "Longyearbyen", false, true)).toMatch(/^Today /);
+  });
   it("says plainly that a polar day or night has no such hours", () => {
     expect(darkenedWords(null, "Longyearbyen", false)).toContain("no sunrise to count the hours from");
   });
@@ -537,7 +551,7 @@ describe("sceneConstellation (REQ-015)", () => {
 
   it("says plainly when a constellation never rises from the station", () => {
     const out = sceneConstellation(withChart(NIGHT, "Crux"));
-    expect(out?.status).toBe("Never rises from this station");
+    expect(out?.status).toBe("Never rises from this location");
     expect(out?.where).toBe("");
     expect(out?.visibility).toMatch(/never clears the horizon/);
   });

@@ -11,7 +11,8 @@
  * brightest star (J2000), plus the Pleiades — an asterism, not a
  * constellation, carried because Scripture names it (Amos 5:8, Job 9:9).
  *
- * The twelve constellations of the sun's path are flagged `mazzaroth` —
+ * The traditional twelve on the sun's path (by today's boundaries it also
+ * crosses Ophiuchus) are flagged `mazzaroth` —
  * God's own word for them ("Can you lead forth the Mazzaroth in their
  * season?", Job 38:32). They are tracked as astronomy, the same as every
  * other region of the sky; the app has no horoscopes in it.
@@ -32,7 +33,7 @@ export interface Constellation {
   readonly raHours: number;
   /** Declination in degrees. */
   readonly decDeg: number;
-  /** One of the twelve of the sun's path — the Mazzaroth of Job 38:32. */
+  /** One of the traditional twelve on the sun's path, the Mazzaroth of Job 38:32. */
   readonly mazzaroth?: boolean;
   /** Bright and nameable: eligible for the three-slot glance board. */
   readonly notable?: boolean;
@@ -169,7 +170,7 @@ export interface SkyEntry {
   readonly status: SkyStatus;
   /**
    * Milliseconds until it rises (`status: "down"`) or sets (`status: "up"`);
-   * null when it never rises or never sets from this station.
+   * null when it never rises or never sets from this location.
    */
   readonly untilMillis: number | null;
 }

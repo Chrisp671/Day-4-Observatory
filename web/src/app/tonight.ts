@@ -25,6 +25,7 @@ import type { Station } from "./location";
 import { dailySign, heightWords, WEEKDAYS, windWord } from "./signs";
 import { spot } from "./spots";
 import { PATTERNS, verseFor, wordsFor, type TargetWords } from "./stories";
+import type { Verse } from "./verse";
 import type { SkyDirection, SkyTarget, TargetLocator, TonightPlan, TonightPlanner, TonightStop } from "./tonight-contract";
 
 const MINUTE = 60_000;
@@ -117,6 +118,18 @@ function planetEase(name: Wanderer, mag: number): number | null {
   return 13 - mag;
 }
 
+/** This near a bright Moon, faint stars are lost in its light. */
+const GLARE_DEG = 15;
+const isMoonlit = (moonFraction: number, moonAt: SkyDirection): boolean => moonFraction > 0.5 && moonAt.altitudeDeg > 0;
+
+/** Six faint stars do not survive dusk, nor any faint pattern a bright Moon close by. */
+const drowned = (name: string, duskOnly: boolean, inGlare: boolean): boolean =>
+  (name === "Pleiades" && duskOnly) || (inGlare && PATTERNS[name]?.faint === true);
+
+/** Every star the words send the eye to must be up, not only the one tracked. */
+const allUp = (words: (typeof PATTERNS)[string] | undefined, lstHours: number, latitudeDeg: number): boolean =>
+  !(words?.also ?? []).some((s) => altAz(s.raHours, s.decDeg, lstHours, latitudeDeg).altitudeDeg < FLOOR_DEG);
+
 function candidates(viewAt: number, station: Station, moonFraction: number, duskOnly: boolean): Candidate[] {
   const { lat, lon } = station;
   const out: Candidate[] = [];
@@ -143,17 +156,15 @@ function candidates(viewAt: number, station: Station, moonFraction: number, dusk
   }
 
   const lst = localSidereal(viewAt, lon);
-  const moonlit = moonFraction > 0.5 && moonAt.altitudeDeg > 0;
+  const moonlit = isMoonlit(moonFraction, moonAt);
   for (const [name, words] of Object.entries(PATTERNS)) {
     const c = pattern(name);
     if (c === undefined) continue;
     const target: SkyTarget = { kind: "constellation", name };
     const direction = locate(target, viewAt, station);
-    if (words.also?.some((s) => altAz(s.raHours, s.decDeg, lst, lat).altitudeDeg < FLOOR_DEG)) continue;
-    // Six faint stars do not survive dusk or a bright Moon close by.
-    if (name === "Pleiades" && duskOnly) continue;
-    const inGlare = moonlit && separationDeg(direction, moonAt) < 15;
-    if (inGlare && words.faint) continue;
+    if (!allUp(words, lst, lat)) continue;
+    const inGlare = moonlit && separationDeg(direction, moonAt) < GLARE_DEG;
+    if (drowned(name, duskOnly, inGlare)) continue;
     const washed = words.faint && (duskOnly || moonlit) ? 3 : 0;
     const early = duskOnly && !FIRST_OUT.has(name) ? 6 : 0;
     offer(target, direction, words.ease - washed - early - (inGlare ? 4 : 0), () => {
@@ -178,7 +189,7 @@ function choose(all: readonly Candidate[]): Candidate[] {
 }
 
 /** "all night", "until daybreak" or "until 11:32 pm". */
-function lasting(c: Candidate, viewAt: number, night: Night): string {
+function lasting(c: Pick<Candidate, "setsAt">, viewAt: number, night: Night): string {
   if (c.setsAt === null) return "all night";
   if (night.until !== null && c.setsAt >= night.until) return "until daybreak";
   return `until ${clock(c.setsAt, c.setsAt - viewAt >= 18 * HOUR)}`;
@@ -191,6 +202,71 @@ function headline(c: Candidate, viewAt: number, night: Night, waiting: boolean):
   const place = d.altitudeDeg > COMFORT_HIGH_DEG ? "nearly straight up" : windWord(d.azimuthDeg);
   return waiting ? `After dark, look ${place} for ${name}.`
     : `Look ${place} for ${name}. ${c.words.plural === true ? "They are" : "It is"} up ${lasting(c, viewAt, night)}.`;
+}
+
+interface Moment {
+  readonly viewAt: number;
+  readonly night: Night;
+  readonly darkening: boolean;
+}
+
+/** After dusk the sky is still darkening; before dawn it is not. */
+const stillDarkening = (duskOnly: boolean, viewAt: number, night: Night): boolean =>
+  duskOnly && (night.until === null || viewAt - night.from < night.until - viewAt);
+
+/** Every word and shape of one stop, for one moment. */
+function stopOf(c: Pick<Candidate, "target" | "words" | "direction" | "setsAt">, verse: Verse, now: Moment, station: Station): TonightStop {
+  const shape = c.target.kind === "moon" ? frame(now.viewAt, station.lat, station.lon).moon : null;
+  return {
+    target: c.target,
+    direction: c.direction,
+    title: c.words.title,
+    where: whereWords(c.direction),
+    until: `Up ${lasting(c, now.viewAt, now.night)}`,
+    lookFor: c.target.kind === "constellation" && now.darkening
+      ? `${c.words.lookFor} The brightest stars show first, and more come out as the sky darkens.`
+      : c.words.lookFor,
+    story: c.words.story,
+    verse,
+    ...(shape === null ? {} : { moon: { illuminatedFraction: shape.illuminatedFraction, brightLimbRad: shape.brightLimbRad } }),
+  };
+}
+
+/**
+ * A stop the viewer is still reading, made again for `at` with the verse it
+ * had, though the plan may have moved on to other things. Null when it is not
+ * dark or the thing is down: there is nothing true left to say of finding it.
+ */
+export function stopAgain(old: Pick<TonightStop, "target" | "verse">, at: number, station: Station): TonightStop | null {
+  try {
+    const { lat, lon } = station;
+    const night = nightAround(at, lat, lon, DARK_ENOUGH_ALTITUDE_DEG);
+    const direction = locate(old.target, at, station);
+    const { fraction } = moonLight(at);
+    const words = wordsFor(old.target, fraction);
+    const deep = nightAround(at, lat, lon, FULLY_DARK_DEG);
+    const duskOnly = deep === null || deep.from > at;
+    if (night === null || night.from > at || direction.altitudeDeg <= 0 || words === null) return null;
+    let setsAt: number | null;
+    if (old.target.kind === "constellation") {
+      const c = pattern(old.target.name);
+      if (c === undefined) return null;
+      const lst = localSidereal(at, lon);
+      const moonAt = locate({ kind: "moon", name: "Moon" }, at, station);
+      const inGlare = isMoonlit(fraction, moonAt) && separationDeg(direction, moonAt) < GLARE_DEG;
+      if (!allUp(PATTERNS[old.target.name], lst, lat) || drowned(old.target.name, duskOnly, inGlare)) return null;
+      const wait = skyEntry(c, lst, lat).untilMillis;
+      setsAt = wait === null ? null : at + wait;
+    } else {
+      const body = wanderer(old.target);
+      if (body === null) return null;
+      setsAt = setWithinDay(body, at, lat, lon);
+    }
+    const darkening = stillDarkening(duskOnly, at, night);
+    return stopOf({ target: old.target, words, direction, setsAt }, old.verse, { viewAt: at, night, darkening }, station);
+  } catch {
+    return null;
+  }
 }
 
 function plan(at: number, station: Station): TonightPlan {
@@ -219,30 +295,12 @@ function plan(at: number, station: Station): TonightPlan {
       line: "No bright planet or well-known star is high enough yet. Try again in an hour or two.",
     };
   }
-  // After dusk the sky is still darkening; before dawn it is not.
-  const darkening = duskOnly && (night.until === null || viewAt - night.from < night.until - viewAt);
+  const now: Moment = { viewAt, night, darkening: stillDarkening(duskOnly, viewAt, night) };
   const used = new Set<string>();
-  const moonShape = (): NonNullable<TonightStop["moon"]> => {
-    const { illuminatedFraction, brightLimbRad } = frame(viewAt, lat, lon).moon;
-    return { illuminatedFraction, brightLimbRad };
-  };
   const stops = chosen.map((c): TonightStop => {
     const verse = verseFor(c.words, used);
     used.add(verse.reference);
-    const span = lasting(c, viewAt, night);
-    return {
-      target: c.target,
-      direction: c.direction,
-      title: c.words.title,
-      where: whereWords(c.direction),
-      until: `Up ${span}`,
-      lookFor: c.target.kind === "constellation" && darkening
-        ? `${c.words.lookFor} The brightest stars show first, and more come out as the sky darkens.`
-        : c.words.lookFor,
-      story: c.words.story,
-      verse,
-      ...(c.target.kind === "moon" ? { moon: moonShape() } : {}),
-    };
+    return stopOf(c, verse, now, station);
   });
   const nearlyDay = night.until !== null && night.until - viewAt < MIN_UP;
   return {

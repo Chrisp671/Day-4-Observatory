@@ -77,11 +77,11 @@ export function transcript(s: TranscriptState): string {
     s.sunAltitudeDeg >= 0
       ? `The sun is up, ${Math.round(s.sunAltitudeDeg)} degrees above the horizon in the ${compassPoint(s.sunAzimuthDeg)}.`
       : s.sunAltitudeDeg > -6
-        ? "The sun has just set; the sky is in twilight."
+        ? "The sun is just below the horizon; the sky is in twilight."
         : "The sun is down and the sky is dark.";
   const light =
     s.riseHHMM === null || s.setHHMM === null
-      ? "There is no sunrise or sunset at this station today."
+      ? "There is no sunrise or sunset at this location today."
       : `Sunrise at ${s.riseHHMM}, sunset at ${s.setHHMM}.`;
   const directions = ["right", "lower right", "down", "lower left", "left", "upper left", "up", "upper right"];
   const limb = s.limbRad === undefined ? "" :

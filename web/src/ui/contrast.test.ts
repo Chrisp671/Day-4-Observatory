@@ -32,7 +32,6 @@ import {
 } from "./contrast";
 import { RING_KEEL, RING_STROKE, ringPresence } from "./planetarcs";
 import { nightStrength, skyPalette } from "./sky";
-import { SUN_NAME_INK } from "./sun";
 import { PLANET_COLORS, THEME } from "./theme";
 
 /** WCAG 2.2 minimum for text, and for text under 18.66px bold / 24px. */
@@ -126,7 +125,7 @@ describe("the raw sky, which has no scrim anywhere — the whole canvas", () => 
   });
 
   it("keeps the names SUN and MOON at AA for text at every hour (DEC-073)", () => {
-    expectAtLeast(worstContrast(SUN_NAME_INK, skyBackground), AA_TEXT, "SUN on the sky");
+    expectAtLeast(worstContrast(THEME.sunName, skyBackground), AA_TEXT, "SUN on the sky");
     expectAtLeast(worstContrast(THEME.moonlight, skyBackground), AA_TEXT, "MOON on the sky");
   });
 

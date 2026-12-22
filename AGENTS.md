@@ -126,6 +126,8 @@ and measures picture, ring and arrow against where the phone really points. All 
 it takes about fifteen minutes; add `truth` to run that clause alone, or `fair` for
 names clear of arrow and words, the Sun, wrong lights and the ways a line-up is lost. Its phones are
 stand-ins: only a real one outdoors can prove the picture lines up with the sky.
+The words on the dial have `dial-words.mjs`, which checks the painted ink against
+the boxes in `ui/labels.ts`, with the web font and without it (DEC-075).
 Phone touch behaviour has three more: `touch.mjs` (44 px hit boxes, rapid
 stepping), and `zoom.mjs` plus the independently written `zoom-spec.mjs`
 (no point on screen may allow double-tap zoom; desktop browsers cannot

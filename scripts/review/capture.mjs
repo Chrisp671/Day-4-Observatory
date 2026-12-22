@@ -182,6 +182,10 @@ export async function capture(url, output) {
           await page.locator('#city-in').fill('DFW');
           await page.locator('#city-opt-0 .d').waitFor();
           assert.match(await page.locator('#city-opt-0').innerText(), /Dallas/i);
+          // A ZIP code found (DEC-077) is held to the checks below; the frame itself is of the dial at rest.
+          await page.locator('#city-in').fill('76133');
+          await page.locator('#city-opt-0', { hasText: '76133' }).waitFor();
+          assert.match(await page.locator('#city-opt-0').innerText(), /Fort Worth/i);
           // The page scrolls now (DEC-073): opening the editor must itself have
           // brought the search and its results on screen.
           await settle(page);

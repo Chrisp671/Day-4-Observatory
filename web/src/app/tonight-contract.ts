@@ -134,8 +134,9 @@ export interface CityHit {
 export interface KeepsakeHost {
   station(): Station;
   placeName(): string;
-  /** At most six; [] until the list is in. */
-  searchCities(query: string): readonly CityHit[];
+  /** At most six, or words to show instead: a ZIP code half typed, unknown, or
+   * still being looked up (DEC-077). [] until the city list is in. */
+  searchCities(query: string): readonly CityHit[] | string;
 }
 
 /** Both mount one <dialog> of their own at the end of body, once. */
@@ -143,4 +144,8 @@ export interface Screen {
   open(): void;
 }
 export type MountExperience = (doc: Document, host: ExperienceHost) => Screen;
-export type MountKeepsake = (doc: Document, host: KeepsakeHost) => Screen;
+export interface KeepsakeScreen extends Screen {
+  /** Ask again for the place being typed: more is known now. */
+  searchAgain(): void;
+}
+export type MountKeepsake = (doc: Document, host: KeepsakeHost) => KeepsakeScreen;

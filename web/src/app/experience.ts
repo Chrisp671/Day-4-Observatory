@@ -15,14 +15,14 @@ import "../styles/experience.css";
 import { chartProjection, starRadius } from "../ui/chart";
 import { civil, civilInstant } from "../engine/civil";
 import { litPath } from "../ui/moon";
-import { PLANET_COLORS, THEME } from "../ui/theme";
+import { PLANET_COLORS, THEME, WALK_NIGHT, WALK_RED } from "../ui/theme";
 import { chartLoader, type Chart, type ChartStar } from "./charts";
 import { fmt12 } from "./clock12";
 import type { FindIt } from "./findit-contract";
 import { invite } from "./invite";
 import type { Station } from "./location";
 import { countWords, keepNight, listWords, loadNights } from "./nights";
-import { locate, tonightPlan, whereWords } from "./tonight";
+import { locate, stopAgain, tonightPlan, whereWords } from "./tonight";
 import type {
   ExperienceHost, Screen, SkyDirection, SkyTarget, TonightPlan, TonightStop,
 } from "./tonight-contract";
@@ -77,9 +77,10 @@ export const STILL_UP_DEG = 10;
 
 /** The same walk over a new plan. The viewer stays with the thing on the
  * screen while it is on offer, or while it is still well up in the same dark
- * sky; then only its direction is worded again, and its "until" holds because
- * it has not set. Otherwise the walk goes back to its door and says why. */
-export function carryOn(old: readonly Step[], at: number, plan: TonightPlan, moved: boolean, standing: SkyDirection | null, floorDeg = STILL_UP_DEG):
+ * sky; then `fresh`, the same thing made again for this moment, takes its place,
+ * so nothing told of another hour or another night stays on the screen.
+ * Otherwise the walk goes back to its door and says why. */
+export function carryOn(old: readonly Step[], at: number, plan: TonightPlan, moved: boolean, fresh: TonightStop | null, floorDeg = STILL_UP_DEG):
   { readonly steps: readonly Step[]; readonly at: number; readonly why: string } {
   const steps = walk(plan);
   const was = old[at] as Step;
@@ -92,10 +93,9 @@ export function carryOn(old: readonly Step[], at: number, plan: TonightPlan, mov
     all.findIndex((s) => s.kind === was.kind && s.stop.target.kind === target.kind && s.stop.target.name === target.name);
   const found = seek(steps);
   if (found >= 0) return { steps, at: found, why: "" };
-  if (!moved && plan.state === "dark" && standing !== null && standing.altitudeDeg >= floorDeg) {
-    const kept: TonightStop = { ...was.stop, direction: standing, where: whereWords(standing) };
+  if (!moved && plan.state === "dark" && fresh !== null && fresh.direction.altitudeDeg >= floorDeg) {
     const stops = [...plan.stops];
-    stops.splice(Math.min(was.n - 1, stops.length), 1, kept);
+    stops.splice(Math.min(was.n - 1, stops.length), 1, fresh);
     const with_ = walk({ ...plan, stops });
     return { steps: with_, at: seek(with_), why: "" };
   }
@@ -154,6 +154,20 @@ export const CLOSING_VERSE = VERSES.find((v) => v.reference === "Isaiah 40:26") 
 
 const verseAloud = (v: Verse): string[] => [v.text, `${v.reference}. English Standard Version.`];
 
+/** Said when every voice on offer would send the words away to be spoken. */
+export const NO_VOICE = "This device has no voice of its own, so nothing can be read aloud. Your words are not sent away to be spoken.";
+
+/**
+ * An English voice that lives on the device, or null. Some browsers offer
+ * voices that send the text to a server; the walk's words can name the viewer's
+ * place, and SEAM-004 promises that a place is never sent.
+ */
+export function deviceVoice<V extends Pick<SpeechSynthesisVoice, "lang" | "localService" | "default">>(voices: readonly V[]): V | null {
+  const own = voices.filter((v) => v.localService === true && /^en\b/i.test(v.lang.replace("_", "-")));
+  const us = own.filter((v) => /^en-US/i.test(v.lang.replace("_", "-")));
+  return us.find((v) => v.default) ?? us[0] ?? own.find((v) => v.default) ?? own[0] ?? null;
+}
+
 /** What "Read aloud" says for a step: the words on the screen, in order, in
  * short pieces (some browsers drop an utterance that runs past 15 seconds). */
 export function spoken(step: Step, plan: TonightPlan, live: boolean, place: string, guessed: boolean): readonly string[] {
@@ -181,7 +195,7 @@ export function spoken(step: Step, plan: TonightPlan, live: boolean, place: stri
 /* ————— the drawings ————— */
 
 /** The one light of red mode. Everything drawn or written is this or darker. */
-export const RED_LIGHT = "#F04A36";
+export const RED_LIGHT = WALK_RED.text;
 
 const alpha = (hex: string, a: number): string => {
   const n = parseInt(hex.slice(1), 16);
@@ -269,8 +283,8 @@ function drawPlanet(ctx: CanvasRenderingContext2D, x: number, y: number, r: numb
   // A hot middle that melts into its colour: a light, not a coin.
   const c = Math.max(3.5, r * 0.085);
   const g = ctx.createRadialGradient(x, y, 0, x, y, c);
-  g.addColorStop(0, light === RED_LIGHT ? "#FF6A52" : THEME.moonlight);
-  g.addColorStop(0.45, light === RED_LIGHT ? "#FF6A52" : THEME.moonlight);
+  g.addColorStop(0, light === RED_LIGHT ? WALK_RED.moon : THEME.moonlight);
+  g.addColorStop(0.45, light === RED_LIGHT ? WALK_RED.moon : THEME.moonlight);
   g.addColorStop(1, alpha(light, 0));
   ctx.fillStyle = g;
   ctx.fillRect(x - c, y - c, c * 2, c * 2);
@@ -376,12 +390,12 @@ function drawNight(ctx: CanvasRenderingContext2D, w: number, h: number, red: boo
   const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const sky = ctx.createLinearGradient(0, 0, 0, h);
   if (red) {
-    sky.addColorStop(0, "#000000");
-    sky.addColorStop(0.8, "#060000");
-    sky.addColorStop(1, "#150201");
+    sky.addColorStop(0, WALK_RED.high);
+    sky.addColorStop(0.8, WALK_RED.mid);
+    sky.addColorStop(1, WALK_RED.low);
   } else {
-    sky.addColorStop(0, "#02040A");
-    sky.addColorStop(0.55, "#040B18");
+    sky.addColorStop(0, WALK_NIGHT.high);
+    sky.addColorStop(0.55, WALK_NIGHT.mid);
     sky.addColorStop(0.86, THEME.shadow);
     sky.addColorStop(1, THEME.night);
   }
@@ -400,7 +414,7 @@ function drawNight(ctx: CanvasRenderingContext2D, w: number, h: number, red: boo
   // The ridge you are standing behind, and a few firs along it.
   const ridge = (x: number): number =>
     h - 74 - 15 * Math.sin(x / 190 + 0.6) - 8 * Math.sin(x / 71 + 2) - 3 * Math.sin(x / 23);
-  ctx.fillStyle = red ? "#000000" : "#010308";
+  ctx.fillStyle = red ? WALK_RED.hill : WALK_NIGHT.hill;
   ctx.beginPath();
   ctx.moveTo(0, h);
   for (let x = 0; x <= w; x += 4) ctx.lineTo(x, ridge(x));
@@ -450,7 +464,7 @@ export const mountExperience = (doc: Document, host: ExperienceHost, findIt: Fin
   // One polite voice, always in the tree: a live region made on demand is not heard.
   const status = el("p", "exp-status");
   status.setAttribute("role", "status");
-  const aloud = button("exp-aloud", "exp-toggle", "Read aloud", () => setAloud(!reading));
+  const aloud = button("exp-aloud", "exp-toggle", "Read aloud", () => setAloud(!reading && dropVoiceWait === null));
   const redder = button("exp-red", "exp-toggle", "Red light", () => setRed(!red));
   const shut = button("exp-close", "exp-shut", "Close", () => leave());
   bar.append(aloud, redder, shut);
@@ -494,12 +508,19 @@ export const mountExperience = (doc: Document, host: ExperienceHost, findIt: Fin
   const step = (): Step => steps[at] as Step;
 
   /* — voice — */
+  let voicesAwaited = false;
+  /** Gives up waiting for the device to list its voices: closing, hiding or a
+   * second tap must not be answered by speech that arrives late. */
+  let dropVoiceWait: (() => void) | null = null;
   function say(words: readonly string[]): void {
     if (synth === null) return;
     synth.cancel();
     if (!reading) return;
+    const voice = deviceVoice(synth.getVoices());
+    if (voice === null) return;
     for (const w of words) {
       const u = new win.SpeechSynthesisUtterance(w);
+      u.voice = voice;
       u.lang = "en-US";
       u.rate = 0.92;
       synth.speak(u);
@@ -507,7 +528,43 @@ export const mountExperience = (doc: Document, host: ExperienceHost, findIt: Fin
   }
   const known = (): boolean => placeKnown(host.placeName(), host.guessed());
   const sayStep = (): void => say([...(why === "" ? [] : [why]), ...spoken(step(), plan, host.live(), host.placeName(), host.guessed())]);
+  function nameAloud(hasVoice: boolean): void {
+    aloud.textContent = hasVoice ? "Read aloud" : "No voice here";
+    if (hasVoice) aloud.removeAttribute("aria-label");
+    else aloud.setAttribute("aria-label", NO_VOICE);
+    aloud.title = hasVoice ? "" : NO_VOICE;
+  }
+
   function setAloud(on: boolean): void {
+    // Whatever was asked before, this asking replaces it.
+    dropVoiceWait?.();
+    if (on && synth !== null && deviceVoice(synth.getVoices()) === null) {
+      // Chrome fills its list after the first asking, and says when it has.
+      if (synth.getVoices().length === 0 && !voicesAwaited) {
+        const again = (): void => {
+          dropVoiceWait?.();
+          voicesAwaited = true;
+          setAloud(true);
+        };
+        const late = win.setTimeout(again, 1500);
+        synth.addEventListener("voiceschanged", again);
+        dropVoiceWait = () => {
+          synth.removeEventListener("voiceschanged", again);
+          win.clearTimeout(late);
+          dropVoiceWait = null;
+        };
+        // Asked for, so the switch says on; a second tap turns it off again.
+        aloud.setAttribute("aria-pressed", "true");
+        return;
+      }
+      nameAloud(false);
+      status.textContent = NO_VOICE;
+      on = false;
+    } else if (on) {
+      // It may have been told there was none, before the device had listed it.
+      nameAloud(true);
+      if (status.textContent === NO_VOICE) status.textContent = "";
+    }
     reading = on;
     aloud.setAttribute("aria-pressed", String(on));
     if (on) sayStep();
@@ -770,8 +827,8 @@ export const mountExperience = (doc: Document, host: ExperienceHost, findIt: Fin
     const s = step();
     plan = tonightPlan(host.at(), host.station());
     made = now;
-    const standing = s.kind === "find" || s.kind === "story" ? locate(s.stop.target, host.at(), host.station()) : null;
-    const next = carryOn(steps, at, plan, moved, standing, floorDeg);
+    const fresh = s.kind === "find" || s.kind === "story" ? stopAgain(s.stop, host.at(), host.station()) : null;
+    const next = carryOn(steps, at, plan, moved, fresh, floorDeg);
     steps = next.steps;
     at = next.at;
     if (next.why !== "") why = next.why;
@@ -882,7 +939,7 @@ export const mountExperience = (doc: Document, host: ExperienceHost, findIt: Fin
       dialog.showModal();
       if (themeTag !== null) {
         pageTheme = themeTag.content;
-        themeTag.content = "#000000";
+        themeTag.content = WALK_RED.high;
       }
       begin();
       paint();

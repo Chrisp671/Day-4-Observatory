@@ -4,40 +4,23 @@
  *
  * Nothing here is stored or sent. The words, date and place live in the form
  * and in the picture, and both go when the page does; the picture leaves only
- * by its viewer's own Save, Share or Print. The chosen place is read on its
- * own clock through civilIn/instantIn, so the page's zone is never touched.
+ * by its viewer's own Save, Share or Print. What stood in the sky, and when, is
+ * app/keepsake-sky.ts's business: this file knows elements and no astronomy.
  */
 import "../styles/keepsake.css";
-import { civilIn, instantIn } from "../engine/civil";
-import { frame } from "../engine/frame";
-import { planetBoard } from "../engine/planets";
-import {
-  buildDome, KEEPSAKE_FONTS, paintKeepsake, SHEET, type Caption, type Dome, type DomeBody,
-} from "../ui/skydome";
+import { KEEPSAKE_FONTS, paintKeepsake, SHEET, type Caption } from "../ui/skydome";
 import { chartLoader, type Chart } from "./charts";
 import { CONSTELLATIONS } from "./constellations";
+import {
+  clockOf, dayStamp, lightNote, MONTHS, readWhen, skyOver, skySentences, whenWords,
+} from "./keepsake-sky";
 import type { Station } from "./location";
 import type { CityHit, KeepsakeHost, MountKeepsake } from "./tonight-contract";
-import { compassPoint } from "./transcript";
 import { VERSE_VERSION, VERSES, type Verse } from "./verse";
 
 export const TITLE_MAX = 60;
-export const YEAR_MIN = 1900;
-export const YEAR_MAX = 2100;
-/** 9 pm: dark in most places for most of the year, and what "that night" means. */
-const DEFAULT_HOUR = 21;
 /** The sheet is 1200 × 1500 units; twice that prints 8 × 10 in at 300 dpi. */
 const PIXELS = 2;
-
-const MONTHS = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-] as const;
-const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
-const PHASES = [
-  "new", "a waxing crescent", "at first quarter", "waxing gibbous",
-  "full", "waning gibbous", "at last quarter", "a waning crescent",
-] as const;
 
 /** One line of plain text: no control characters, no marks that turn the
  * line's direction, no lone surrogates, spaces closed up, and capped. */
@@ -48,20 +31,6 @@ export function cleanLine(text: string, max: number): string {
     .replace(/\s+/g, " ").trim();
   return Array.from(plain).slice(0, max).join("").trim();
 }
-
-type WhenField = "month" | "day" | "year" | "time";
-export interface WhenForm {
-  /** 1–12, or 0 when none is chosen. */
-  readonly month: number;
-  readonly day: string;
-  readonly year: string;
-  /** "21:00", as a time field gives it. */
-  readonly time: string;
-  readonly timeUnknown: boolean;
-}
-export type When =
-  | { readonly ok: true; readonly at: number }
-  | { readonly ok: false; readonly field: WhenField; readonly message: string };
 
 /** What Google's "latin" file of each face holds. Drawing any other letter in
  * those faces, on a canvas or in a field, makes the browser ask Google for the
@@ -92,100 +61,6 @@ export function keepFontsHome(ctx: CanvasRenderingContext2D, title: string): voi
   ctx.measureText = (text) => inOwnFace(text, () => measure(text));
   ctx.fillText = (text, ...at) => inOwnFace(text, () => fill(text, ...at));
   ctx.strokeText = (text, ...at) => inOwnFace(text, () => stroke(text, ...at));
-}
-
-/** The instant meant by the form on a place's own clock, or what is wrong, in words. */
-export function readWhen(f: WhenForm, tz: string): When {
-  const no = (field: WhenField, message: string): When => ({ ok: false, field, message });
-  if (!Number.isInteger(f.month) || f.month < 1 || f.month > 12) return no("month", "Please choose the month.");
-  if (!/^\d{1,2}$/.test(f.day.trim())) return no("day", "Please type the day as a number, like 14.");
-  if (!/^\d{4}$/.test(f.year.trim())) return no("year", "Please type all four digits of the year, like 1985.");
-  const y = Number(f.year), d = Number(f.day);
-  if (y < YEAR_MIN || y > YEAR_MAX) return no("year", `Please choose a year from ${YEAR_MIN} to ${YEAR_MAX}.`);
-  const days = new Date(Date.UTC(y, f.month, 0)).getUTCDate();
-  if (d < 1 || d > days) return no("day", `${MONTHS[f.month - 1]} ${y} has ${days} days. Please check the day.`);
-  let hour = DEFAULT_HOUR, minute = 0;
-  if (!f.timeUnknown) {
-    const m = /^(\d{2}):(\d{2})/.exec(f.time);
-    hour = Number(m?.[1]);
-    minute = Number(m?.[2]);
-    if (m === null || hour > 23 || minute > 59) {
-      return no("time", "Please enter the time, or tick “I don’t know the time”.");
-    }
-  }
-  return { ok: true, at: instantIn(tz, y, f.month - 1, d, hour, minute) };
-}
-
-/** The clock a place is read on: its own, or the device's for a bare spot (DEC-060). */
-export function clockOf(station: Station): string {
-  return station.tz ?? new Intl.DateTimeFormat("en-US").resolvedOptions().timeZone ?? "UTC";
-}
-
-/** "Saturday, June 20, 1998" and "9:00 pm", read back from the instant, so an
- * hour the clocks skipped prints as the hour that was drawn. */
-export function whenWords(at: number, tz: string): { readonly date: string; readonly time: string } {
-  const c = civilIn(tz, at);
-  return {
-    date: `${WEEKDAYS[c.weekday]}, ${MONTHS[c.month]} ${c.day}, ${c.year}`,
-    time: `${c.hour % 12 || 12}:${String(c.minute).padStart(2, "0")} ${c.hour < 12 ? "am" : "pm"}`,
-  };
-}
-
-/** What the light was doing, when the stars could not all be seen. */
-export function lightNote(sunAltitudeDeg: number, future: boolean): string {
-  // The engine's altitude is of the Sun's centre with refraction; its upper
-  // edge clears the horizon about a quarter of a degree sooner.
-  if (sunAltitudeDeg > -0.27) {
-    return future
-      ? "The sun will be up. These stars will be there, behind the daylight."
-      : "The sun was up. These stars were there, behind the daylight.";
-  }
-  if (sunAltitudeDeg > -12) {
-    return future
-      ? "It will be twilight. The fainter stars will still be hidden."
-      : "It was twilight. The fainter stars were still hidden.";
-  }
-  return "";
-}
-
-export interface KeepsakeSky {
-  readonly dome: Dome;
-  readonly sunAltitudeDeg: number;
-  readonly moonPhase: string;
-}
-
-/** The sky itself: fixed stars turned by sidereal time, wanderers from the engine. */
-export function skyOver(charts: readonly Chart[], at: number, station: Station): KeepsakeSky {
-  const f = frame(at, station.lat, station.lon);
-  const bodies: DomeBody[] = [
-    { kind: "sun", name: "Sun", altitudeDeg: f.sun.altitudeDeg, azimuthDeg: f.sun.azimuthDeg },
-    {
-      kind: "moon", name: "Moon", altitudeDeg: f.moon.altitudeDeg, azimuthDeg: f.moon.azimuthDeg,
-      illuminatedFraction: f.moon.illuminatedFraction, brightLimbRad: f.moon.brightLimbRad,
-    },
-    ...planetBoard(at, station.lat, station.lon).map((p): DomeBody => (
-      { kind: "planet", name: p.name, altitudeDeg: p.altitudeDeg, azimuthDeg: p.azimuthDeg })),
-  ];
-  return {
-    dome: buildDome(charts, bodies, f.siderealHours + station.lon / 15, station.lat),
-    sunAltitudeDeg: f.sun.altitudeDeg,
-    moonPhase: PHASES[Math.floor(f.moon.phaseAngleDeg / 45 + 0.5) % 8] as string,
-  };
-}
-
-/** The picture in words: for its alt text, and in the open for everyone. */
-export function skySentences(sky: KeepsakeSky): string {
-  const moon = sky.dome.bodies.find((b) => b.kind === "moon");
-  const planets = sky.dome.bodies.filter((b) => b.kind === "planet")
-    .map((p) => `${p.name} in the ${compassPoint(p.azimuthDeg)}`);
-  const listed = planets.length < 2 ? planets.join("")
-    : `${planets.slice(0, -1).join(", ")} and ${planets[planets.length - 1]}`;
-  return [
-    moon === undefined
-      ? "The Moon is below the horizon."
-      : `The Moon is ${sky.moonPhase}, in the ${compassPoint(moon.azimuthDeg)}.`,
-    planets.length === 0 ? "None of the five bright planets is up." : `Planets above the horizon: ${listed}.`,
-  ].join(" ");
 }
 
 const verseMark = (v: Verse): string => `${v.reference} · ${VERSE_VERSION}`;
@@ -324,23 +199,28 @@ export const mountKeepsake: MountKeepsake = (doc: Document, host: KeepsakeHost) 
       return el("li", {}, [b]);
     }));
   };
+  const search = (): void => {
+    const query = place.value.trim();
+    if (query === "") {
+      showHits([here()]);
+      placeSaid.textContent = "Type a city or ZIP code, or choose the place shown here.";
+      return;
+    }
+    const answer = query.length < 2 ? [] : host.searchCities(query);
+    const found = typeof answer === "string" ? [] : answer.slice(0, 6);
+    showHits(found);
+    placeSaid.textContent = typeof answer === "string" ? answer
+      : query.length < 2 ? "Type a little more of the name."
+      : found.length === 0 ? "No city found by that name yet. Check the spelling, or try a larger town nearby."
+        : "Choose the place from this list.";
+  };
   place.addEventListener("input", () => {
     // What is typed is not a place until one is picked, so an old choice
     // never stands silently behind new words.
     chosen = null;
     own = false;
     placeError.textContent = "";
-    const query = place.value.trim();
-    if (query === "") {
-      showHits([here()]);
-      placeSaid.textContent = "Type a city, or choose the place shown here.";
-      return;
-    }
-    const found = query.length < 2 ? [] : host.searchCities(query).slice(0, 6);
-    showHits(found);
-    placeSaid.textContent = query.length < 2 ? "Type a little more of the name."
-      : found.length === 0 ? "No city found by that name yet. Check the spelling, or try a larger town nearby."
-        : "Choose the place from this list.";
+    search();
   });
   place.addEventListener("keydown", (e) => {
     if (hits.hidden) return;
@@ -445,8 +325,7 @@ export const mountKeepsake: MountKeepsake = (doc: Document, host: KeepsakeHost) 
       canvas.width = canvas.height = 0; // a phone wants those 29 MB back
       if (mine !== turn) return;
       if (blob === null) throw new Error("no picture");
-      const c = civilIn(tz, when.at);
-      const stamp = [c.year, c.month + 1, c.day].map((n) => String(n).padStart(2, "0")).join("-");
+      const stamp = dayStamp(when.at, tz);
       if (made !== null) URL.revokeObjectURL(made.url);
       const file = new File([blob], `day4-sky-${stamp}.png`, { type: "image/png" });
       made = { file, url: URL.createObjectURL(blob) };
@@ -507,5 +386,7 @@ export const mountKeepsake: MountKeepsake = (doc: Document, host: KeepsakeHost) 
       heading.focus();
       dialog.scrollTop = 0;
     },
+    // Only for words still waiting on a place: a choice made is left alone.
+    searchAgain: () => { if (dialog.open && chosen === null && place.value.trim() !== "") search(); },
   };
 };

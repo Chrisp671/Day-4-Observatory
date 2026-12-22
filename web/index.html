@@ -978,7 +978,7 @@
     <span id="preview-notice" class="sr-only" role="status"></span>
     <div class="observing view-tools" id="preview-banner" hidden>
       <p id="preview-context">Previewing map coordinates on your device clock.</p>
-      <button id="preview-keep">Keep station</button>
+      <button id="preview-keep">Keep location</button>
       <button id="preview-revert" aria-describedby="preview-context">Revert</button>
     </div>
     <div class="observing view-tools" id="shared-banner" hidden>
@@ -1033,9 +1033,9 @@
           <button class="s jump" id="moon-set" data-jump="set"></button>
         </div>
         <div class="bay" id="station-bay">
-          <div class="k">STATION</div>
+          <div class="k">LOCATION</div>
           <button class="v station-toggle" id="station" aria-expanded="false"
-            aria-controls="stationbar sites" title="Change station">—</button>
+            aria-controls="stationbar sites" title="Change location">—</button>
           <div class="s"><b id="timeline">—</b> <span class="zone" id="zone"></span></div>
         </div>
       </div>
@@ -1253,7 +1253,7 @@
       <div class="tool-row">
         <details id="share">
       <summary>Share this view</summary>
-      <p>The link opens at this instant, on hold. By default it uses the reader’s station.</p>
+      <p>The link opens at this instant, on hold. By default it uses the reader’s location.</p>
       <label><input type="checkbox" id="share-area" autocomplete="off"> Include my approximate location and time zone</label>
       <p class="guide">Anyone with the link can read the included coordinates, rounded to 0.1°. Site names stay private.</p>
       <button id="share-copy">Copy link</button>
@@ -1290,7 +1290,7 @@
           <figcaption><strong>Point in the right direction</strong>Azimuth is the direction you face, measured clockwise from north. East is 90° on this compass. The star chart puts east on the left because you look up at the sky. Altitude starts at the horizon and reaches 90° overhead. In Stargazer, open TOOLS and choose Altitude and azimuth. A needle below the horizon means the object is out of sight. Use Planets for a bearing or Constellations for a star pattern.</figcaption>
         </figure>
         <p>To find something in the real sky, tap Find something in Stargazer, or Find it beside a planet or constellation that is up after dark. Hold up your phone and follow the arrow.</p>
-        <p>In Stargazer, tap the station name to search for a city or ZIP code, or save a site. Selecting a city also changes the clock to local time there.</p>
+        <p>In Stargazer, tap your location to search for a city or ZIP code, or save a site. Selecting a city also changes the clock to local time there.</p>
       </details>
     </section>
   </main>
@@ -1329,9 +1329,9 @@
     <p id="earth-reading" role="status"></p>
     <label>Latitude <input type="range" id="earth-lat" min="-90" max="90" step="0.1"></label>
     <label>Longitude <input type="range" id="earth-lon" min="-180" max="180" step="0.1"></label>
-    <button id="earth-home">My station</button>
+    <button id="earth-home">My location</button>
     <button id="earth-preview" disabled>Preview here</button>
-    <p class="guide">June Blue Marble from Emerald Observatory. Sun height ignores atmospheric bending, so daylight near the horizon can differ from the rise and set times. Preview uses your device clock. Keep uses the new station. In a shared view it lasts only for this visit. Revert restores your station and clock.</p>
+    <p class="guide">June Blue Marble from Emerald Observatory. Sun height ignores atmospheric bending, so daylight near the horizon can differ from the rise and set times. Preview uses your device clock. Keep uses the new location. In a shared view it lasts only for this visit. Revert restores your location and clock.</p>
   </dialog>
   <script type="module" src="/src/main.ts"></script>
 </body>

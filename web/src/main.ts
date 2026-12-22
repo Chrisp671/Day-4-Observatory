@@ -24,7 +24,7 @@ import {
   deviceZone, guessStation, guessWords, locateFailure, LOCATING_WORDS, placed, planKey, refineGuess, UNPLACED_NAME,
 } from "./app/firstsky";
 import { deviceOffsetHours } from "./app/clockzone";
-import { darkenedWords, openingChart } from "./app/scene-plinth";
+import { darkenedNextDay, darkenedWords, openingChart } from "./app/scene-plinth";
 import { tonightPlan } from "./app/tonight";
 import { mountExperience } from "./app/experience";
 import { mountFindIt } from "./app/findit";
@@ -88,16 +88,23 @@ useZone(station.tz);
 let cities: CityIndex | null = null;
 /** The last search's cities, which a pick refers to by index. */
 let cityResults: readonly City[] = [];
+let citiesLost = false;
+/** A list has arrived, or will not: whatever is being typed is asked again. */
+const searchAgain = (): void => {
+  shell.searchAgain();
+  keepsake.searchAgain();
+  place.again();
+};
 /** US ZIP codes (DEC-077): fetched once, whole, when a digit is first typed. */
 let zips: ZipState = "loading";
 let zipsAsked = false;
 function wantZips(): void {
   if (zipsAsked) return;
   zipsAsked = true;
+  zips = "loading";
   void loadZips().then((list) => {
     zips = list ?? "failed";
-    shell.searchAgain();
-    place.again();
+    searchAgain();
     // A lost connection is worth another try at the next digit.
     if (list === null) zipsAsked = false;
   });
@@ -269,7 +276,7 @@ function searchPlaces(query: string): readonly CityOption[] | string | null {
     const { name, region, tz } = answer.city;
     return [{ id: 0, name, detail: `${region} ${answer.zip} · ${zoneShortName(Date.now(), tz)}` }];
   }
-  if (cities === null) return null;
+  if (cities === null) return citiesLost ? "The city list could not be loaded. Try again later." : null;
   cityResults = cities.search(query, 6);
   const now = Date.now();
   return cityResults.map((c, id) => ({
@@ -403,7 +410,8 @@ const shell = bind(document, {
   }),
   darkened: () => {
     const s = currentScene();
-    return darkenedWords(s.band.passion, spokenName(), s.marks.travelled);
+    return darkenedWords(s.band.passion, spokenName(), s.marks.travelled,
+      darkenedNextDay(clockAt(Date.now(), offsetMillis, frozenAt).displayedUnixMillis, station.lat, station.lon));
   },
   onReport: () => {
     shell.showReport(composeReport(troubles.all(), troubleEnv()));
@@ -593,8 +601,9 @@ const keepsake = mountKeepsake(document, {
   searchCities: (query) => {
     const typed = zipTyped(query);
     const answer = typed === null ? null : (wantZips(), answerZip(typed, zips));
-    if (answer !== null) return "city" in answer ? [hitFor(answer.city, answer.zip)] : [];
-    return (cities?.search(query, 6) ?? []).map((c) => hitFor(c));
+    if (answer !== null) return "city" in answer ? [hitFor(answer.city, answer.zip)] : answer.note;
+    if (cities === null) return citiesLost ? "The city list could not be loaded. Try again later." : "Looking up that place…";
+    return cities.search(query, 6).map((c) => hitFor(c));
   },
 });
 
@@ -679,11 +688,11 @@ function paint(s: Scene): void {
   drawPassionHours(ctx, R, dpr, s.band, dialRotation);
   ctx.rotate(-dialRotation);
   drawWell(ctx, R, s.light);
-  drawAxis(ctx, R, dpr, s.light);
+  drawAxis(ctx, R, dpr, s.light, dialRotation);
   drawEarth(ctx, R, dpr, s.earth, dialRotation);
   ctx.rotate(dialRotation);
   drawRete(ctx, R, dpr, s.rete);
-  drawMoon(ctx, R, dpr, s.moon, dialRotation);
+  drawMoon(ctx, R, dpr, s.moon, dialRotation, s.sun.hours);
   drawSun(ctx, R, dpr, s.sun, s.moon, dialRotation);
   drawFiducial(ctx, R, dpr, s.marks, s.band, dialRotation);
 }
@@ -745,8 +754,13 @@ void loadCities().then((list) => {
   // No list: the file did not arrive (the app was opened, then the network
   // went) or did not pass its check. Coordinates still name the station and
   // still set it; nothing is broken.
-  if (list === null) return;
+  if (list === null) {
+    citiesLost = true;
+    searchAgain();
+    return;
+  }
   cities = cityIndex(list);
+  searchAgain();
   refine();
   nameStation();
   sayGuess();

@@ -13,8 +13,14 @@ export const THEME = {
   night: "#122A49", // night arc on the dial band
   shadow: "#0A1C33", // dark discs (moon shadow, night hemisphere)
   sunlight: "#F0B310", // Day4 brand gold — the sun, only
+  sunName: "#FFC83A", // the word SUN: the sun's gold, lifted until it clears AA at every hour
+  keel: "#040A16", // the dark bed under a ring or a word, so no star eats it
   dawn: "#E8955C", // twilight amber — the sky's own color at the boundaries
   moonlight: "#F2EDE0", // the moon, only — warm ivory against the cool inks
+  goldSoft: "#E7BE5A", // gold for words and fine lines
+  parchment: "#F3ECDA", // Scripture and headings
+  starlight: "#FFF9E8", // the brightest stars and their bodies' names
+  starName: "#CFE0F1", // a star's name on a dark sky
   fontMono: "'IBM Plex Mono', ui-monospace, monospace",
   fontSerif: "'Fraunces', Georgia, serif",
   fontCaps: "'Cinzel', 'Times New Roman', serif",
@@ -56,3 +62,20 @@ export function goldLeaf(
   g.addColorStop(1, "#6E4E12");
   return g;
 }
+
+/** The keepsake sheet's sky, zenith to rim. */
+export const SHEET_SKY = { high: "#173A63", mid: "#112C4E", low: "#0A1D37" } as const;
+
+/**
+ * Begin tonight's two lights (DEC-073). styles/experience.css carries the same
+ * values as custom properties, and experience.test.ts holds the two together.
+ * Under red light nothing on the screen may be any other colour.
+ */
+export const WALK_NIGHT = {
+  text: THEME.parchment, soft: "#C3D0DE", gold: THEME.goldSoft, go: THEME.goldSoft, goInk: "#0B0F18", focus: "#F7DE93",
+  high: "#02040A", mid: "#040B18", hill: "#010308",
+} as const;
+export const WALK_RED = {
+  text: "#F04A36", soft: "#DE4030", gold: "#F04A36", line: "#8E2217", go: "#3A0804", goInk: "#FF5440", quiet: "#0C0100", focus: "#FF5440",
+  high: "#000000", mid: "#060000", low: "#150201", hill: "#000000", moon: "#FF6A52",
+} as const;

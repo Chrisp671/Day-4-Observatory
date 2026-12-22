@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Cormorant:ital,wght@0,500;0,600;1,500;1,600;1,700&family=IBM+Plex+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Cormorant:ital,wght@0,500;0,600;0,700;1,500;1,600;1,700&family=IBM+Plex+Mono:wght@300;400;500&display=swap" rel="stylesheet">
   <style>
     :root{
       --print-0:#081627; --print-1:#0E2440;
@@ -908,6 +908,33 @@
 </head>
 <body>
   <canvas id="firmament" aria-hidden="true"></canvas>
+  <!-- The front door (app/home.ts): the true sky, and one thing to do. -->
+  <section id="home" aria-label="Tonight" hidden>
+    <canvas id="home-sky" aria-hidden="true"></canvas>
+    <div class="home-top">
+      <div class="home-row">
+        <img src="day4-logo-dark.png" alt="Day4 Astronomy Observatory">
+        <button id="home-place" type="button" aria-label="Change your place">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 21s7-6.200 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.400"/></svg>
+          <span id="home-place-name"></span>
+        </button>
+      </div>
+      <div class="home-word"><p id="home-verse"></p><p id="home-ref"></p></div>
+    </div>
+    <div id="home-ground">
+      <div class="home-say" aria-live="polite">
+        <h2 id="home-title"></h2><p id="home-line"></p><p id="home-when"></p>
+      </div>
+      <div id="home-names" role="group" aria-label="Look at"></div>
+      <button id="home-go" type="button" aria-haspopup="dialog">Begin tonight</button>
+    </div>
+  </section>
+  <nav id="bar" aria-label="Main">
+    <button type="button" data-go="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z"/></svg>Tonight</button>
+    <button type="button" data-go="day4"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/></svg>Clock</button>
+    <button type="button" data-go="constellations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.600 5.700 6.200.7-4.600 4.200 1.300 6.100L12 16.600l-5.500 3.100 1.300-6.100L3.200 9.400l6.200-.7z"/></svg>Stars</button>
+    <button type="button" data-go="planets"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5.500"/><path d="M6.700 14.300c-3.200 2.200-4.600 3.900-4 4.800 1 1.500 6.600-.6 12-4.300s8.500-7.700 7.500-9.100c-.6-.9-2.700-.6-5.600.7"/></svg>Planets</button>
+  </nav>
   <header>
     <!-- The seal is the page's one heading (DEC-053): a reader lands on the
          brand's name, and the picture is unchanged. -->

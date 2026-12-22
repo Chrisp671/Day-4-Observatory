@@ -12,6 +12,7 @@
 import "./styles/experience.css";
 import "./styles/keepsake.css";
 import "./styles/findit.css";
+import "./styles/home.css";
 import { readView, shareFragment } from "./app/share";
 import { midnightUp } from "./app/playback";
 import { scene, type Scene } from "./app/scene";
@@ -27,6 +28,7 @@ import { mountExperience } from "./app/experience";
 import { mountFindIt } from "./app/findit";
 import type { FindItHost } from "./app/findit-contract";
 import { mountKeepsake } from "./app/keepsake";
+import { mountHome } from "./app/home";
 import { cityIndex, cityLabel, coordinateName, placeName, type City, type CityIndex } from "./app/cities";
 import { loadCities } from "./app/citydata";
 import { answerZip, loadZips, zipTyped, type ZipState } from "./app/zips";
@@ -154,6 +156,9 @@ function moveStation(next: Station, action: "preview" | "restore" | "keep" = "ke
   openChart();
   tick();
   if (action === "restore") refine();
+  home.refresh();
+  // Sent off to name a place: come back to the sky over it.
+  if (placing && action === "keep") goHome();
 }
 /** Time-travel offset: displayed time = real now + offset. 0 = live. */
 let offsetMillis = 0;
@@ -483,6 +488,50 @@ const host: FindItHost = {
 };
 const findIt = mountFindIt(document, host);
 const experience = mountExperience(document, host, findIt);
+
+/* ————— the front door, and the bar that leads everywhere ————— */
+/** True while the viewer is away from the front door only to choose a place. */
+let placing = false;
+const home = mountHome(document, {
+  station: () => station,
+  placeName: host.placeName,
+  guessed: host.guessed,
+  chooseLocation: () => {
+    leaveHome("day4");
+    placing = true;
+    shell.chooseLocation();
+  },
+  begin: () => experience.open(),
+  findIt,
+});
+const bar = [...document.querySelectorAll<HTMLButtonElement>("#bar [data-go]")];
+const markBar = (at: string): void => {
+  for (const b of bar) {
+    if (b.dataset["go"] === at) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  }
+};
+function goHome(): void {
+  placing = false;
+  // "Tonight" is the present: a clock moved in the instrument is let go.
+  if (!host.live()) document.getElementById("now")?.click();
+  home.show();
+  markBar("home");
+  window.scrollTo(0, 0);
+}
+function leaveHome(to: Mode): void {
+  placing = false;
+  home.hide();
+  document.getElementById(`tab-${to}`)?.click();
+  // The stage had no size while the front door stood over it.
+  stage = shell.fit();
+  firmamentKey = "";
+  tick();
+  markBar(to);
+  window.scrollTo(0, 0);
+}
+for (const b of bar) b.addEventListener("click", () => (b.dataset["go"] === "home" ? goHome() : leaveHome(b.dataset["go"] as Mode)));
+
 /** A place for the keepsake, "Fort Worth, Texas, US" with its ZIP code if that is how it was found. */
 const hitFor = (c: City, zip = "") => ({
   label: zip === "" ? cityLabel(c) : `${cityLabel(c)} ${zip}`,
@@ -624,6 +673,7 @@ function tick(): void {
   paintChart();
   shell.paint(s);
   refreshInvitation();
+  home.refresh();
 }
 
 /* ————— boot ————— */
@@ -638,6 +688,8 @@ if (mode === "constellations" && shared?.target) {
 }
 openChart();
 tick();
+// A shared link was sent to show one thing, so it opens on that thing.
+if (shared) markBar(mode); else goHome();
 void loadCities().then((list) => {
   // No list: the file did not arrive (the app was opened, then the network
   // went) or did not pass its check. Coordinates still name the station and

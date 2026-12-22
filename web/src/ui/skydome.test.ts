@@ -1,11 +1,11 @@
 /** DEC-073 — the keepsake's map: which way round it is, and that nothing on it collides. */
 import { describe, expect, it } from "vitest";
 import { parseChart, type Chart } from "../app/charts";
-import { skyOver } from "../app/keepsake";
+import { buildDome, skyOver } from "../app/keepsake-sky";
 import { VERSES } from "../app/verse";
 import { frame } from "../engine/frame";
 import {
-  balance, buildDome, CAPTION, DISC, domeLabels, domePoint, layoutCaption, limbOnDome, overlaps, starSize, wrapText,
+  balance, CAPTION, DISC, domeLabels, domePoint, layoutCaption, limbOnDome, overlaps, starSize, wrapText,
   type Caption, type Measure,
 } from "./skydome";
 

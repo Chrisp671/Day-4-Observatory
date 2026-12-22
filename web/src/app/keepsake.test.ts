@@ -1,7 +1,8 @@
 /** DEC-073 — the keepsake reads a date honestly, says what it assumed, and keeps nothing. */
 import { describe, expect, it } from "vitest";
 import { activeZone, useZone } from "../engine/civil";
-import { cleanLine, clockOf, FONT_SAMPLE, keepFontsHome, lightNote, readWhen, skyOver, skySentences, whenWords, type WhenForm } from "./keepsake";
+import { cleanLine, FONT_SAMPLE, keepFontsHome } from "./keepsake";
+import { clockOf, dayStamp, lightNote, readWhen, skyOver, skySentences, whenWords, type WhenForm } from "./keepsake-sky";
 import { paintKeepsake } from "../ui/skydome";
 
 const CHICAGO = "America/Chicago";
@@ -141,4 +142,14 @@ it("stores nothing, sends nothing and writes no markup", () => {
   for (const text of [source, painter]) {
     expect(text).not.toMatch(/localStorage|sessionStorage|indexedDB|document\.cookie|sendBeacon|XMLHttpRequest|history\.|location\.(hash|href|search)|innerHTML|insertAdjacentHTML|\bfetch\(|useZone\(/);
   }
+});
+
+describe("the seam (SEAM-004)", () => {
+  it("leaves the screen and the painter without astronomy", () => {
+    for (const text of [source, painter]) expect(text).not.toMatch(/engine\/|\bframe\(|planetBoard|altAz|[sS]idereal/);
+  });
+  it("names the file for the day on the place's own clock", () => {
+    expect(dayStamp(Date.UTC(1998, 5, 21, 2), "America/Chicago")).toBe("1998-06-20");
+    expect(dayStamp(Date.UTC(1998, 5, 21, 2), "Asia/Tokyo")).toBe("1998-06-21");
+  });
 });

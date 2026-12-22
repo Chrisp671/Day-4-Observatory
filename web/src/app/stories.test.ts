@@ -31,6 +31,16 @@ describe("stories", () => {
     });
   }
 
+  it("names no second star without saying where it is, so the plan can check it is up", () => {
+    const stars = ["Betelgeuse", "Rigel", "Castor", "Pollux", ...CONSTELLATIONS.map((c) => c.star)];
+    for (const [name, words] of Object.entries(PATTERNS)) {
+      const own = CONSTELLATIONS.find((c) => c.name === name)?.star;
+      // "Only Sirius is brighter" compares; it does not send anyone to Sirius.
+      const sends = words.lookFor.replace("Only Sirius is brighter", "");
+      const others = [...new Set(stars)].filter((s) => s !== own && new RegExp(`\\b${s}\\b`).test(sends));
+      expect((words.also ?? []).map((a) => a.star).sort(), name).toEqual(others.sort());
+    }
+  });
   it("never repeats a verse while a fresh one remains", () => {
     const used = new Set<string>();
     for (let i = 0; i < 3; i++) used.add(verseFor(wordsFor({ kind: "planet", name: "Saturn" })!, used).reference);

@@ -56,10 +56,14 @@ export function moonLight(at: number): { readonly fraction: number; readonly pha
   return { fraction: Illumination(Body.Moon, date).phase_fraction, phaseDeg: MoonPhase(date) };
 }
 
+const horizonWithinDay = (dir: 1 | -1) =>
+  (name: Wanderer, at: number, lat: number, lon: number): number | null =>
+    SearchRiseSet(BODIES[name], new Observer(lat, lon, 0), dir, new Date(at), 1)?.date.getTime() ?? null;
+
 /** The next set within a day, or null: it stays up. */
-export function setWithinDay(name: Wanderer, at: number, lat: number, lon: number): number | null {
-  return SearchRiseSet(BODIES[name], new Observer(lat, lon, 0), -1, new Date(at), 1)?.date.getTime() ?? null;
-}
+export const setWithinDay = horizonWithinDay(-1);
+/** The next rise within a day, or null: it is up already, or stays down. */
+export const riseWithinDay = horizonWithinDay(1);
 
 /**
  * SearchAltitude works on the airless altitude; the page's darkness test reads

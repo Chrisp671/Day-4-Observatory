@@ -55,6 +55,15 @@ export function terminatorHalfWidth(illuminatedFraction: number): number {
   return Math.abs(1 - 2 * illuminatedFraction);
 }
 
+/** The lit part of a disc of radius r at the origin, as the current path, with
+ * the bright limb toward local +x: a semicircle plus the terminator's
+ * half-ellipse, signed so that it subtracts toward new and adds toward full. */
+export function litPath(ctx: CanvasRenderingContext2D, r: number, illuminatedFraction: number): void {
+  ctx.beginPath();
+  ctx.arc(0, 0, r, -Math.PI / 2, Math.PI / 2);
+  ctx.ellipse(0, 0, terminatorHalfWidth(illuminatedFraction) * r, r, 0, Math.PI / 2, -Math.PI / 2, illuminatedFraction < 0.5);
+}
+
 /** Draw the phase-correct moon disc centered at (x, y). */
 export function drawMoonDisc(
   ctx: CanvasRenderingContext2D,
@@ -82,15 +91,9 @@ export function drawMoonDisc(
   ctx.fill();
   ctx.globalAlpha = 1;
 
-  // Lit portion: semicircle plus terminator half-ellipse, both signed by k so
-  // the half-ellipse subtracts toward new and adds toward full. The local +x axis now
-  // points at the bright limb.
-  const k = 1 - 2 * illuminatedFraction;
   ctx.globalAlpha = strength;
   ctx.fillStyle = THEME.moonlight;
-  ctx.beginPath();
-  ctx.arc(0, 0, r, -Math.PI / 2, Math.PI / 2);
-  ctx.ellipse(0, 0, terminatorHalfWidth(illuminatedFraction) * r, r, 0, Math.PI / 2, -Math.PI / 2, k > 0);
+  litPath(ctx, r, illuminatedFraction);
   ctx.fill();
 
   // No outline (DESIGN-CONSOLIDATED #5): moonlight↔shadow adjacency is

@@ -8,7 +8,8 @@
  *  - "Up until" stops at daybreak. A star that sets at noon is not "up until
  *    noon" to anyone looking for it.
  *  - Star patterns are placed and timed by their brightest star, exactly as
- *    the Constellations view does, so the two never disagree.
+ *    the Constellations view does, so the two never disagree. A pattern whose
+ *    words send the eye to a second star waits until that star is up as well.
  *
  * Pure. Clock words follow the zone in use, as everywhere (engine/civil.ts).
  */
@@ -17,10 +18,11 @@ import {
   type Night, type Place, type Wanderer,
 } from "../engine/nightsky";
 import { activeZone, civil, civilDayKey } from "../engine/civil";
+import { frame } from "../engine/frame";
 import { fmt12 } from "./clock12";
 import { altAz, CONSTELLATIONS, DARK_ENOUGH_ALTITUDE_DEG, skyEntry, type Constellation } from "./constellations";
 import type { Station } from "./location";
-import { dailySign, WEEKDAYS, windWord } from "./signs";
+import { dailySign, heightWords, WEEKDAYS, windWord } from "./signs";
 import { PATTERNS, verseFor, wordsFor, type TargetWords } from "./stories";
 import type { SkyDirection, SkyTarget, TargetLocator, TonightPlan, TonightPlanner, TonightStop } from "./tonight-contract";
 
@@ -36,14 +38,7 @@ const MAX_STOPS = 3;
 /** Above this sun altitude only the brighter stars have come out. */
 const FULLY_DARK_DEG = -12;
 
-/** How high, in words a person can use without a protractor. */
-export function heightWords(altitudeDeg: number): string {
-  if (altitudeDeg < 20) return "low in the sky";
-  if (altitudeDeg < 37) return "about a third of the way up";
-  if (altitudeDeg < 53) return "about halfway up";
-  if (altitudeDeg <= COMFORT_HIGH_DEG) return "high in the sky";
-  return "nearly overhead";
-}
+export { heightWords };
 
 export function whereWords(d: SkyDirection): string {
   return d.altitudeDeg > COMFORT_HIGH_DEG
@@ -141,6 +136,7 @@ function candidates(viewAt: number, station: Station, moonFraction: number, dusk
     if (c === undefined) continue;
     const target: SkyTarget = { kind: "constellation", name };
     const direction = locate(target, viewAt, station);
+    if (words.also?.some((s) => altAz(s.raHours, s.decDeg, lst, lat).altitudeDeg < FLOOR_DEG)) continue;
     // Six faint stars do not survive dusk or a bright Moon close by.
     if (name === "Pleiades" && duskOnly) continue;
     const inGlare = moonlit && separationDeg(direction, moonAt) < 15;
@@ -211,6 +207,10 @@ function plan(at: number, station: Station): TonightPlan {
   // After dusk the sky is still darkening; before dawn it is not.
   const darkening = duskOnly && (night.until === null || viewAt - night.from < night.until - viewAt);
   const used = new Set<string>();
+  const moonShape = (): NonNullable<TonightStop["moon"]> => {
+    const { illuminatedFraction, brightLimbRad } = frame(viewAt, lat, lon).moon;
+    return { illuminatedFraction, brightLimbRad };
+  };
   const stops = chosen.map((c): TonightStop => {
     const verse = verseFor(c.words, used);
     used.add(verse.reference);
@@ -226,6 +226,7 @@ function plan(at: number, station: Station): TonightPlan {
         : c.words.lookFor,
       story: c.words.story,
       verse,
+      ...(c.target.kind === "moon" ? { moon: moonShape() } : {}),
     };
   });
   const nearlyDay = night.until !== null && night.until - viewAt < MIN_UP;

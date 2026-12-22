@@ -1,7 +1,8 @@
 /** DEC-073 — the keepsake reads a date honestly, says what it assumed, and keeps nothing. */
 import { describe, expect, it } from "vitest";
 import { activeZone, useZone } from "../engine/civil";
-import { cleanLine, clockOf, lightNote, readWhen, skyOver, skySentences, whenWords, type WhenForm } from "./keepsake";
+import { cleanLine, clockOf, FONT_SAMPLE, keepFontsHome, lightNote, readWhen, skyOver, skySentences, whenWords, type WhenForm } from "./keepsake";
+import { paintKeepsake } from "../ui/skydome";
 import source from "./keepsake.ts?raw";
 import painter from "../ui/skydome.ts?raw";
 
@@ -60,6 +61,56 @@ describe("the title", () => {
     expect(Array.from(cleanLine("é".repeat(80), 60))).toHaveLength(60);
     expect(cleanLine("💒".repeat(80), 60)).toBe("💒".repeat(60)); // never half a character
     expect(cleanLine("José & Zoë <3", 60)).toBe("José & Zoë <3");
+  });
+});
+
+const { readFileSync } = await import("node:fs" as string) as { readFileSync(path: URL, encoding: "utf8"): string };
+describe("nothing typed chooses a font file", () => {
+  /** Paint a whole sheet on a stand-in canvas; every piece of text, and the face it was set in. */
+  const painted = (title: string, place = "Chicago, Illinois, US"): readonly { text: string; font: string }[] => {
+    const seen: { text: string; font: string }[] = [];
+    const see = (text: string): void => { seen.push({ text, font: ctx.font }); };
+    const gradient = { addColorStop: () => undefined };
+    const own: Record<string, unknown> = {
+      font: "", measureText: (t: string) => { see(t); return { width: t.length * 12 }; }, fillText: see, strokeText: see,
+      createRadialGradient: () => gradient, createLinearGradient: () => gradient, createConicGradient: () => gradient,
+    };
+    const ctx = new Proxy(own, { get: (o, k: string) => (k in o ? o[k] : () => undefined) }) as unknown as CanvasRenderingContext2D;
+    keepFontsHome(ctx, title);
+    paintKeepsake(ctx, skyOver([], Date.UTC(1998, 5, 21, 2), { lat: 41.85, lon: -87.65 }).dome, {
+      title, date: "Saturday, June 20, 1998", time: "9:00 pm", place, notes: [], verse: "He determines the number of the stars.", reference: "Psalm 147:4 · ESV",
+    }, 1);
+    return seen;
+  };
+  const WEB = /Cormorant|Cinzel/;
+  it("asks for one fixed Latin sample", () => {
+    expect(FONT_SAMPLE).toMatch(/^[ -~]+$/);
+    expect(source.match(/fonts\.load\([^)]*\)/g)).toEqual(["fonts.load(f, FONT_SAMPLE)"]);
+  });
+  it("draws other alphabets in the device's own serif, and all of that title with them", () => {
+    for (const title of ["Наша свадьба", "Our wedding · Наша свадьба", "結婚式", "Gdańsk ÿ", "Αγάπη"]) {
+      const seen = painted(title, "Łódź, Łódź Voivodeship, PL");
+      expect(seen.filter((s) => WEB.test(s.font) && /[^\u0000-\u00FF\u2000-\u206F]/.test(s.text)), title).toEqual([]);
+      const lines = seen.filter((s) => s.text !== "" && title.includes(s.text) && /italic 600/.test(s.font));
+      expect(lines.length).toBeGreaterThan(0);
+      expect(lines.filter((s) => WEB.test(s.font)), title).toEqual([]);
+    }
+  });
+  it("leaves the rest of the sheet in its own faces, letter by letter", () => {
+    const small = painted("Gdańsk Observatory 結婚式").filter((s) => s.text.length === 1 && s.text <= "~" && /17px/.test(s.font));
+    expect(new Set(small.map((s) => s.text)).size).toBeGreaterThan(8); // "Day4 Observatory"
+    expect(small.every((s) => WEB.test(s.font))).toBe(true);
+  });
+  it("keeps the engraved faces for a Latin title, accents and all", () => {
+    const seen = painted("José & Zoë’s day");
+    expect(seen.filter((s) => s.text === "José & Zoë’s day").every((s) => WEB.test(s.font))).toBe(true);
+    expect(seen.every((s) => WEB.test(s.font))).toBe(true);
+  });
+  it("sets the fields and the places they find in the device's own serif too", () => {
+    // Vitest blanks every .css import, so the file is read as a file.
+    const css = readFileSync(new URL("../styles/keepsake.css", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+    expect(css).toMatch(/\.keepsake :is\(input,\.ks-hits button\)\{font-family:Georgia/);
+    expect(css.indexOf(":is(input,.ks-hits button)")).toBeGreaterThan(css.indexOf("font:500 20px/1.3 var(--serif)"));
   });
 });
 

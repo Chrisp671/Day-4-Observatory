@@ -3,7 +3,9 @@ import { useZone } from "../engine/civil";
 import { frame } from "../engine/frame";
 import { nextEventOf } from "../engine/events";
 import { fmt12 } from "./clock12";
-import { isDarkEnough } from "./constellations";
+import { localSidereal } from "../engine/nightsky";
+import { altAz, isDarkEnough } from "./constellations";
+import { PATTERNS } from "./stories";
 import { heightWords, locate, tonightPlan, whereWords } from "./tonight";
 import type { TonightPlan } from "./tonight-contract";
 
@@ -36,6 +38,16 @@ describe("Dallas, 21 December 2026", () => {
     expect(saturn.until).toBe(`Up until ${fmt12(nextEventOf("Saturn", "set", 32.78, -96.8, at)!)}`);
     expect(new Set(p.stops.map((s) => s.verse.reference)).size).toBe(3);
   });
+  it("gives the Moon stop, and no other, the Moon's true shape at viewAt", () => {
+    for (const iso of ["2026-12-21T18:00", "2026-12-22T02:00", "2027-01-10T23:45"]) {
+      const p = dallas(iso);
+      const { illuminatedFraction, brightLimbRad } = frame(p.viewAt, 32.78, -96.8).moon;
+      expect(p.stops.find((s) => s.target.kind === "moon")?.moon, iso).toEqual({ illuminatedFraction, brightLimbRad });
+      expect(p.stops.filter((s) => s.target.kind !== "moon").every((s) => !("moon" in s))).toBe(true);
+    }
+    // A thin crescent that evening, as the words say.
+    expect(dallas("2027-01-10T23:45").stops.find((s) => s.moon)?.moon?.illuminatedFraction).toBeLessThan(0.2);
+  });
 });
 
 describe("other skies", () => {
@@ -47,6 +59,11 @@ describe("other skies", () => {
   it("Sydney's evening finds Orion in the east", () => {
     const p = see("2026-12-22T10:00", -33.87, 151.2, "Australia/Sydney");
     expect(p.stops.find((s) => s.title === "Orion")?.where).toMatch(/^Look east/);
+  });
+  it("Sydney in late October: no Orion while Betelgeuse, which the words name, is still down", () => {
+    const p = see("2026-10-28T11:17", -33.87, 151.2, "Australia/Sydney");
+    expect(p.state).toBe("dark");
+    expect(titles(p)).not.toContain("Orion");
   });
   it("Tokyo at noon and London at 6 pm", () => {
     expect(see("2026-12-22T03:00", 35.68, 139.69, "Asia/Tokyo").line).toBe("Dark enough from 5:04 pm.");
@@ -67,6 +84,20 @@ describe("other skies", () => {
     expect(p.state).toBe("waiting");
     expect(p.line).toMatch(/^Dark enough from 12:\d\d am Tuesday\.$/);
   });
+});
+
+it("never sends the eye to a named star that is not up", () => {
+  const orion = { lat: -33.87, lon: 151.2 };
+  let seen = 0;
+  for (let i = 0; i < 400; i++) {
+    const p = tonightPlan(Date.UTC(2026, 8, 1, 10) + i * (86_400_000 + 17 * 60_000), orion);
+    for (const s of p.stops) for (const star of PATTERNS[s.target.name]?.also ?? []) {
+      seen++;
+      const { altitudeDeg } = altAz(star.raHours, star.decDeg, localSidereal(p.viewAt, orion.lon), orion.lat);
+      expect(altitudeDeg, `${star.star} ${new Date(p.viewAt).toISOString()}`).toBeGreaterThanOrEqual(10);
+    }
+  }
+  expect(seen).toBeGreaterThan(10);
 });
 
 it("keeps its promises across a year and the globe", () => {

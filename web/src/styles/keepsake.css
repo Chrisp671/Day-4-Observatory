@@ -24,6 +24,9 @@ dialog.keepsake::backdrop{background:rgba(4,10,22,.82)}
 .keepsake :is(input:not([type=checkbox]),select){width:100%;min-width:0;min-height:50px;padding:8px 10px;
   color:var(--ink-hi);background:var(--print-0);border:1px solid var(--ink-mid);border-radius:6px;
   font:500 20px/1.3 var(--serif);color-scheme:dark}
+/* What is typed, and the places it finds, are set in the device's own serif: a
+   web font would ask its maker for the file of whichever alphabet was typed. */
+.keepsake :is(input,.ks-hits button){font-family:Georgia,'Times New Roman',serif}
 .keepsake option{font-size:20px}
 .keepsake input:disabled{opacity:.5}
 .keepsake input::placeholder{color:var(--ink-mid);font-style:italic;opacity:1}

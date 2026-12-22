@@ -56,6 +56,7 @@ export const IDS = {
   /* The first sky is a labelled guess, and the one invitation (DEC-073). */
   guess: "guess",
   guessWords: "guess-words",
+  guessYes: "guess-yes",
   guessLocate: "guess-locate",
   guessCity: "guess-city",
   guessStatus: "guess-status",
@@ -231,6 +232,10 @@ export interface ShellHandlers {
   readonly onFinishPreview: (keep: boolean) => void;
   readonly onStation: (station: Station) => void;
   readonly onLocate: () => void;
+  /** "Showing Chicago. Is that you?" — "Yes": the guess becomes the choice. */
+  readonly onGuessYes: () => void;
+  /** The station editor was closed with nothing chosen in it. */
+  readonly onChoosingLeft: () => void;
   /** Cities for what was typed in the station's search (DEC-060), best first;
    * [] when nothing matches; null when the list is not in (its file failed
    * to load), which is not the same as no match. */
@@ -290,9 +295,10 @@ export interface Shell {
   showStation(station: Station): void;
   /** Show a one-line status under the station entry; "" clears it. */
   stationStatus(text: string): void;
-  /** "Showing Chicago. Is that you?" with its two buttons (DEC-073); null once
-   * the viewer has chosen. */
-  showGuess(words: string | null): void;
+  /** "Showing Chicago. Is that you?" with its three answers (DEC-073); null once
+   * the viewer has chosen. `asks` is false when no town can be named: then
+   * there is nothing to say yes to, and only the two ways to choose are left. */
+  showGuess(words: string | null, asks?: boolean): void;
   /** What came of asking for a location, said beside the question. */
   guessStatus(text: string): void;
   /** Open the station editor from anywhere, on the view that holds it. */
@@ -747,12 +753,13 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     (begin ?? [...tabs.values()].find((t) => t.tabIndex === 0))?.focus({ preventScroll: true });
   };
   const guessStatus = (text: string): void => setText("guessStatus", text);
-  const showGuess = (words: string | null): void => {
+  const showGuess = (words: string | null, asks = true): void => {
     const box = els.guess;
     if (box === undefined) return;
     // Hiding the button that was pressed must not drop focus on the floor.
     const held = box.contains(doc.activeElement);
     box.hidden = words === null;
+    if (els.guessYes) els.guessYes.hidden = !asks;
     if (words !== null) setText("guessWords", words);
     else {
       guessStatus("");
@@ -767,6 +774,12 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     returnToTop = true;
     setBayOpen(true);
   };
+  els.guessYes?.addEventListener("click", () => {
+    // Safari does not focus a button that is tapped; the question is about to
+    // go, and focus must be on it to be carried on to the invitation.
+    els.guessYes?.focus({ preventScroll: true });
+    handlers.onGuessYes();
+  });
   els.guessLocate?.addEventListener("click", () => handlers.onLocate());
   els.guessCity?.addEventListener("click", chooseLocation);
 
@@ -1511,7 +1524,9 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     if (e.key === "Enter" && !e.isComposing) saveCurrent();
   });
   els.station?.addEventListener("click", () => {
-    setBayOpen(!(bay?.classList.contains("open") ?? false));
+    const closing = isChoosing();
+    setBayOpen(!closing);
+    if (closing) handlers.onChoosingLeft();
   });
   const applyStation = (): void => {
     if (latIn === null || lonIn === null) return;

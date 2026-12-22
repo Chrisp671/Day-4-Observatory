@@ -17,7 +17,7 @@ import { scene, type Scene } from "./app/scene";
 import { bind, type Shell, type Stage } from "./app/shell";
 import { loadStation, saveStation, type Station } from "./app/location";
 import {
-  deviceZone, guessStation, guessWords, locateFailure, LOCATING_WORDS, planKey, refineGuess,
+  deviceZone, guessStation, guessWords, locateFailure, LOCATING_WORDS, placed, planKey, refineGuess, UNPLACED_NAME,
 } from "./app/firstsky";
 import { deviceOffsetHours } from "./app/clockzone";
 import { darkenedWords, openingChart } from "./app/scene-plinth";
@@ -87,9 +87,34 @@ function nameStation(): void {
 }
 /** The short name the page is using for the station. */
 const shownName = (): string => stationName ?? coordinateName(station.lat, station.lon);
-const sayGuess = (): void => shell.showGuess(guessed ? guessWords(shownName()) : null);
+/** The same inside a sentence, where a guess that names no town must not
+ * read out the coordinates of its stand-in as if they were the viewer's. */
+const spokenName = (): string => guessed && !placed(station) ? UNPLACED_NAME : shownName();
+const sayGuess = (): void => {
+  if (!guessed) shell.showGuess(null);
+  else shell.showGuess(guessWords(placed(station) ? shownName() : null), placed(station));
+};
+/** A guess that names no town is tried again once the city list is in. Not
+ * while the viewer is in the editor: that would close it under their hands.
+ * It is called again when they leave it, or a preview is undone. Never a
+ * choice, so it neither saves nor outruns an answer still being waited for. */
+function refine(): void {
+  if (cities === null || !guessed || shell.isChoosing()) return;
+  const better = refineGuess(station, deviceZone(), cities);
+  if (better === null) return;
+  station = better;
+  useZone(station.tz);
+  nameStation();
+  shell.showStation(station);
+  shell.setLocating(locating);
+  sayGuess();
+  openChart();
+  tick();
+}
 /** A new station: remembered, its clock in use, its name worked out. */
 let stationRevision = 0;
+/** True from asking the browser where we are until it answers or a choice is made. */
+let locating = false;
 // Repeated previews share one return point. Live clocks resume their
 // original offset, while held clocks return to the exact pinned instant.
 let previewOrigin: { station: Station; guessed: boolean; offsetMillis: number; frozenAt: number | null } | null = null;
@@ -101,6 +126,7 @@ function moveStation(next: Station, action: "preview" | "restore" | "keep" = "ke
   if (!preview) previewOrigin = null;
   shell.showPreview(preview);
   stationRevision++;
+  locating = false;
   station = next;
   if (!shared && action === "keep") saveStation(station);
   useZone(station.tz);
@@ -110,6 +136,7 @@ function moveStation(next: Station, action: "preview" | "restore" | "keep" = "ke
   sayGuess();
   openChart();
   tick();
+  if (action === "restore") refine();
 }
 /** Time-travel offset: displayed time = real now + offset. 0 = live. */
 let offsetMillis = 0;
@@ -285,7 +312,7 @@ const shell = bind(document, {
   onKeepsake: () => keepsake.open(),
   darkened: () => {
     const s = currentScene();
-    return darkenedWords(s.band.passion, shownName(), s.marks.travelled);
+    return darkenedWords(s.band.passion, spokenName(), s.marks.travelled);
   },
   onReport: () => {
     shell.showReport(composeReport(troubles.all(), troubleEnv()));
@@ -341,6 +368,7 @@ const shell = bind(document, {
       say(locateFailure(null));
       return;
     }
+    locating = true;
     shell.setLocating(true);
     say(LOCATING_WORDS);
     const revision = ++stationRevision;
@@ -352,12 +380,18 @@ const shell = bind(document, {
       },
       (failure) => {
         if (revision !== stationRevision) return;
+        locating = false;
         shell.setLocating(false);
         say(locateFailure(failure.code));
       },
       { timeout: 15000 },
     );
   },
+  // The city on show becomes the viewer's own choice, saved like any other.
+  onGuessYes: () => {
+    if (guessed && placed(station)) moveStation(station);
+  },
+  onChoosingLeft: refine,
   onLit: (name: string | null) => {
     lit = name;
     try {
@@ -406,7 +440,8 @@ const experience = mountExperience(document, {
   at: displayedAt,
   live: () => frozenAt === null && offsetMillis === 0,
   station: () => station,
-  placeName: shownName,
+  // "" with a guess: no place is known, and the walk says so in its own words.
+  placeName: () => (guessed && !placed(station) ? "" : shownName()),
   guessed: () => guessed,
   chooseLocation: () => shell.chooseLocation(),
 });
@@ -506,7 +541,7 @@ function paint(s: Scene): void {
   drawRete(ctx, R, dpr, s.rete);
   drawMoon(ctx, R, dpr, s.moon, dialRotation);
   drawSun(ctx, R, dpr, s.sun, s.moon, dialRotation);
-  drawFiducial(ctx, R, dpr, s.marks);
+  drawFiducial(ctx, R, dpr, s.marks, s.band, dialRotation);
 }
 
 /** The constellation chart, when one is chosen and loaded. */
@@ -563,15 +598,7 @@ void loadCities().then((list) => {
   // still set it; nothing is broken.
   if (list === null) return;
   cities = cityIndex(list);
-  // A zone the small table lacks is guessed again, by its largest city. Not
-  // while the viewer is in the editor: that would close it under their hands.
-  const better = guessed && !shell.isChoosing() ? refineGuess(station, deviceZone(), cities) : null;
-  if (better !== null) {
-    station = better;
-    useZone(station.tz);
-    shell.showStation(station);
-    openChart();
-  }
+  refine();
   nameStation();
   sayGuess();
   tick();

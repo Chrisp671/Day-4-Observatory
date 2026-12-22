@@ -10,11 +10,12 @@
  *
  * Two clocks: a solstice or a full moon belongs to the calendar day holding
  * its instant; a shower or the longest night belongs to the NIGHT nearest it,
- * which keeps its sign past midnight until daybreak.
+ * which keeps its sign past midnight until daybreak. A sign that names an
+ * hour lasts only until that hour: what is over is never told as if ahead.
  */
 import {
-  magnitude, moonLight, nearItsBest, nightAround, seasonMarks, separationDeg, sunAtLongitude,
-  sunMovingNorth, wandererPlace, type Night, type Place, type SeasonMark, type Wanderer,
+  magnitude, moonLight, nearItsBest, nightAround, riseWithinDay, seasonMarks, separationDeg,
+  setWithinDay, sunAtLongitude, sunMovingNorth, wandererPlace, type Night, type Place, type SeasonMark, type Wanderer,
 } from "../engine/nightsky";
 import { activeZone, civil, civilDayKey, civilInstant } from "../engine/civil";
 import { quarterMoon } from "../engine/quarters";
@@ -32,6 +33,26 @@ const WINDS = ["north", "northeast", "east", "southeast", "south", "southwest", 
 /** The nearest of the eight plain winds. */
 export const windWord = (azimuthDeg: number): string =>
   WINDS[((Math.round(azimuthDeg / 45) % 8) + 8) % 8] as string;
+
+/** How high, in words a person can use without a protractor. */
+export function heightWords(altitudeDeg: number): string {
+  if (altitudeDeg < 20) return "low in the sky";
+  if (altitudeDeg < 37) return "about a third of the way up";
+  if (altitudeDeg < 53) return "about halfway up";
+  if (altitudeDeg <= 75) return "high in the sky";
+  return "nearly overhead";
+}
+
+/** "low in the southeast", "about halfway up in the south", "nearly overhead". */
+function standing(p: Place): string {
+  const height = heightWords(p.altitudeDeg);
+  return p.altitudeDeg > 75 ? height : `${height.replace(" in the sky", "")} in the ${windWord(p.azimuthDeg)}`;
+}
+
+/** A sign, and the instant its words stop being true to the hour. */
+interface Timed extends DailySign {
+  readonly until?: number;
+}
 
 export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
 
@@ -162,7 +183,10 @@ interface Meeting {
   readonly az: number;
 }
 
-function pairing(night: Night, { lat, lon }: Station): DailySign | null {
+const fiveMinutes = (t: number): number => Math.round(t / (5 * MINUTE)) * 5 * MINUTE;
+
+/** The next good time to see two lights together, at or after `at`. */
+function pairing(at: number, night: Night, { lat, lon }: Station): Timed | null {
   const end = Math.min(night.until ?? night.from + DAY, night.from + DAY);
   const mid = (night.from + end) / 2;
   const names = (["Moon", "Venus", "Jupiter", "Mars", "Saturn", "Mercury"] as const).filter((n) =>
@@ -170,10 +194,11 @@ function pairing(night: Night, { lat, lon }: Station): DailySign | null {
   let best: Meeting | null = null;
   const seen: Meeting[] = [];
   for (let t = night.from; t <= end; t += 30 * MINUTE) {
-    const at = new Map<Wanderer, Place>(names.map((n) => [n, wandererPlace(n, t, lat, lon)]));
+    if (fiveMinutes(t) < at) continue; // over: look for a later one, or another sign
+    const places = new Map<Wanderer, Place>(names.map((n) => [n, wandererPlace(n, t, lat, lon)]));
     names.forEach((a, i) => names.slice(i + 1).forEach((b) => {
-      const p = at.get(a) as Place;
-      const q = at.get(b) as Place;
+      const p = places.get(a) as Place;
+      const q = places.get(b) as Place;
       const low = Math.min(p.altitudeDeg, q.altitudeDeg);
       const sep = separationDeg(p, q);
       if (low >= PAIR_FLOOR && sep <= (a === "Moon" ? 5 : 3)) seen.push({ a, b, t, sep, low, az: q.azimuthDeg });
@@ -190,39 +215,69 @@ function pairing(night: Night, { lat, lon }: Station): DailySign | null {
   const { a, b, sep } = best;
   const width = (HAND.find(([max]) => sep <= max) ?? HAND[2]!)[1];
   // "About" five minutes; past midnight the weekday says which morning.
-  const t = Math.round(best.t / (5 * MINUTE)) * 5 * MINUTE;
+  const t = fiveMinutes(best.t);
   const day = civilDayKey(t) === civilDayKey(night.from) ? "" : ` ${WEEKDAYS[civil(t).weekday] as string}`;
   const subject = a === "Moon" ? "The Moon" : a;
   return {
+    until: t + 1,
     title: `${subject} beside ${b}`,
     line: `Look ${windWord(best.az)} around ${fmt12(t)}${day}: ${subject === "The Moon" ? "the Moon" : subject} and ${b} are ${width}.`,
   };
 }
 
-function moonQuarter(from: number, to: number, lat: number): DailySign | null {
+/**
+ * What the Moon really does in the dark hours of this night, from this place,
+ * for someone reading at `at`. A quarter moon keeps no fixed hours: the last
+ * quarter can rise at 11 pm in one season and after 4 am in another.
+ */
+function moonTonight(at: number, night: Night, { lat, lon }: Station): { readonly line: string; readonly until: number } | null {
+  const end = night.until;
+  if (end === null) return null; // a night of days: no daybreak to tell it by
+  const start = Math.max(at, night.from);
+  const waiting = at < night.from;
+  const rise = riseWithinDay("Moon", start, lat, lon);
+  const set = setWithinDay("Moon", start, lat, lon);
+  const place = (t: number): Place => wandererPlace("Moon", t, lat, lon);
+  const clock = (t: number): string => {
+    // Rounded up, so the hour told is never one already gone.
+    const shown = Math.ceil(t / (5 * MINUTE)) * 5 * MINUTE;
+    return `${fmt12(shown)}${civilDayKey(shown) === civilDayKey(at) ? "" : ` ${WEEKDAYS[civil(shown).weekday] as string}`}`;
+  };
+  const up = set === null ? rise === null && place(start).altitudeDeg > 0 : rise === null || set < rise;
+  if (up) {
+    const sets = set !== null && set < end;
+    const lasts = sets ? `sets around ${clock(set)}` : "is up until daybreak";
+    return waiting
+      ? { line: `As darkness falls it is ${standing(place(start))}, and it ${lasts}.`, until: night.from }
+      : { line: `It ${lasts}.`, until: sets ? set : end };
+  }
+  if (rise === null || rise >= end) {
+    return { line: waiting ? "It is not up in the dark hours tonight." : "It is down for the rest of the night.", until: waiting ? night.from : end };
+  }
+  const sets = set !== null && set < end;
+  return {
+    line: `It rises around ${clock(rise)}${sets ? ` and sets around ${clock(set)}` : `, and at daybreak it is ${standing(place(end))}`}.`,
+    until: rise,
+  };
+}
+
+function moonQuarter(at: number, from: number, to: number, night: Night | null, station: Station): Timed | null {
   const hit = quarterMoon(from - 2000, 1);
   if (hit < from || hit >= to) return null;
   const which = Math.round(moonLight(hit).phaseDeg / 90) % 4;
-  // Nearer the poles the Moon keeps stranger hours, so less is promised.
-  const usual = Math.abs(lat) <= 50;
-  switch (which) {
-    case 0: return {
+  if (which === 0) {
+    return {
       title: "New moon",
       line: "The Moon is too near the sun in our sky to see. With no moonlight, faint stars show at their best.",
     };
-    case 1: return {
-      title: "First quarter moon",
-      line: `Half of the Moon’s face is lit, and it is growing.${usual ? " Look for it in the evening; it sets around the middle of the night." : ""}`,
-    };
-    case 2: return {
-      title: "Full moon",
-      line: `The Moon is full at ${fmt12(hit)}.${usual ? " It rises near sunset and shines through most of the night." : " It stands opposite the sun in our sky."}`,
-    };
-    default: return {
-      title: "Last quarter moon",
-      line: `Half of the Moon’s face is lit, and it is shrinking.${usual ? " It rises around the middle of the night and is high near daybreak." : ""}`,
-    };
   }
+  const [title, line] = ([
+    ["First quarter moon", "Half of the Moon’s face is lit, and it is growing."],
+    ["Full moon", `The Moon is full at ${fmt12(hit)}.`],
+    ["Last quarter moon", "Half of the Moon’s face is lit, and it is shrinking."],
+  ] as const)[which - 1]!;
+  const tonight = night === null ? null : moonTonight(at, night, station);
+  return tonight === null ? { title, line } : { title, line: `${line} ${tonight.line}`, until: tonight.until };
 }
 
 function planetAtBest(night: Night, station: Station): DailySign | null {
@@ -254,33 +309,41 @@ function quiet(noon: number, night: Night | null, lat: number): DailySign {
   return { title: "A quiet night", line: `${moon}${days}` };
 }
 
-function find(from: number, to: number, noon: number, night: Night | null, station: Station): DailySign {
+function find(at: number, from: number, to: number, noon: number, night: Night | null, station: Station): Timed {
   return turnOfYear(from, to, night, station.lat) ??
-    (night === null ? null : shower(night, station) ?? pairing(night, station)) ??
-    moonQuarter(from, to, station.lat) ??
+    (night === null ? null : shower(night, station) ?? pairing(at, night, station)) ??
+    moonQuarter(at, from, to, night, station) ??
     (night === null ? null : planetAtBest(night, station)) ??
     quiet(noon, night, station.lat);
 }
 
-const cache = new Map<string, DailySign>();
+interface Kept {
+  readonly sign: DailySign;
+  /** The sign answers for instants from `since` up to, not at, `until`. */
+  readonly since: number;
+  readonly until: number;
+}
+const cache = new Map<string, Kept>();
 const CACHE_MAX = 24;
 
-/** Never throws; the same answer all day until dark falls or midnight turns.
+/** Never throws; the same answer all day until dark falls, midnight turns, or
+ * an hour the sign names has gone by.
  * Reads the zone in use: callers have already called useZone(station.tz). */
 export function dailySign(at: number, station: Station): DailySign {
   try {
     const night = nightAround(at, station.lat, station.lon, DARK_ENOUGH_ALTITUDE_DEG);
     const key = `${civilDayKey(at)}|${night === null ? "" : Math.round(night.from / MINUTE)}|${station.lat}|${station.lon}|${activeZone() ?? ""}`;
     const hit = cache.get(key);
-    if (hit !== undefined) return hit;
+    if (hit !== undefined && at >= hit.since && at < hit.until) return hit.sign;
     const d = civil(at);
-    const made = find(
-      civilInstant(d.year, d.month, d.day), civilInstant(d.year, d.month, d.day + 1),
+    const { title, line, until = Infinity } = find(
+      at, civilInstant(d.year, d.month, d.day), civilInstant(d.year, d.month, d.day + 1),
       civilInstant(d.year, d.month, d.day, 12), night, station,
     );
+    const sign: DailySign = { title, line };
     if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value as string);
-    cache.set(key, made);
-    return made;
+    cache.set(key, { sign, since: at, until });
+    return sign;
   } catch {
     return { title: "The lights above", line: "The same Moon and stars have marked the nights since long before us." };
   }

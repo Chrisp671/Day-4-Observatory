@@ -60,12 +60,16 @@ export interface StarPattern extends TargetWords {
   readonly ease: number;
   /** Its pattern is made of faint stars: wants real dark, and no bright Moon. */
   readonly faint?: boolean;
+  /** Other stars `lookFor` sends the eye to by name. The pattern is offered
+   * only when they too have cleared the rooftops. */
+  readonly also?: readonly { readonly star: string; readonly raHours: number; readonly decDeg: number }[];
 }
 
 /** Keyed by the name in constellations.ts, whose brightest star places it. */
 export const PATTERNS: Readonly<Record<string, StarPattern>> = {
   Orion: {
     title: "Orion", ease: 10,
+    also: [{ star: "Betelgeuse", raHours: 5.919, decDeg: 7.407 }],
     lookFor: "Three stars close together in a short, straight row: the belt. Blue-white Rigel shines on one side of it and orange Betelgeuse on the other.",
     story: "Scripture names Orion, in Job and in Amos. Betelgeuse is so large that, put where our sun is, it would swallow the path of the earth. The soft patch near the belt, in Orion’s sword, is a cloud where stars are forming.",
     verses: ["Amos 5:8", "Job 9:9", "Psalm 147:4"],
@@ -138,6 +142,7 @@ export const PATTERNS: Readonly<Record<string, StarPattern>> = {
   },
   Gemini: {
     title: "Gemini", ease: 6,
+    also: [{ star: "Castor", raHours: 7.577, decDeg: 31.888 }],
     lookFor: "Two bright stars side by side, Castor and Pollux. Pollux is a little brighter and more golden.",
     story: "Gemini means the Twins, and these two stars mark their heads. Castor looks like one star, but it is six, all bound together. The bare eye sees them as a single point.",
     verses: STAR_VERSES,

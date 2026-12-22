@@ -13,7 +13,7 @@
  * ninth for this station and date is the Scene's reckoning (DEC-024), not
  * this file's; a null passion means the sky gives no such hours here.
  */
-import { FACE, hourToAngle, pointOnCircle, TAU } from "./clockface";
+import { FACE, hourToAngle, pointOnCircle, TAU, type Point } from "./clockface";
 import { crossStrokes } from "./labels";
 import { goldLeaf } from "./theme";
 import type { SceneBand, SceneLight } from "../app/scene";
@@ -47,6 +47,29 @@ export function drawAxis(
   ctx.lineTo(arm, armY);
   ctx.stroke();
   ctx.restore();
+}
+
+export interface HoursCross {
+  readonly arm: number;
+  readonly centre: Point;
+  /** What it covers, stroke included, from its centre across and up. */
+  readonly halfW: number;
+  readonly halfH: number;
+}
+
+/** Where the small cross stands outside the rim, so that the pointer can keep
+ * off it (DEC-073). Null when the sky gives no such hours. */
+export function hoursCross(R: number, dpr: number, band: SceneBand): HoursCross | null {
+  if (band.passion === null) return null;
+  const arm = R * 0.052;
+  const angle = hourToAngle(midHours(band.passion.fromHours, band.passion.toHours));
+  const stroke = 1.3 * dpr;
+  return {
+    arm,
+    centre: pointOnCircle(angle, R * FACE.dialOuter + arm * 1.45),
+    halfW: arm * 0.66 + stroke,
+    halfH: arm * 1.15 + stroke,
+  };
 }
 
 /**
@@ -122,8 +145,7 @@ export function drawPassionHours(
   }
 
   // The cross, standing over the hours it remembers.
-  const arm = R * 0.052;
-  const centre = pointOnCircle(hourToAngle(midHours(fromHours, toHours)), rOut + arm * 1.45);
+  const { arm, centre } = hoursCross(R, dpr, band) as HoursCross;
   ctx.save();
   ctx.translate(centre.x, centre.y);
   ctx.rotate(-dialRotation);

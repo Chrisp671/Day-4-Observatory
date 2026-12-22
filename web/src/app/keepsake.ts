@@ -42,7 +42,7 @@ const PHASES = [
 /** One line of plain text: no control characters, no marks that turn the
  * line's direction, no lone surrogates, spaces closed up, and capped. */
 export function cleanLine(text: string, max: number): string {
-  const plain = text
+  const plain = text.normalize("NFC")
     .replace(/[\p{Cc}\u2028\u2029]/gu, " ")
     .replace(/[\p{Cs}\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/gu, "")
     .replace(/\s+/g, " ").trim();
@@ -62,6 +62,37 @@ export interface WhenForm {
 export type When =
   | { readonly ok: true; readonly at: number }
   | { readonly ok: false; readonly field: WhenField; readonly message: string };
+
+/** What Google's "latin" file of each face holds. Drawing any other letter in
+ * those faces, on a canvas or in a field, makes the browser ask Google for the
+ * file of that alphabet, and so tells it which alphabet was typed. */
+const LATIN = /^[\u0000-\u00FF\u0131\u0152\u0153\u02C6\u02DA\u02DC\u2000-\u206F\u20AC\u2122\u2212\u2215]*$/;
+/** Loads those files and nothing else, whatever was typed. */
+export const FONT_SAMPLE = "Day4";
+
+/**
+ * Keep a canvas to the letters already here (DEC-073: nothing typed is sent).
+ * A piece of text with any other letter in it, and every line of a title that
+ * has one, is measured and drawn in the device's own serif instead.
+ */
+export function keepFontsHome(ctx: CanvasRenderingContext2D, title: string): void {
+  const foreign = !LATIN.test(title);
+  const inOwnFace = <T>(text: string, draw: () => T): T => {
+    const face = ctx.font;
+    // Only the title is set in italics a line at a time; the capitals are set
+    // letter by letter, and share most of their letters with any title.
+    const ofTitle = foreign && face.includes("italic") && title.includes(text);
+    if (LATIN.test(text) && !ofTitle) return draw();
+    ctx.font = face.replace(/(px)\b.*$/, "$1 Georgia, 'Times New Roman', serif");
+    const done = draw();
+    ctx.font = face;
+    return done;
+  };
+  const measure = ctx.measureText.bind(ctx), fill = ctx.fillText.bind(ctx), stroke = ctx.strokeText.bind(ctx);
+  ctx.measureText = (text) => inOwnFace(text, () => measure(text));
+  ctx.fillText = (text, ...at) => inOwnFace(text, () => fill(text, ...at));
+  ctx.strokeText = (text, ...at) => inOwnFace(text, () => stroke(text, ...at));
+}
 
 /** The instant meant by the form on a place's own clock, or what is wrong, in words. */
 export function readWhen(f: WhenForm, tz: string): When {
@@ -348,12 +379,12 @@ export const mountKeepsake: MountKeepsake = (doc: Document, host: KeepsakeHost) 
   // Each request to draw is numbered; a slow one never overwrites a newer.
   let turn = 0;
 
-  const fontsIn = async (text: string): Promise<void> => {
+  const fontsIn = async (): Promise<void> => {
     // A canvas does not repaint when a font arrives. Wait, but not for ever:
     // offline, the fallback faces still make a whole picture.
     try {
       await Promise.race([
-        Promise.all(KEEPSAKE_FONTS.map((f) => doc.fonts.load(f, text))),
+        Promise.all(KEEPSAKE_FONTS.map((f) => doc.fonts.load(f, FONT_SAMPLE))),
         new Promise((done) => { setTimeout(done, 4000); }),
       ]);
     } catch { /* The fallback faces will do. */ }
@@ -401,13 +432,14 @@ export const mountKeepsake: MountKeepsake = (doc: Document, host: KeepsakeHost) 
         ],
         verse: v.text, reference: verseMark(v),
       };
-      await fontsIn(Object.values(caption).flat().join(" "));
+      await fontsIn();
       if (mine !== turn) return;
       const canvas = el("canvas");
       canvas.width = SHEET.w * PIXELS;
       canvas.height = SHEET.h * PIXELS;
       const ctx = canvas.getContext("2d");
       if (ctx === null) throw new Error("no canvas");
+      keepFontsHome(ctx, name);
       paintKeepsake(ctx, sky.dome, caption, PIXELS);
       const blob = await new Promise<Blob | null>((done) => { canvas.toBlob(done, "image/png"); });
       canvas.width = canvas.height = 0; // a phone wants those 29 MB back

@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { cityIndex, type CityEntry } from "./cities";
-import { deviceZone, guessStation, guessWords, locateFailure, planKey, refineGuess } from "./firstsky";
+import { deviceZone, guessStation, guessWords, locateFailure, placed, planKey, refineGuess, UNPLACED_NAME } from "./firstsky";
 import { isKnownZone } from "../engine/civil";
 import { nominalOffsetHours } from "./clockzone";
 import { offsetMillisIn } from "../engine/civil";
@@ -36,13 +36,40 @@ describe("the city a zone is shown as", () => {
     expect(guessStation("Asia/Calcutta", 5.5)).toMatchObject({ city: "Mumbai, Maharashtra, IN", tz: "Asia/Calcutta" });
     expect(guessStation("US/Central", -6).city).toBe("Chicago, Illinois, US");
   });
+  /** Research stations and islands no one lives on: nobody's home clock. */
+  const NO_TOWN = new Set([
+    "Atlantic/South_Georgia", "Indian/Kerguelen", "Pacific/Midway", "Pacific/Wake",
+    // Not places at all.
+    "UTC", "GMT", "CET", "EET", "MET", "WET", "EST", "MST", "HST", "EST5EDT", "CST6CDT", "MST7MDT", "PST8PDT",
+  ]);
+  const exempt = (zone: string): boolean => /^(Antarctica|Etc)\//.test(zone) || NO_TOWN.has(zone);
+  const ZONES = Intl.supportedValuesOf("timeZone");
+
+  it("is a named town for every zone this runtime knows, but for the listed exceptions", () => {
+    expect(ZONES.length).toBeGreaterThan(300);
+    expect(ZONES.filter((z) => !placed(guessStation(z, 0)) && !exempt(z))).toEqual([]);
+    // The list of exceptions excuses nothing it need not.
+    expect([...NO_TOWN].filter((z) => placed(guessStation(z, 0)))).toEqual([]);
+  });
+  it("covers the newer names too, which another browser may report", () => {
+    for (const zone of [
+      "Africa/Asmara", "America/Argentina/Catamarca", "America/Atikokan", "America/Nuuk", "Asia/Kolkata",
+      "Asia/Yangon", "Atlantic/Faroe", "Europe/Kyiv", "Pacific/Chuuk", "Pacific/Kanton", "Pacific/Pohnpei",
+    ]) expect(placed(guessStation(zone, 0)), zone).toBe(true);
+  });
+  it("puts the islands in their own half of the world", () => {
+    expect(guessStation("Pacific/Apia", 13)).toEqual({ lat: -13.83, lon: -171.77, tz: "Pacific/Apia", city: "Apia, WS" });
+    expect(guessStation("Pacific/Tongatapu", 13).lat).toBeCloseTo(-21.14);
+    expect(guessStation("Pacific/Pago_Pago", -11).lat).toBeCloseTo(-14.28);
+    expect(guessStation("Europe/Vilnius", 2).city).toBe("Vilnius, Vilnius, LT");
+  });
   it("stands where its clock says: every table city within a few hours of its zone", () => {
     const t = Date.UTC(2026, 0, 15);
-    for (const zone of [...US, "Europe/London", "Asia/Tokyo", "Asia/Bangkok", "Australia/Sydney", "Africa/Nairobi", "America/Sao_Paulo"]) {
+    for (const zone of [...US, ...ZONES.filter((z) => !exempt(z))]) {
       expect(isKnownZone(zone), zone).toBe(true);
       const s = guessStation(zone, 0);
       const off = Math.abs(offsetMillisIn(zone, t) / 3_600_000 - nominalOffsetHours(s.lon));
-      expect(Math.min(off, 24 - off), zone).toBeLessThanOrEqual(3);
+      expect(Math.min(off, 24 - off), zone).toBeLessThanOrEqual(3.5);
     }
   });
 });
@@ -50,17 +77,18 @@ describe("the city a zone is shown as", () => {
 describe("a zone the table does not carry", () => {
   const entry = (name: string, tz: string): CityEntry =>
     ({ name, region: "", country: "XX", lat: 1, lon: 2, tz, ascii: "" });
-  const cities = cityIndex([entry("Big", "Asia/Baku"), entry("Small", "Asia/Baku")]);
+  const cities = cityIndex([entry("Big", "Asia/New_Town"), entry("Small", "Asia/New_Town")]);
 
   it("starts as the clock's longitude, unnamed, and becomes the largest city of the zone", () => {
-    const first = guessStation("Asia/Baku", 4);
+    const first = guessStation("Asia/New_Town", 4);
     expect(first).toEqual({ lat: 40, lon: 60 });
-    expect(refineGuess(first, "Asia/Baku", cities)).toEqual({ lat: 1, lon: 2, tz: "Asia/Baku", city: "Big, XX" });
+    expect(refineGuess(first, "Asia/New_Town", cities)).toEqual({ lat: 1, lon: 2, tz: "Asia/New_Town", city: "Big, XX" });
   });
-  it("stays by its coordinates when no city keeps that zone, or there is no zone", () => {
+  it("names no place when no city keeps that zone, or there is no zone", () => {
     const first = guessStation(undefined, -5);
     expect(first).toEqual({ lat: 40, lon: -75 });
     expect(refineGuess(first, undefined, cities)).toBeNull();
+    for (const zone of [undefined, "UTC", "Etc/UTC", "Etc/GMT+5"]) expect(placed(guessStation(zone, 0)), zone).toBe(false);
     expect(refineGuess(first, "Etc/GMT+5", cities)).toBeNull();
   });
   it("leaves a named first guess alone", () => {
@@ -75,6 +103,10 @@ describe("a zone the table does not carry", () => {
 describe("the words", () => {
   it("name the place and ask", () => {
     expect(guessWords("Chicago")).toBe("Showing Chicago. Is that you?");
+  });
+  it("ask nothing, and read out no coordinates, when no place is known", () => {
+    expect(guessWords(null)).toBe("We do not know where you are yet.");
+    expect(`Today in ${UNPLACED_NAME} the sixth hour comes`).toBe("Today in the middle of your time zone the sixth hour comes");
   });
   it("say why there is no location, and always what to do instead", () => {
     const all = [1, 2, 3, null].map(locateFailure);

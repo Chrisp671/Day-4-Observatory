@@ -6,9 +6,10 @@
  */
 import { describe, expect, it } from "vitest";
 import { FACE } from "./clockface";
+import { pointerFor } from "./fiducial";
 import {
-  allNumerals, crossStrokes, labelFontPx, LABEL_FLOOR_PX, moonName, moonSpot,
-  numeralWords, overlaps, reach, sunName, touchesDisc, type Word,
+  allNumerals, crossStrokes, discGap, labelFontPx, LABEL_FLOOR_PX, moonName, moonSpot,
+  numeralWords, overlaps, reach, sunName, sunSpot, touchesDisc, type Word,
 } from "./labels";
 
 /** Face radius in CSS px, fitted as shell.ts fits it: 320, 390 and 820 wide. */
@@ -101,13 +102,37 @@ describe("SUN", () => {
         const w = sunName(R, 1, sun, moon, midnight);
         const m = moonSpot(R, moon, midnight);
         const at = `R ${R.toFixed(0)}, sun ${sun}, moon ${moon}, midnight up ${midnight}`;
-        const hit = touchesDisc(w, m.x, m.y, m.r) || reach(w) >= R * FACE.dialInner ||
+        const hit = touchesDisc(w, m.x, m.y, m.r) || reach(w) >= R * FACE.ringBase ||
           touchesDisc(w, 0, 0, R * FACE.earth) ||
           [...numerals, moonName(R, 1, moon, midnight), cross.upright, cross.beam].some((s) => overlaps(w, s));
         if (hit) expect.fail(at);
       }
     });
   }, 30_000); // Some fourteen thousand placements: slow on a busy runner, not stuck.
+
+  it("names the Sun and never the Moon: nearer its own disc at every quarter-hour of both", () => {
+    for (const w of [288, 358]) for (const midnight of TURNS) {
+      const R = (w * 0.5 * FACE.dialOuter) / FACE.reteOuter;
+      for (let sun = 0; sun < 24; sun += 0.25) {
+        const s = sunSpot(R, sun, midnight);
+        for (let moon = 0; moon < 24; moon += 0.25) {
+          const m = moonSpot(R, moon, midnight);
+          const name = sunName(R, 1, sun, moon, midnight);
+          const own = discGap(name, s.x, s.y, s.r), other = discGap(name, m.x, m.y, m.r);
+          const at = `${w}px, sun ${sun}, moon ${moon}, midnight up ${midnight}: ${own.toFixed(1)} px from the Sun, ${other.toFixed(1)} from the Moon`;
+          if (own >= other || own < 0) expect.fail(at);
+          // Past the rim stand the pointer and the small cross. Only by a six on
+          // the smallest phone does the word lean out, and clear of the pointer.
+          if (reach(name) > R * FACE.dialOuter + 1e-6) {
+            const p = pointerFor(R, 1, sun), a = p.angle + (midnight ? Math.PI : 0);
+            const tangent = Math.abs(name.y * Math.cos(a) - name.x * Math.sin(a));
+            const half = name.halfW * Math.abs(Math.sin(a)) + name.halfH * Math.abs(Math.cos(a));
+            if (Math.abs(((sun + 6) % 12) - 6) < 4 || tangent - half < p.half) expect.fail(`${at}: past the rim`);
+          }
+        }
+      }
+    }
+  }, 60_000);
 
   it("stays by the sun: within 60 CSS px on a 390px phone, and usually much nearer", () => {
     const R = FACES[1] as number;

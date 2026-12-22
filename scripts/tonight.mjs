@@ -10,7 +10,13 @@
 //      by hiding and by closing;
 //   5. by day the walk can be looked through but the finder is not offered,
 //      and where there is no dark at all it says so and offers only Close;
-//   6. a guessed place says it is a guess and leads to the location editor.
+//   6. a guessed place says it is a guess and leads to the location editor,
+//      and a device that gives no place at all is told so;
+//   7. the walk keeps up with the sky and the place: a phone pocketed for
+//      hours, a location that arrives late, and nothing touched when nothing
+//      changed;
+//   8. the Moon is drawn in its true shape, the drawing never lies behind the
+//      bar's words, and no script can push the words sideways.
 //
 // The compass and the voice are stand-ins: a desktop browser has neither. Only
 // a real iPhone and a real Android phone can prove the pointing itself.
@@ -78,10 +84,10 @@ function standIns({ station, sensor }) {
   };
 }
 
-async function open(browser, { size = [390, 844], at = DARK, station = HERE, sensor = "plain", motion = "reduce" } = {}) {
+async function open(browser, { size = [390, 844], at = DARK, station = HERE, sensor = "plain", motion = "reduce", zone = "America/New_York", place = null } = {}) {
   const context = await browser.newContext({
     viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 2, hasTouch: true,
-    locale: "en-US", timezoneId: "America/New_York", reducedMotion: motion, serviceWorkers: "block",
+    locale: "en-US", timezoneId: zone, reducedMotion: motion, serviceWorkers: "block",
   });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
@@ -89,7 +95,16 @@ async function open(browser, { size = [390, 844], at = DARK, station = HERE, sen
   page.on("pageerror", (e) => page.errors.push(e.message));
   await page.clock.setFixedTime(new Date(at));
   await page.addInitScript(standIns, { station, sensor });
+  if (place !== null) {
+    // A browser that answers "where am I" only when the test says so.
+    await page.addInitScript((p) => {
+      Object.defineProperty(navigator, "geolocation", { configurable: true, value: {
+        getCurrentPosition(ok) { window.__answer = () => ok({ coords: { latitude: p.lat, longitude: p.lon, accuracy: 20 }, timestamp: Date.now() }); },
+      } });
+    }, place);
+  }
   await page.goto(target.href, { waitUntil: "load" });
+  if (place !== null) await page.locator("#guess-locate").click();
   await page.locator("#tonight-begin").click();
   await page.locator("#experience[open]").waitFor();
   await page.evaluate(() => document.fonts.ready);
@@ -127,6 +142,15 @@ async function fits(page, where) {
         if (!stage.contains(e) && (r.top < 0 || r.bottom > innerHeight + 0.5)) out.push(`${name} is off the screen`);
       }
     }
+    const more = document.getElementById("exp-more"), caption = dialog.querySelector(".exp-caption");
+    if (!more.hidden && caption !== null && innerWidth > innerHeight) {
+      const a = more.getBoundingClientRect(), b = caption.getBoundingClientRect();
+      if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) out.push('"More below" lies over the caption');
+    }
+    // A script that scrolls something into view must not shift every word.
+    dialog.scrollLeft = 200;
+    if (dialog.scrollLeft !== 0) out.push(`the whole screen can be scrolled sideways, by ${dialog.scrollLeft}`);
+    dialog.scrollLeft = 0;
     // The words and the way on may never lie over each other.
     const nav = dialog.querySelector(".exp-nav").getBoundingClientRect(), s = stage.getBoundingClientRect();
     if (s.bottom > nav.top + 0.5) out.push("the stage runs under the buttons");
@@ -170,6 +194,48 @@ async function onlyRed(page, where) {
   assert(worst.lit > 500, `${where}: red mode shows almost nothing`);
 }
 
+/** With its own words taken away, nothing bright may be left behind the bar. */
+async function barIsClear(page, where) {
+  const clip = await page.locator(".exp-bar").boundingBox();
+  await page.evaluate(() => { document.querySelector(".exp-bar").style.visibility = "hidden"; });
+  const png = (await page.screenshot({ clip })).toString("base64");
+  await page.evaluate(() => { document.querySelector(".exp-bar").style.visibility = ""; });
+  const lit = await page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const c = document.createElement("canvas");
+    c.width = image.width;
+    c.height = image.height;
+    const ctx = c.getContext("2d");
+    ctx.drawImage(image, 0, 0);
+    const d = ctx.getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (Math.max(d[i], d[i + 1], d[i + 2]) > 110) n++;
+    return n;
+  }, png);
+  // A few scenery stars are specks; a Moon is thousands of pixels.
+  assert(lit < 60, `${where}: the drawing shows behind the bar's words (${lit} bright pixels)`);
+}
+
+/** Which part of the drawn Moon is lit, by sampling its disc: the bright share
+ * of the face, and the direction of the light, clockwise from the right. */
+const moonDrawn = (page) => page.locator(".exp-glow").evaluate((c) => {
+  const slot = document.querySelector(".exp-slot").getBoundingClientRect(), art = c.parentElement.getBoundingClientRect();
+  const k = c.width / c.clientWidth;
+  const r = Math.min(slot.height * 0.5, slot.width * 0.36) * 0.6;
+  const x0 = slot.left - art.left + slot.width / 2, y0 = slot.top - art.top + document.querySelector(".exp-stage").scrollTop + slot.height / 2;
+  const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+  let all = 0, lit = 0, dark = 0, faint = 0, sx = 0, sy = 0;
+  for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+    if (Math.hypot(x, y) > r * 0.97) continue;
+    const v = d[(Math.round((y0 + y) * k) * c.width + Math.round((x0 + x) * k)) * 4];
+    all++;
+    if (v > 70) { lit++; sx += x; sy += y; } else { dark++; if (v > 8) faint++; }
+  }
+  return { share: lit / all, turn: Math.atan2(sy, sx), seen: dark === 0 ? 1 : faint / dark };
+});
+
 for (const engine of ["chromium", "webkit"]) {
   const browser = await playwright[engine].launch({
     // Desktop text smoothing lights single subpixels; phones do not use it, and
@@ -203,9 +269,22 @@ for (const engine of ["chromium", "webkit"]) {
           assert(i < 9, `${where}: "More below" never reaches the end`);
           await page.locator("#exp-more").click();
           await settle(page);
+          await barIsClear(page, `${where} in red, scrolled ${i + 1}`);
         }
+        await shot(page, `${name}-${screens}-red-end`);
         await fits(page, `${where} at its end`);
         await page.locator("#exp-red").click();
+        // By night too, through every height a finger could stop at.
+        for (const part of [0.15, 0.3, 0.45, 0.6, 0.8, 1]) {
+          const can = await page.locator(".exp-stage").evaluate((e, p) => {
+            e.scrollTop = (e.scrollHeight - e.clientHeight) * p;
+            return e.scrollHeight - e.clientHeight > 1;
+          }, part);
+          if (!can) break;
+          await settle(page);
+          await barIsClear(page, `${where}, scrolled ${part}`);
+          if (part === 0.45) await shot(page, `${name}-${screens}-scrolled`);
+        }
         screens++;
         if (await text(page, "#exp-next") === "Close") break;
         assert(screens < 9, "the walk does not end");
@@ -383,6 +462,182 @@ for (const engine of ["chromium", "webkit"]) {
       await done(page);
     }
     say("a guess says it is one and leads to the location editor");
+
+    for (const size of SIZES) {
+      const page = await open(browser, { station: null, size, zone: "UTC" });
+      assert.match(await text(page, ".exp-place"), /We do not know where you are yet\. This is only an example sky\./);
+      assert.doesNotMatch(await text(page, ".exp-stage"), /guessing|near \./);
+      const set = await page.locator("#exp-location").boundingBox();
+      const nav = await page.locator(".exp-nav").boundingBox();
+      assert(set.y + set.height <= nav.y, "Set my location must be on the first screen without scrolling");
+      const more = await page.locator("#exp-more").boundingBox();
+      assert(more === null || set.y + set.height <= more.y, "Set my location runs under \"More below\"");
+      await fits(page, "no place at all");
+      await shot(page, `${size.join("x")}-unknown`);
+      await page.locator("#exp-location").click();
+      await page.locator("#stationbar").waitFor({ state: "visible" });
+      await done(page);
+    }
+    say("a device that gives no place is told so, and led to set one");
+
+    // ————— 7. keeping up —————
+    {
+      const active = (page) => page.evaluate(() => document.activeElement?.id);
+      const pocket = async (page, until) => {
+        await page.evaluate(() => window.__hidden(true));
+        await page.clock.setFixedTime(new Date(until));
+        await page.evaluate(() => window.__hidden(false));
+        await settle(page);
+      };
+      /** Counts what an assistive technology or a voice would notice. */
+      const still = (page) => page.evaluate(() => {
+        window.__stirs = 0;
+        new MutationObserver((l) => { window.__stirs += l.length; })
+          .observe(document.getElementById("experience"), { subtree: true, childList: true, characterData: true });
+        document.addEventListener("focusin", () => { window.__stirs++; });
+      });
+      const evening = "2026-12-04T01:00:00.000Z"; // 7 pm in Chicago
+      const CHICAGO = { lat: 41.88, lon: -87.63, tz: "America/Chicago" };
+      const find = async (page, title) => {
+        for (let i = 0; i < 6; i++) {
+          await page.locator("#exp-next").click();
+          if (await page.locator("#exp-help").count() > 0 && await text(page, "#exp-title") === title) return;
+        }
+        assert.fail(`no ${title} in this walk`);
+      };
+
+      // Ten minutes and three hours in a pocket, on the same thing.
+      const page = await open(browser, { at: evening, station: CHICAGO });
+      await find(page, "Saturn");
+      const south = await text(page, ".exp-where");
+      await still(page);
+      await pocket(page, "2026-12-04T01:04:00.000Z");
+      await page.waitForTimeout(1200);
+      assert.equal(await page.evaluate(() => window.__stirs), 0, "a glance away for four minutes stirs the page");
+      await pocket(page, "2026-12-04T04:00:00.000Z");
+      assert.equal(await text(page, "#exp-title"), "Saturn");
+      assert.notEqual(await text(page, ".exp-where"), south, "three hours on, the direction is the old one");
+      assert.equal(await active(page), "exp-title", "fresh words must not take the focus");
+      await fits(page, "refreshed");
+      await shot(page, "refreshed");
+      // At 3 am Saturn has set.
+      await pocket(page, "2026-12-04T09:00:00.000Z");
+      assert.doesNotMatch(await text(page, ".exp-stage"), /1:3\d am/, "an 'until' that has passed is still on the screen");
+      assert.match(await text(page, ".exp-why"), /Saturn can no longer be seen well/);
+      assert.equal(await text(page, "#exp-next"), "Begin");
+      assert.equal(await active(page), "exp-title");
+      await fits(page, "gently back at the door");
+      await shot(page, "back-at-the-door");
+      await page.locator("#exp-next").click();
+      await page.locator("#exp-back").click();
+      assert.equal(await page.locator(".exp-why").count(), 0, "the reason is given once");
+      await done(page);
+
+      // With nobody touching it, and no pocket: the screen stands open past the hour.
+      const open2 = await open(browser, { at: evening, station: CHICAGO });
+      await find(open2, "Saturn");
+      const before = await text(open2, ".exp-where");
+      await open2.clock.setFixedTime(new Date("2026-12-04T04:00:00.000Z"));
+      await open2.waitForFunction((w) => document.querySelector(".exp-where").textContent !== w, before);
+      await done(open2);
+
+      // A step taken late is a step into the sky of that minute.
+      const late = await open(browser, { at: evening, station: CHICAGO });
+      await late.evaluate(() => { window.setInterval = () => 0; });
+      await late.clock.setFixedTime(new Date("2026-12-04T09:00:00.000Z"));
+      for (let i = 0; i < 6 && await text(late, "#exp-next") !== "Close"; i++) {
+        await late.locator("#exp-next").click();
+        assert.doesNotMatch(await text(late, ".exp-stage"), /Saturn/, "a late step shows a planet that has set");
+      }
+      await done(late);
+
+      // The answer to "Use my location" comes while the walk is open.
+      for (const finding of [false, true]) {
+        const moved = await open(browser, { at: evening, station: null, zone: "America/Chicago", place: { lat: 25.9, lon: -97.5 }, sensor: "granted" });
+        assert.match(await text(moved, ".exp-place"), /guessing/);
+        const guess = await text(moved, "#exp-title");
+        if (finding) {
+          await find(moved, "Saturn");
+          await moved.locator("#exp-help").click();
+          await moved.waitForFunction(() => window.__sensors.size > 0);
+        }
+        await moved.evaluate(() => window.__answer());
+        if (finding) {
+          await moved.waitForTimeout(1500);
+          assert.equal(await sensors(moved) > 0, true, "the finder stopped though its target is still up");
+          assert.match(await text(moved, ".exp-finding"), /Saturn/);
+          const words = await text(moved, ".exp-where");
+          await moved.locator("#exp-back").click();
+          assert.equal(await text(moved, ".exp-find .exp-where"), words, "the finder and the walk give two directions");
+          for (let i = 0; i < 6 && await moved.locator("#exp-back").count() > 0; i++) await moved.locator("#exp-back").click();
+        } else {
+          await moved.waitForFunction(() => !/guessing/.test(document.querySelector(".exp-place").textContent));
+          assert.equal(await active(moved), "exp-title");
+        }
+        assert.doesNotMatch(await text(moved, ".exp-place"), /guessing/);
+        assert.equal(await moved.locator("#exp-location").count(), 0);
+        const now = await text(moved, "#exp-title");
+        assert.notEqual(now, guess, "the walk still reads the guess's sky");
+        await moved.locator("#exp-close").click();
+        assert.match(await text(moved, "#tonight-line"), new RegExp(now.replace(/[.]/g, "\\.")), "the walk and the page disagree");
+        await done(moved);
+      }
+      say("the walk keeps up with the hour and the place, and stirs nothing when nothing changed");
+    }
+
+    // ————— 8. the Moon's own shape —————
+    for (const [name, at, low, high] of [
+      ["crescent", "2027-01-10T23:45:00.000Z", 0.04, 0.2],
+      ["quarter", "2027-01-15T23:45:00.000Z", 0.4, 0.62],
+      ["gibbous", "2027-01-19T01:00:00.000Z", 0.7, 0.92],
+      ["full", "2027-01-22T03:00:00.000Z", 0.97, 1],
+    ]) {
+      const page = await open(browser, { at, station: { lat: 41.88, lon: -87.63, tz: "America/Chicago" } });
+      await shot(page, `moon-${name}-door`);
+      for (let i = 0; i < 6; i++) {
+        await page.locator("#exp-next").click();
+        if (await text(page, "#exp-title") === "The Moon") break;
+      }
+      await settle(page);
+      assert.match(await text(page, ".exp-caption"), /A drawing, with the Moon’s true shape/);
+      const seen = await moonDrawn(page);
+      assert(seen.share >= low && seen.share <= high, `${name}: ${(seen.share * 100).toFixed(0)}% of the drawn face is lit`);
+      // After sunset the light comes from below and from the west, on the right.
+      if (name !== "full") assert(Math.abs(seen.turn) < 1.6, `${name}: lit from ${seen.turn.toFixed(2)}`);
+      assert(seen.seen > 0.9, `${name}: the dark part cannot be seen at all`);
+      await shot(page, `moon-${name}`);
+      await page.locator("#exp-red").click();
+      await onlyRed(page, `${name} in red`);
+      await shot(page, `moon-${name}-red`);
+      await page.locator("#exp-next").click();
+      await shot(page, `moon-${name}-story-red`);
+      await done(page);
+    }
+    // The Moon is the brightest thing drawn: scrolled, it must not cross the bar.
+    for (const size of [[320, 568], [844, 390]]) {
+      const page = await open(browser, { size, at: "2027-01-22T03:00:00.000Z", station: { lat: 41.88, lon: -87.63, tz: "America/Chicago" } });
+      await page.locator("#exp-next").click();
+      assert.equal(await text(page, "#exp-title"), "The Moon");
+      for (const light of ["pale", "red"]) {
+        let far = 0;
+        for (let y = 0; y <= 240; y += 16) {
+          const at = await page.locator(".exp-stage").evaluate((e, to) => { e.scrollTop = to; return e.scrollTop; }, y);
+          if (at < far) break;
+          far = at;
+          await settle(page);
+          await barIsClear(page, `${size.join("x")} Moon in ${light}, scrolled ${at}`);
+          if (y === 64) await shot(page, `${size.join("x")}-moon-${light}-scrolled`);
+        }
+        assert(far > 40, `${size.join("x")}: nothing scrolled, so nothing was proved`);
+        await page.locator(".exp-stage").evaluate((e) => { e.scrollTop = 0; });
+        await settle(page);
+        await fits(page, `${size.join("x")} Moon in ${light}`);
+        await shot(page, `${size.join("x")}-moon-${light}`);
+        await page.locator("#exp-red").click();
+      }
+      await done(page);
+    }
+    say("the Moon is drawn as it is: crescent, quarter, gibbous and full");
 
     // ————— motion, for those who have not asked for less —————
     {

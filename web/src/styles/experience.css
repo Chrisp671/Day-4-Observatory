@@ -6,7 +6,7 @@
   --e-text:#F3ECDA; --e-soft:#C3D0DE; --e-gold:#E7BE5A; --e-line:rgba(231,190,90,.5);
   --e-go:#E7BE5A; --e-go-ink:#0B0F18; --e-quiet:rgba(4,9,18,.72); --e-focus:#F7DE93;
   position:fixed;inset:0;width:100%;height:100vh;height:100dvh;max-width:none;max-height:none;
-  margin:0;padding:0;border:0;overflow:hidden;color:var(--e-text);background:#02040A;
+  margin:0;padding:0;border:0;overflow:hidden;overflow:clip;color:var(--e-text);background:#02040A;
   color-scheme:dark;font-family:var(--serif);font-weight:600;
   /* Cormorant's old-style 1 reads as a capital I in "1:42 am". */
   font-variant-numeric:lining-nums;
@@ -21,7 +21,13 @@
 }
 .exp ::selection{background:var(--e-gold);color:#000}
 
-.exp-night,.exp-glow{position:absolute;top:0;left:0;pointer-events:none;max-width:none}
+.exp-sky,.exp-art,.exp-night,.exp-glow{position:absolute;top:0;left:0;pointer-events:none;max-width:none}
+/* The night is wider than the screen, and must not make the words scroll. */
+.exp-sky{width:100%;height:100%;overflow:hidden;overflow:clip}
+/* The drawing scrolls with the words but fades out below the bar, whose
+   switches are what a person needs in the dark. */
+.exp-art{grid-row:2/-1;grid-column:1;width:100%;height:100%;overflow:hidden;overflow:clip;
+  -webkit-mask-image:linear-gradient(transparent,#000 18px);mask-image:linear-gradient(transparent,#000 18px)}
 .exp-night{transition:transform 2.4s cubic-bezier(.22,.7,.2,1)}
 .exp-glow{animation:exp-breathe 9s ease-in-out infinite}
 @keyframes exp-breathe{50%{opacity:.78}}
@@ -76,6 +82,12 @@
 .exp-note{font-size:19px;line-height:1.35;color:var(--e-soft);margin-top:14px}
 .exp-place{margin-top:20px;font-size:20px;line-height:1.35;color:var(--e-soft)}
 .exp-place button{margin-top:10px}
+.exp-why{color:var(--e-gold)}
+/* No place at all: that comes first, and the sky below is only an example. */
+.exp-place.unknown{margin-top:14px}
+.exp-place.unknown h2{font-size:clamp(25px,6.8vw,36px);line-height:1.18;font-weight:600;color:var(--e-text)}
+.exp .exp-place.unknown .exp-go{width:100%;max-width:340px;margin-top:14px}
+.exp-place.unknown~.exp-headline{font-size:clamp(25px,6.8vw,36px);line-height:1.18;color:var(--e-soft);margin-top:28px}
 .exp-sign{margin:24px auto 0;padding-top:20px;max-width:480px;position:relative}
 .exp-sign::before,.exp-verse::before{content:"";position:absolute;top:0;left:50%;width:56px;margin-left:-28px;
   border-top:1px solid var(--e-gold)}
@@ -145,12 +157,20 @@
   .exp-stage .exp-slot{height:clamp(120px,46vh,220px)}
   .exp-stage .exp-headline{font-size:36px;margin-top:0}
   .exp-stage .exp-name{font-size:52px}
+  .exp-stage .exp-place.unknown{margin-top:4px}
+  .exp-stage .exp-place.unknown h2{font-size:25px}
+  .exp-stage .exp-place.unknown~.exp-headline{font-size:25px;margin-top:20px}
   .exp-stage .exp-where{font-size:26px}
   .exp-stage .exp-count{margin-top:4px}
-  /* There is room for it under the picture, clear of the words. */
-  .exp-stage:is(.exp-find,.exp-story,.exp-threshold)~.exp-more{justify-self:start;margin-left:calc(20% - 56px)}
+  /* "More below" belongs to the words, so it stands under them and only they
+     fade: the caption beside them stays whole. */
+  .exp-stage:is(.exp-find,.exp-story,.exp-threshold){--words:calc(40px + (100% - 108px)*.4 + 14px)}
+  .exp-stage:is(.exp-find,.exp-story,.exp-threshold)~.exp-more{margin:0 40px 0 calc(68px + (100% - 108px)*.4)}
   .exp-stage.fades:is(.exp-find,.exp-story,.exp-threshold){
-    -webkit-mask-image:linear-gradient(#000 calc(100% - 30px),transparent);mask-image:linear-gradient(#000 calc(100% - 30px),transparent)}
+    -webkit-mask:linear-gradient(#000,#000) left/var(--words) 100% no-repeat,
+      linear-gradient(#000 calc(100% - 80px),transparent calc(100% - 44px)) right/calc(100% - var(--words)) 100% no-repeat;
+    mask:linear-gradient(#000,#000) left/var(--words) 100% no-repeat,
+      linear-gradient(#000 calc(100% - 80px),transparent calc(100% - 44px)) right/calc(100% - var(--words)) 100% no-repeat}
   .exp-words:only-child{grid-column:1/-1;justify-self:center}
   .exp-nav{padding-top:6px;padding-bottom:10px}
   .exp .exp-nav button{min-height:50px}

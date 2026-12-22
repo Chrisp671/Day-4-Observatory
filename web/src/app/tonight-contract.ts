@@ -42,6 +42,12 @@ export interface TonightStop {
   /** Two or three short true sentences. */
   readonly story: string;
   readonly verse: Verse;
+  /** The Moon stop only: its true shape at `viewAt`, so the drawing never
+   * contradicts the words. Angles as in FrameState.moon. */
+  readonly moon?: {
+    readonly illuminatedFraction: number;
+    readonly brightLimbRad: number;
+  };
 }
 
 /** One noteworthy thing about this date, or an ordinary honest one. */

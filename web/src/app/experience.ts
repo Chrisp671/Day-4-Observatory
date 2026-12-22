@@ -12,11 +12,13 @@
  */
 import "../styles/experience.css";
 import { chartProjection, starRadius } from "../ui/chart";
+import { litPath } from "../ui/moon";
 import { PLANET_COLORS, THEME } from "../ui/theme";
 import { chartLoader, type Chart, type ChartStar } from "./charts";
 import { fmt12 } from "./clock12";
 import { guide, startFinder } from "./pointing";
-import { locate, tonightPlan } from "./tonight";
+import type { Station } from "./location";
+import { locate, tonightPlan, whereWords } from "./tonight";
 import type {
   FinderState, Guidance, Heading, MountExperience, SkyDirection, SkyTarget, TonightPlan, TonightStop,
 } from "./tonight-contract";
@@ -43,9 +45,68 @@ export function walk(plan: TonightPlan): readonly Step[] {
   ];
 }
 
+/* ————— a walk that keeps up with the sky ————— */
+
+/** What a plan was made from. Its words hold for this place and this while. */
+export interface Basis {
+  readonly at: number;
+  /** The place itself; its directions and times are wrong for any other. */
+  readonly where: string;
+  /** What the place is called, and whether it is only a guess. */
+  readonly called: string;
+}
+
+export const basisOf = (at: number, s: Station, place: string, guessed: boolean): Basis =>
+  ({ at, where: `${s.lat}|${s.lon}|${s.tz ?? ""}`, called: `${guessed}|${place}` });
+
+/** A direction drifts by about a degree in this long, and no more is asked of it. */
+export const PLAN_KEEPS_MS = 5 * 60_000;
+
+/** Whether the words on the screen may no longer be true. */
+export function outOfDate(plan: Pick<TonightPlan, "state" | "viewAt">, made: Basis, now: Basis): boolean {
+  return now.where !== made.where || now.called !== made.called ||
+    Math.abs(now.at - made.at) >= PLAN_KEEPS_MS || (plan.state === "waiting" && now.at >= plan.viewAt);
+}
+
+/** Lower than this a thing is on its way out: the plan's own floor. */
+export const STILL_UP_DEG = 10;
+
+/** The same walk over a new plan. The viewer stays with the thing on the
+ * screen while it is on offer, or while it is still well up in the same dark
+ * sky; then only its direction is worded again, and its "until" holds because
+ * it has not set. Otherwise the walk goes back to its door and says why. */
+export function carryOn(old: readonly Step[], at: number, plan: TonightPlan, moved: boolean, standing: SkyDirection | null, floorDeg = STILL_UP_DEG):
+  { readonly steps: readonly Step[]; readonly at: number; readonly why: string } {
+  const steps = walk(plan);
+  const was = old[at] as Step;
+  if (was.kind === "threshold") return { steps, at: 0, why: "" };
+  if (was.kind === "closing") {
+    return steps.length > 1 ? { steps, at: steps.length - 1, why: "" } : { steps: [...steps, was], at: 1, why: "" };
+  }
+  const { target, title } = was.stop;
+  const seek = (all: readonly Step[]): number =>
+    all.findIndex((s) => s.kind === was.kind && s.stop.target.kind === target.kind && s.stop.target.name === target.name);
+  const found = seek(steps);
+  if (found >= 0) return { steps, at: found, why: "" };
+  if (!moved && plan.state === "dark" && standing !== null && standing.altitudeDeg >= floorDeg) {
+    const kept: TonightStop = { ...was.stop, direction: standing, where: whereWords(standing) };
+    const stops = [...plan.stops];
+    stops.splice(Math.min(was.n - 1, stops.length), 1, kept);
+    const with_ = walk({ ...plan, stops });
+    return { steps: with_, at: seek(with_), why: "" };
+  }
+  return {
+    steps,
+    at: 0,
+    why: moved ? "Your place has changed, so here is the sky there."
+      : `Time has passed, and ${title.replace(/^The /, "the ")} can no longer be seen well. Here is the sky as it is now.`,
+  };
+}
+
 /** Why the finder is not on offer, or "" when it is. It points at the sky as
- * it is now, so it needs the present and the dark. */
-export function finderBar(plan: TonightPlan, live: boolean): string {
+ * it is now, so it needs the present and the dark, and a place to stand. */
+export function finderBar(plan: TonightPlan, live: boolean, known = true): string {
+  if (!known) return "Set your location first, and your phone can help you find it.";
   if (!live) return "The phone finder works when the page is showing the time right now.";
   if (plan.state !== "dark") return "Once it is dark, your phone can help you find it.";
   return "";
@@ -57,7 +118,11 @@ export function whenLine(plan: TonightPlan, live: boolean): string {
   return plan.state === "waiting" ? `Where to look at ${fmt12(plan.viewAt)}` : "";
 }
 
+/** Some devices do not even give a time zone to guess from. */
+export const placeKnown = (place: string, guessed: boolean): boolean => !guessed || place !== "";
+
 export function placeLine(place: string, guessed: boolean): string {
+  if (!placeKnown(place, guessed)) return "We do not know where you are yet. This is only an example sky.";
   return guessed
     ? `We are guessing you are near ${place}, from the time zone on this device.`
     // Far from any city the page's name for a place is a distance from one.
@@ -83,7 +148,11 @@ export function spoken(step: Step, plan: TonightPlan, live: boolean, place: stri
   const all = ((): string[] => {
     switch (step.kind) {
       case "threshold":
-        return [plan.headline, plan.line, live ? "" : whenLine(plan, live), placeLine(place, guessed), plan.sign.title, plan.sign.line];
+        return [
+          placeKnown(place, guessed) ? "" : placeLine(place, guessed),
+          plan.headline, plan.line, live ? "" : whenLine(plan, live),
+          placeKnown(place, guessed) ? placeLine(place, guessed) : "", plan.sign.title, plan.sign.line,
+        ];
       case "find":
         return [step.stop.title, whenLine(plan, live), step.stop.where, step.stop.until, step.stop.lookFor];
       case "story":
@@ -191,27 +260,52 @@ function halo(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, li
   ctx.fillRect(x - r, y - r, r * 2, r * 2);
 }
 
+/** How bright the unlit part of the Moon is drawn, beside the lit part's 1. */
+const DARK_SIDE = 0.22;
+
 /** Broad, soft maria: [x, y, r] in moon radii. A likeness, not a map. */
 const MARIA = [
   [-0.34, -0.36, 0.34], [0.2, -0.3, 0.24], [0.42, -0.04, 0.26], [-0.56, 0.06, 0.34], [-0.2, 0.34, 0.24], [0.66, -0.28, 0.13],
 ] as const;
 
-function drawMoon(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, light: string): void {
-  halo(ctx, x, y, r * 3.1, light, 0.34);
+/** The Moon with its true lit part (ui/moon.ts has the angles), and the rest
+ * faintly there, as earthshine shows it. Without a phase, the whole face. */
+export function drawMoon(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, light: string, phase?: TonightStop["moon"]): void {
+  const lit = phase?.illuminatedFraction ?? 1;
+  halo(ctx, x, y, r * 3.1, light, 0.12 + 0.22 * lit);
   ctx.save();
+  ctx.translate(x, y);
   ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
   ctx.clip();
   ctx.fillStyle = "#000";
-  ctx.fillRect(x - r, y - r, r * 2, r * 2);
-  const g = ctx.createRadialGradient(x - r * 0.25, y - r * 0.25, r * 0.1, x, y, r);
-  g.addColorStop(0, alpha(light, 1));
-  g.addColorStop(0.75, alpha(light, 0.88));
-  g.addColorStop(1, alpha(light, 0.62));
-  ctx.fillStyle = g;
-  ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  ctx.fillRect(-r, -r, r * 2, r * 2);
+  const face = (): void => {
+    const g = ctx.createRadialGradient(-r * 0.25, -r * 0.25, r * 0.1, 0, 0, r);
+    g.addColorStop(0, alpha(light, 1));
+    g.addColorStop(0.75, alpha(light, 0.88));
+    g.addColorStop(1, alpha(light, 0.62));
+    ctx.fillStyle = g;
+    ctx.fillRect(-r, -r, r * 2, r * 2);
+  };
+  if (phase !== undefined) {
+    // Even to its edge, so that the eye completes the circle.
+    ctx.fillStyle = alpha(light, DARK_SIDE);
+    ctx.fillRect(-r, -r, r * 2, r * 2);
+    ctx.rotate(phase.brightLimbRad);
+    litPath(ctx, r, lit);
+    ctx.rotate(-phase.brightLimbRad);
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = "#000";
+    ctx.fillRect(-r, -r, r * 2, r * 2);
+    face();
+    ctx.restore();
+  } else {
+    face();
+  }
   for (const [mx, my, mr] of MARIA) {
-    const cx = x + mx * r, cy = y + my * r, cr = mr * r * 1.45;
+    const cx = mx * r, cy = my * r, cr = mr * r * 1.45;
     const m = ctx.createRadialGradient(cx, cy, 0, cx, cy, cr);
     m.addColorStop(0, "rgba(0,0,0,.27)");
     m.addColorStop(0.5, "rgba(0,0,0,.15)");
@@ -279,8 +373,11 @@ export function figureFor(title: string, chart: Chart): Figure {
 }
 
 /** The line under each picture. It never lets a drawing pass for the sky. */
-export function captionFor(stop: Pick<TonightStop, "target" | "title">): string {
-  if (stop.target.kind === "moon") return "A drawing. The real Moon may show only part of its face.";
+export function captionFor(stop: Pick<TonightStop, "target" | "title" | "moon">): string {
+  if (stop.target.kind === "moon") {
+    return stop.moon === undefined ? "A drawing. The real Moon may show only part of its face."
+      : "A drawing, with the Moon’s true shape for this hour.";
+  }
   if (stop.target.kind === "planet") return "A drawing, not a live view.";
   return ONE_STAR.has(stop.title) ? `A drawing. ${stop.title} is circled.` : "A drawing. In the sky it may be tilted.";
 }
@@ -416,7 +513,13 @@ export const mountExperience: MountExperience = (doc, host) => {
     stage.scrollBy({ top: stage.clientHeight * 0.75, behavior: calm() ? "auto" : "smooth" });
   });
   const calm = (): boolean => win.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  dialog.append(night, glow, bar, stage, more, nav, status);
+  // Each picture has a frame that clips it: the wide night so that nothing can
+  // scroll the words sideways, the drawing so that it never slides behind the bar.
+  const sky = el("div", "exp-sky");
+  sky.append(night);
+  const art = el("div", "exp-art");
+  art.append(glow);
+  dialog.append(sky, art, bar, stage, more, nav, status);
   doc.body.append(dialog);
 
   const synth = "speechSynthesis" in win && "SpeechSynthesisUtterance" in win ? win.speechSynthesis : null;
@@ -424,11 +527,17 @@ export const mountExperience: MountExperience = (doc, host) => {
   const themeTag = doc.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
 
   let plan!: TonightPlan;
+  let made!: Basis;
   let steps: readonly Step[] = [];
   let at = 0;
+  /** Why the walk is back at its door, when the viewer did not bring it there. */
+  let why = "";
+  let watch = 0;
   let red = false;
   let reading = false;
   let stopFinder: (() => void) | null = null;
+  /** Hands the open finder its stop in fresh words. */
+  let refind: ((stop: TonightStop) => void) | null = null;
   let slot: HTMLElement | null = null;
   let painting = 0;
   let starry = false;
@@ -447,7 +556,8 @@ export const mountExperience: MountExperience = (doc, host) => {
       synth.speak(u);
     }
   }
-  const sayStep = (): void => say(spoken(step(), plan, host.live(), host.placeName(), host.guessed()));
+  const known = (): boolean => placeKnown(host.placeName(), host.guessed());
+  const sayStep = (): void => say([...(why === "" ? [] : [why]), ...spoken(step(), plan, host.live(), host.placeName(), host.guessed())]);
   function setAloud(on: boolean): void {
     reading = on;
     aloud.setAttribute("aria-pressed", String(on));
@@ -478,9 +588,9 @@ export const mountExperience: MountExperience = (doc, host) => {
   function paint(): void {
     if (!dialog.open) return;
     const w = Math.round(dialog.clientWidth * 1.3), h = dialog.clientHeight;
-    const sky = sized(night, w, h);
+    const ctx = sized(night, w, h);
     starry = step().kind === "closing";
-    if (sky !== null) drawNight(sky, w, h, red, starry);
+    if (ctx !== null) drawNight(ctx, w, h, red, starry);
     void paintGlow();
   }
 
@@ -499,10 +609,10 @@ export const mountExperience: MountExperience = (doc, host) => {
 
   function drawStops(stops: readonly TonightStop[], figures: readonly (Chart | null)[]): void {
     const targets = stops.map((t) => t.target);
-    const ctx = sized(glow, dialog.clientWidth, dialog.clientHeight);
+    const ctx = sized(glow, art.clientWidth, art.clientHeight);
     slide();
     if (ctx === null || slot === null || targets.length === 0) return;
-    const box = slot.getBoundingClientRect(), base = dialog.getBoundingClientRect();
+    const box = slot.getBoundingClientRect(), base = art.getBoundingClientRect();
     const y = box.top - base.top + stage.scrollTop + box.height / 2;
     const left = box.left - base.left;
     const n = targets.length;
@@ -513,7 +623,7 @@ export const mountExperience: MountExperience = (doc, host) => {
       const ty = n === 1 ? y : y + box.height * (i % 2 === 1 ? -0.12 : 0.08);
       const light = targetLight(t, red);
       const chart = figures[i] ?? null;
-      if (t.kind === "moon") drawMoon(ctx, x, ty, r * 0.6, light);
+      if (t.kind === "moon") drawMoon(ctx, x, ty, r * 0.6, light, stops[i]!.moon);
       else if (t.kind === "planet") drawPlanet(ctx, x, ty, r * 1.5, light);
       else if (chart !== null) drawFigure(ctx, x, ty, t.name === "Pleiades" ? r * 0.6 : r, stops[i]!.title, chart, light, n === 1);
     });
@@ -547,22 +657,50 @@ export const mountExperience: MountExperience = (doc, host) => {
   }
   const maybe = (cls: string, text: string): HTMLElement[] => (text === "" ? [] : [el("p", cls, text)]);
 
-  function show(cls: string, content: readonly HTMLElement[], buttons: readonly HTMLElement[]): void {
+  /** Make `old` say what `fresh` says and touch nothing else, so that focus,
+   * scroll and a screen reader's place survive. Returns whether it changed. */
+  function morph(old: Element, fresh: Element): boolean {
+    if (old.isEqualNode(fresh)) return false;
+    const alike = old.tagName === fresh.tagName && old.className === fresh.className && old.id === fresh.id;
+    if (alike && old.tagName !== "BUTTON" && old.childElementCount === fresh.childElementCount) {
+      if (old.childElementCount === 0) old.textContent = fresh.textContent;
+      else [...old.children].forEach((c, i) => morph(c, fresh.children[i] as Element));
+      return true;
+    }
+    const held = old.contains(doc.activeElement) ? doc.activeElement?.id ?? "" : null;
+    old.replaceWith(fresh);
+    if (held !== null) (doc.getElementById(held) ?? doc.getElementById("exp-title"))?.focus({ preventScroll: true });
+    return true;
+  }
+
+  /** `inPlace`: the same screen in fresh words. Returns whether any changed. */
+  function show(cls: string, content: readonly HTMLElement[], buttons: readonly HTMLElement[], inPlace = false): boolean {
     const words = el("div", "exp-words");
     const pic = content.find((c) => c.classList.contains("exp-picture"));
     words.append(...content.filter((c) => c !== pic));
-    stage.className = `exp-stage ${cls}`;
-    stage.replaceChildren(...(pic === undefined ? [words] : [pic, words]));
-    nav.replaceChildren(...buttons);
-    stage.scrollTop = 0;
+    const next = el("div", stage.className);
+    next.append(...(pic === undefined ? [words] : [pic, words]));
+    let changed = true;
+    if (inPlace && next.childElementCount === stage.childElementCount) {
+      const onward = el("div", nav.className);
+      onward.append(...buttons);
+      const parts = [...next.children].map((c, i) => morph(stage.children[i] as Element, c));
+      changed = [...parts, morph(nav, onward)].some((c) => c);
+    } else {
+      const held = stage.contains(doc.activeElement) || nav.contains(doc.activeElement) ? doc.activeElement?.id ?? "" : null;
+      stage.className = `exp-stage ${cls}`;
+      stage.replaceChildren(...next.children);
+      nav.replaceChildren(...buttons);
+      stage.scrollTop = 0;
+      if (inPlace && held !== null) (doc.getElementById(held) ?? doc.getElementById("exp-title"))?.focus({ preventScroll: true });
+    }
+    slot = stage.querySelector(".exp-slot");
     slide();
+    return changed;
   }
 
-  /** Every arrival is the same: sensors off, draw, focus, then speak. */
-  function render(): void {
-    haltFinder();
-    status.textContent = "";
-    slot = null;
+  /** The screen for the step in hand; true when any of it is new to the eye. */
+  function draw(inPlace: boolean): boolean {
     const s = step();
     const live = host.live();
     const next = (label = "Next"): HTMLElement => button("exp-next", "exp-go", label, () => go(1));
@@ -570,30 +708,37 @@ export const mountExperience: MountExperience = (doc, host) => {
     const close = (): HTMLElement => button("exp-next", "exp-go", "Close", () => leave());
     if (s.kind === "threshold") {
       const going = steps.length > 1;
-      const place = el("div", "exp-place");
-      place.append(el("p", "", placeLine(host.placeName(), host.guessed())));
+      const sure = known();
+      const place = el("div", sure ? "exp-place" : "exp-place unknown");
+      const where = placeLine(host.placeName(), host.guessed());
+      place.append(sure ? el("p", "", where) : heading("", where));
       if (host.guessed()) {
-        place.append(button("exp-location", "exp-quiet", "Set my location", () => {
+        place.append(button("exp-location", sure ? "exp-quiet" : "exp-go", "Set my location", () => {
           leave();
           host.chooseLocation();
         }));
       }
       const sign = el("div", "exp-sign");
       sign.append(el("h3", "", plan.sign.title), el("p", "", plan.sign.line));
-      show("exp-threshold", [
+      const begin = going ? next("Begin") : close();
+      // One gold button at a time: with no place at all, that is the place's.
+      if (!sure) begin.className = "exp-quiet";
+      return show("exp-threshold", [
         ...(going ? [picture("A drawing, not a live view.")] : []),
-        heading("exp-headline", plan.headline),
+        ...maybe("exp-note exp-why", why),
+        ...(sure ? [heading("exp-headline", plan.headline)] : [place, el("p", "exp-headline", plan.headline)]),
         el("p", "exp-line", plan.line),
         ...(live ? [] : [el("p", "exp-note", whenLine(plan, live))]),
         ...(going ? [] : [el("p", "exp-note", "Come back another time. The sky will be here.")]),
         ...(going && live && plan.state === "waiting"
           ? [el("p", "exp-note", "You can look through it now, and go out when it is dark.")] : []),
-        place,
+        ...(sure ? [place] : []),
         sign,
-      ], [going ? next("Begin") : close()]);
-    } else if (s.kind === "find") {
-      const why = finderBar(plan, live);
-      show("exp-find", [
+      ], [begin], inPlace);
+    }
+    if (s.kind === "find") {
+      const bar = finderBar(plan, live, known());
+      return show("exp-find", [
         picture(captionFor(s.stop)),
         el("p", "exp-count", `${s.n} of ${s.of}`),
         heading("exp-name", s.stop.title),
@@ -601,47 +746,112 @@ export const mountExperience: MountExperience = (doc, host) => {
         el("p", "exp-where", s.stop.where),
         ...maybe("exp-until", s.stop.until),
         el("p", "exp-look", s.stop.lookFor),
-        why === ""
-          ? button("exp-help", "exp-quiet exp-help", "Help me find it", () => openFinder(s.stop))
-          : el("p", "exp-note", why),
-      ], [back(), next()]);
-    } else if (s.kind === "story") {
-      show("exp-story", [
+        bar === ""
+          ? button("exp-help", "exp-quiet exp-help", "Help me find it", () => openFinder())
+          : el("p", "exp-note", bar),
+      ], [back(), next()], inPlace);
+    }
+    if (s.kind === "story") {
+      return show("exp-story", [
         picture(captionFor(s.stop)),
         el("p", "exp-count", `${s.n} of ${s.of}`),
         heading("exp-name", s.stop.title),
         el("p", "exp-tale", s.stop.story),
         verseBlock(s.stop.verse),
-      ], [back(), next()]);
-    } else {
-      const c = closingWords(plan, live);
-      show("exp-closing", [heading("exp-headline", c.title), el("p", "exp-line", c.line), verseBlock(CLOSING_VERSE)], [back(), close()]);
+      ], [back(), next()], inPlace);
     }
-    if ((s.kind === "closing") !== starry) paint();
-    // Each step turns the night a little, the way a head turns.
-    night.style.transform = `translateX(${-(at / Math.max(1, steps.length - 1)) * 22}%)`;
+    const c = closingWords(plan, live);
+    return show("exp-closing", [heading("exp-headline", c.title), el("p", "exp-line", c.line), verseBlock(CLOSING_VERSE)], [back(), close()], inPlace);
+  }
+
+  /** Every arrival is the same: sensors off, draw, focus, then speak. */
+  function render(): void {
+    haltFinder();
+    status.textContent = "";
+    draw(false);
+    if ((step().kind === "closing") !== starry) paint();
+    turnNight();
     void paintGlow();
     doc.getElementById("exp-title")?.focus({ preventScroll: true });
     sayStep();
   }
 
+  /** Each step turns the night a little, the way a head turns. */
+  function turnNight(): void {
+    night.style.transform = `translateX(${-(at / Math.max(1, steps.length - 1)) * 22}%)`;
+  }
+
   function go(by: number): void {
-    at = Math.max(0, Math.min(steps.length - 1, at + by));
+    why = "";
+    haltFinder();
+    // The walk is brought up to date first, and the step is taken in that one.
+    if (!stale() || !replan().back) at = Math.max(0, Math.min(steps.length - 1, at + by));
     render();
+  }
+
+  /* — keeping up with the sky — */
+  const basis = (): Basis => basisOf(host.at(), host.station(), host.placeName(), host.guessed());
+  const stale = (): boolean => outOfDate(plan, made, basis());
+
+  /** The walk over the sky as it is now, with the viewer where they were if
+   * that still makes sense. `moved` when the place is another one. */
+  function replan(floorDeg = STILL_UP_DEG): { moved: boolean; back: boolean } {
+    const now = basis();
+    const moved = now.where !== made.where;
+    const s = step();
+    plan = tonightPlan(host.at(), host.station());
+    made = now;
+    const standing = s.kind === "find" || s.kind === "story" ? locate(s.stop.target, host.at(), host.station()) : null;
+    const next = carryOn(steps, at, plan, moved, standing, floorDeg);
+    steps = next.steps;
+    at = next.at;
+    if (next.why !== "") why = next.why;
+    return { moved, back: next.why !== "" };
+  }
+
+  /** Nobody asked for this one, so it is quiet: words that are still true are
+   * not touched, and focus, scroll and voice stay where they are. */
+  function keepUp(): void {
+    if (!dialog.open || doc.visibilityState === "hidden" || !stale()) return;
+    const finding = refind;
+    // A hand may follow the arrow until the thing itself is down. By then the
+    // finder has said so, and what comes next is the viewer's to choose.
+    if (stage.dataset["finder"] === "down" && basis().where === made.where) return;
+    const { moved, back } = replan(finding === null ? STILL_UP_DEG : 0);
+    const s = step();
+    if (back || (finding !== null && finderBar(plan, host.live(), known()) !== "")) {
+      render();
+      return;
+    }
+    if (finding !== null && s.kind === "find") {
+      finding(s.stop);
+      return;
+    }
+    const changed = draw(true);
+    turnNight();
+    void paintGlow();
+    if (!changed) return;
+    if (moved) status.textContent = placeLine(host.placeName(), host.guessed());
+    // A voice in the middle of the old words starts on the new ones.
+    if (reading && synth?.speaking === true) sayStep();
   }
 
   /* — the finder — */
   function haltFinder(): void {
     stopFinder?.();
     stopFinder = null;
+    refind = null;
   }
 
-  function openFinder(stop: TonightStop): void {
-    // The page may have moved on while this screen stood open.
-    if (finderBar(plan, host.live()) !== "") {
+  function openFinder(): void {
+    // The sky may have moved on while this screen stood open.
+    const back = stale() && replan().back;
+    const s = step();
+    if (back || s.kind !== "find" || finderBar(plan, host.live(), known()) !== "") {
       render();
       return;
     }
+    let stop = s.stop;
     haltFinder();
     synth?.cancel();
     slot = null;
@@ -666,11 +876,13 @@ export const mountExperience: MountExperience = (doc, host) => {
     const words = el("p", "exp-turn");
     words.setAttribute("aria-hidden", "true");
     const hint = el("p", "exp-hint");
+    const where = el("p", "exp-where", stop.where);
     const trust = el("p", "exp-note");
     const title = heading("exp-finding", `Finding ${stop.title.replace(/^The /, "the ")}`);
     const onward = button("exp-next", "exp-go", "Next", () => go(1));
-    show("exp-finder", [title, dial, words, hint, el("p", "exp-where", stop.where), trust], [
+    show("exp-finder", [title, dial, words, hint, where, trust], [
       button("exp-back", "exp-quiet", "Back", () => {
+        if (stale()) replan();
         render();
         doc.getElementById("exp-help")?.focus({ preventScroll: true });
       }),
@@ -745,6 +957,12 @@ export const mountExperience: MountExperience = (doc, host) => {
       state = s;
       update();
     });
+    refind = (fresh) => {
+      stop = fresh;
+      put(where, stop.where);
+      target = locate(stop.target, host.at(), host.station());
+      update();
+    };
     stopFinder = () => {
       running = false;
       win.clearInterval(tick);
@@ -758,6 +976,7 @@ export const mountExperience: MountExperience = (doc, host) => {
 
   /* — coming and going — */
   function quiet(): void {
+    win.clearInterval(watch);
     haltFinder();
     setAloud(false);
     painting++;
@@ -784,16 +1003,21 @@ export const mountExperience: MountExperience = (doc, host) => {
   };
   doc.addEventListener("visibilitychange", () => {
     if (doc.visibilityState === "hidden") hide();
-    // Dark may have fallen while the phone was in a pocket.
-    else if (dialog.open && at === 0) begin();
+    // The sky may have turned while the phone was in a pocket.
+    else keepUp();
   });
   win.addEventListener("pagehide", hide);
 
   function begin(): void {
+    made = basis();
     plan = tonightPlan(host.at(), host.station());
     steps = walk(plan);
     at = 0;
+    why = "";
     render();
+    // Light: it compares a few values, and asks for a new plan only when one is due.
+    win.clearInterval(watch);
+    watch = win.setInterval(keepUp, 1000);
   }
 
   setRed(false);

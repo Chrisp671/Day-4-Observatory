@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { useZone } from "../engine/civil";
+import { nextEventOf } from "../engine/events";
+import { fmt12 } from "./clock12";
 import { dailySign, windWord } from "./signs";
 import type { DailySign } from "./tonight-contract";
 
@@ -69,6 +71,62 @@ describe("signs for the eye", () => {
   });
   it("Jupiter at its best in February 2027", () => {
     expect(dallas("2027-02-10T18:00").title).toBe("Jupiter at its best");
+  });
+});
+
+describe("a pairing whose hour has gone", () => {
+  // Monday 18 May 2026 in Chicago: the Moon beside Venus at 8:45 pm.
+  const chicago = (iso: string): DailySign => see(iso, 41.85, -87.65, "America/Chicago");
+  it("is told ahead of time, and while a later look is still possible", () => {
+    expect(chicago("2026-05-18T20:00").line).toMatch(/^Look west around 8:45 pm: the Moon and Venus/);
+    expect(chicago("2026-05-19T01:50").line).toMatch(/^Look west around 9:15 pm: the Moon and Venus/);
+  });
+  it("gives way to the next sign once it is over, before midnight and after", () => {
+    for (const iso of ["2026-05-19T02:30", "2026-05-19T04:30", "2026-05-19T08:00"]) {
+      expect(chicago(iso).title, iso).toBe("A quiet night");
+    }
+    // The clock can be turned back: the kept answer must not stick.
+    expect(chicago("2026-05-18T20:00").title).toBe("The Moon beside Venus");
+  });
+  it("never names an hour already gone, through a year of nights", () => {
+    useZone("America/Chicago");
+    let told = 0;
+    for (let t = Date.UTC(2026, 0, 1, 1); t < Date.UTC(2027, 0, 1); t += 5 * 3_600_000 + 60_000) {
+      const said = /around (\d+):(\d+) ([ap]m)( \w+day)?/.exec(dailySign(t, { lat: 41.85, lon: -87.65 }).line);
+      if (said === null || said[4] !== undefined) continue;
+      told++;
+      // No weekday: the hour is on this night, so it is within the next 24 h
+      // but never the one that passed less than twelve hours ago.
+      const minutes = (s: string): number => {
+        const m = /(\d+):(\d+) ([ap]m)/.exec(s)!;
+        return (Number(m[1]) % 12) * 60 + Number(m[2]) + (m[3] === "pm" ? 720 : 0);
+      };
+      const ahead = (minutes(said[0]) - minutes(fmt12(t)) + 1440) % 1440;
+      expect(ahead, `${new Date(t).toISOString()} ${said[0]}`).toBeLessThan(1080);
+    }
+    expect(told).toBeGreaterThan(20);
+  });
+});
+
+describe("a quarter moon keeps the hours it really keeps", () => {
+  /** The hour the sign gives, against the engine's own event, rounded up to five minutes. */
+  const near = (kind: "rise" | "set", iso: string, lat: number, lon: number): string => {
+    const t = nextEventOf("Moon", kind, lat, lon, Date.parse(`${iso}Z`))!;
+    return fmt12(Math.ceil(t / 300_000) * 300_000);
+  };
+  it("Paris, 10 April 2026: the last quarter rises long after midnight and is low at daybreak", () => {
+    const s = see("2026-04-10T01:00", 48.85, 2.35, "Europe/Paris");
+    expect(s.line).toBe("Half of the Moon’s face is lit, and it is shrinking. It rises around 4:20 am, and at daybreak it is low in the south.");
+    expect(s.line).toContain(near("rise", "2026-04-10T01:00", 48.85, 2.35));
+    expect(see("2026-04-10T10:00", 48.85, 2.35, "Europe/Paris").line).toMatch(/rises around 4:50 am Saturday/);
+  });
+  it("Paris, 24 April 2026: the first quarter sets after 4 am, not in the middle of the night", () => {
+    const s = see("2026-04-24T10:00", 48.85, 2.35, "Europe/Paris");
+    expect(s.line).toBe("Half of the Moon’s face is lit, and it is growing. As darkness falls it is high in the south, and it sets around 4:25 am Saturday.");
+    expect(s.line).toContain(near("set", "2026-04-24T20:00", 48.85, 2.35));
+  });
+  it("Melbourne: the first quarter is high in the north and sets after 3 am", () => {
+    expect(see("2026-10-18T22:00", -37.81, 144.96, "Australia/Melbourne").line).toMatch(/high in the north, and it sets around 3:15 am Tuesday\.$/);
   });
 });
 

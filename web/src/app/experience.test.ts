@@ -9,9 +9,10 @@ import { useZone } from "../engine/civil";
 import { parseChart, type Chart } from "./charts";
 import { contrastRatio } from "../ui/contrast";
 import {
-  arrowDeg, captionFor, CLOSING_VERSE, closingWords, compassLine, figureFor, finderBar, finderTrouble, nearestTurn, placeLine, RED_LIGHT, spoken,
+  arrowDeg, basisOf, captionFor, carryOn, CLOSING_VERSE, closingWords, compassLine, drawMoon, figureFor, finderBar, finderTrouble, nearestTurn, outOfDate, placeKnown, placeLine, RED_LIGHT, spoken,
   steady, targetLight, walk, whenLine,
 } from "./experience";
+import { THEME } from "../ui/theme";
 import { PATTERNS } from "./stories";
 import type { TonightPlan, TonightStop } from "./tonight-contract";
 import { VERSES } from "./verse";
@@ -78,6 +79,67 @@ describe("words that stay true of their moment", () => {
   });
 });
 
+describe("a walk that keeps up with the sky", () => {
+  const HERE = { lat: 41.9, lon: -87.6, tz: "America/Chicago" };
+  const T = Date.UTC(2026, 11, 4, 1);
+  const made = basisOf(T, HERE, "Chicago", true);
+  const MIN = 60_000;
+  it("asks for a new plan after five minutes, for a new place or name, and when dark falls", () => {
+    expect(outOfDate(plan("dark"), made, basisOf(T + 4 * MIN, HERE, "Chicago", true))).toBe(false);
+    expect(outOfDate(plan("dark"), made, basisOf(T + 5 * MIN, HERE, "Chicago", true))).toBe(true);
+    expect(outOfDate(plan("dark"), made, basisOf(T, { lat: 25.9, lon: -97.5 }, "Chicago", true))).toBe(true);
+    expect(outOfDate(plan("dark"), made, basisOf(T, HERE, "Chicago", false))).toBe(true);
+    const waiting = plan("waiting"), before = basisOf(waiting.viewAt - MIN, HERE, "Chicago", true);
+    expect(outOfDate(waiting, before, before)).toBe(false);
+    expect(outOfDate(waiting, before, basisOf(waiting.viewAt, HERE, "Chicago", true))).toBe(true);
+  });
+  const old = walk(plan("dark"));
+  it("stays with the same thing, in fresh words, wherever it stands in the new plan", () => {
+    const fresh = { ...stop("Saturn"), where: "Look west." };
+    const next = carryOn(old, 2, plan("dark", [stop("Venus"), fresh]), true, null);
+    expect(next.steps[next.at]).toMatchObject({ kind: "story", n: 2, stop: { where: "Look west." } });
+    expect(next.why).toBe("");
+  });
+  it("does not take away a thing still well up, but words its direction again", () => {
+    const next = carryOn(old, 1, plan("dark", [stop("Venus"), stop("Mars")]), false, { azimuthDeg: 270, altitudeDeg: 15 });
+    expect(next.steps[next.at]).toMatchObject({ kind: "find", n: 1, stop: { title: "Saturn", where: "Look west, low in the sky." } });
+    expect(next.steps).toHaveLength(6);
+  });
+  it("goes back to the door, and says why, when it is low, when day has come, and when the place is another", () => {
+    const up = { azimuthDeg: 270, altitudeDeg: 40 };
+    const others = [stop("Venus"), stop("Mars")];
+    for (const [state, moved, standing, why] of [
+      ["dark", false, { azimuthDeg: 270, altitudeDeg: 4 }, /Saturn can no longer be seen well/],
+      ["waiting", false, up, /Saturn can no longer be seen well/],
+      ["dark", true, up, /place has changed/],
+    ] as const) {
+      const next = carryOn(old, 1, plan(state, others), moved, standing);
+      expect(next.at).toBe(0);
+      expect(next.why).toMatch(why);
+    }
+  });
+  it("keeps the first screen first and the last screen last, even with nothing left to find", () => {
+    expect(carryOn(old, 0, plan("dark"), true, null)).toMatchObject({ at: 0, why: "" });
+    for (const p of [plan("dark", [stop("Venus")]), plan("none", [])]) {
+      const next = carryOn(old, old.length - 1, p, false, null);
+      expect(next.steps[next.at]!.kind).toBe("closing");
+      expect(next.at).toBe(next.steps.length - 1);
+    }
+  });
+});
+
+describe("a place nobody knows", () => {
+  it("says so, and never writes 'near' with nothing after it", () => {
+    expect(placeKnown("", true)).toBe(false);
+    expect(placeKnown("Chicago", true)).toBe(true);
+    expect(placeKnown("", false)).toBe(true);
+    expect(placeLine("", true)).toBe("We do not know where you are yet. This is only an example sky.");
+    expect(spoken(walk(plan("dark"))[0]!, plan("dark"), true, "", true).slice(0, 2))
+      .toEqual(["We do not know where you are yet.", "This is only an example sky."]);
+    expect(finderBar(plan("dark"), true, false)).toMatch(/Set your location first/);
+  });
+});
+
 describe("read aloud", () => {
   it("speaks what the screen shows, in order, in short pieces", () => {
     const steps = walk(plan("dark"));
@@ -138,6 +200,38 @@ describe("the finder's arrow and words", () => {
       }
     }
     expect(compassLine({ accuracyDeg: 24.6, trueNorth: true })).toContain("25 degrees");
+  });
+});
+
+describe("the Moon's shape", () => {
+  /** The lit path as drawn: which way it faces, and its terminator. */
+  const drawn = (moon?: TonightStop["moon"]): { turn: number; width: number; hollow: boolean } | null => {
+    let turn = 0;
+    let lit: { turn: number; width: number; hollow: boolean } | null = null;
+    const ctx = new Proxy({}, {
+      get: (_, k) => {
+        if (k === "createRadialGradient") return () => ({ addColorStop() {} });
+        if (k === "rotate") return (a: number) => { turn += a; };
+        if (k === "ellipse") return (...a: [number, number, number, number, number, number, number, boolean]) => { lit = { turn, width: a[2], hollow: a[7] }; };
+        return () => {};
+      },
+      set: () => true,
+    });
+    drawMoon(ctx as CanvasRenderingContext2D, 0, 0, 100, THEME.moonlight, moon);
+    expect(turn).toBeCloseTo(0, 12);
+    return lit;
+  };
+  it("is the lit fraction, turned to the bright limb", () => {
+    expect(drawn({ illuminatedFraction: 0.05, brightLimbRad: 0.7 })).toEqual({ turn: 0.7, width: 90, hollow: true });
+    expect(drawn({ illuminatedFraction: 0.5, brightLimbRad: -2 })).toMatchObject({ turn: -2, width: 0 });
+    expect(drawn({ illuminatedFraction: 0.9, brightLimbRad: 3 })).toMatchObject({ turn: 3, hollow: false });
+  });
+  it("is the whole face, and owns up to it, when the plan gives no shape", () => {
+    expect(drawn()).toBeNull();
+    const target = { kind: "moon", name: "Moon" } as const;
+    expect(captionFor({ target, title: "The Moon" })).toMatch(/may show only part/);
+    const known = captionFor({ target, title: "The Moon", moon: { illuminatedFraction: 0.1, brightLimbRad: 0 } });
+    expect(known).toMatch(/^A drawing.*true shape/);
   });
 });
 
@@ -225,6 +319,12 @@ describe("the stylesheet", () => {
       expect(b, hex).toBeLessThan(r * 0.31);
     }
     for (const kind of ["moon", "planet", "constellation"] as const) expect(targetLight({ kind, name: "Venus" }, true)).toBe(RED_LIGHT);
+  });
+  it("gives the words no way to move sideways, and the drawing no way behind the bar", () => {
+    const exp = css.match(/\.exp\{([^}]*)\}/)?.[1] ?? "";
+    expect(exp).toMatch(/overflow:hidden;overflow:clip/);
+    expect(css).toMatch(/\.exp-sky\{[^}]*overflow:hidden;overflow:clip/);
+    expect(css).toMatch(/\.exp-art\{grid-row:2[^}]*overflow:hidden;overflow:clip[^}]*mask-image/);
   });
   it("stands still for anyone who asks for less motion", () => {
     expect(css).toMatch(/prefers-reduced-motion:reduce[\s\S]*animation:none/);

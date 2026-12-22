@@ -39,14 +39,23 @@ async function drive(engine, webFont) {
           return write.call(this, text, x, y, ...rest);
         };
       });
+      // One load, then only the clock moves: the font comes from the network, so
+      // ask for it once, and again only if the network dropped it.
+      const cinzel = () => [...document.fonts].some((f) => /Cinzel/.test(f.family) && f.weight === "600" && f.status === "loaded");
+      let loaded = false;
+      for (let tries = 0; tries < (webFont ? 4 : 1) && !loaded; tries++) {
+        await page.clock.setFixedTime(new Date(TIMES[0]));
+        await page.goto(url.href);
+        if (webFont) await page.waitForFunction(cinzel, null, { timeout: 8000 }).catch(() => {});
+        loaded = await page.evaluate(cinzel);
+      }
+      assert.equal(loaded, webFont, `${width}: ${webFont ? "the web font did not load" : "the web font was not blocked"}`);
+      const seen = new Set();
       for (const time of TIMES) {
         await page.clock.setFixedTime(new Date(time));
-        await page.goto(url.href);
-        await page.evaluate(() => document.fonts.ready);
-        const loaded = await page.evaluate(() => document.fonts.check('600 24px "Cinzel"') && [...document.fonts].some((f) => /Cinzel/.test(f.family) && f.status === "loaded"));
-        assert.equal(loaded, webFont, `${width}: the ${webFont ? "web font did not load" : "font was not blocked"}`);
         await page.evaluate(() => { window.words = {}; dispatchEvent(new Event("resize")); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); });
         const words = await page.evaluate(() => window.words);
+        seen.add(JSON.stringify([words.SUN?.x, words.MOON?.x]));
         const at = `${engine.name()} ${width}px ${webFont ? "Cinzel" : "fallback"} ${time}`;
         for (const name of NAMES) assert(words[name], `${at}: ${name} was not written`);
         for (const [text, w] of Object.entries(words)) {
@@ -60,6 +69,7 @@ async function drive(engine, webFont) {
         all.forEach(([a, p], i) => all.slice(i + 1).forEach(([b, q]) =>
           assert(p.right <= q.left || q.right <= p.left || p.bottom <= q.top || q.bottom <= p.top, `${at}: ${a} meets ${b}`)));
       }
+      assert.equal(seen.size, TIMES.length, `${width}: the dial did not follow the clock`);
       await page.close();
     }));
     console.log(`dial-words: ${engine.name()} ${webFont ? "web font" : "fallback font"} OK`);

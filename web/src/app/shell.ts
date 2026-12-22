@@ -1239,6 +1239,8 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     // A name is what most people know of where they are: the search comes first.
     if (open) {
       (cityIn ?? latIn)?.focus();
+      // A search left in the field is answered with what is known by now.
+      if (cityIn !== null && cityIn.value.trim() !== "") searchCities();
       bay?.scrollIntoView?.({ block: "start", behavior: "instant" });
     } else closeCities();
   };

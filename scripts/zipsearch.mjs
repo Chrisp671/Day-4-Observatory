@@ -88,7 +88,13 @@ for (const engine of [chromium, webkit]) await Promise.all([[320, 568], [390, 84
     await slow.locator("#station").tap();
     await slow.locator("#city-in").fill("76133");
     await says(slow, "Looking up");
+    // Closed while it looks, and opened again once the list is in.
+    await slow.locator("#station").tap();
+    const came = slow.waitForResponse("**/zips.txt");
     await answer(true);
+    await (await came).finished();
+    await slow.waitForTimeout(300);
+    await slow.locator("#station").tap();
     await slow.locator(".city-opt", { hasText: "Fort Worth" }).waitFor({ timeout: 8000 });
     console.log(`zipsearch: ${at} OK`);
   } finally { await browser.close(); }

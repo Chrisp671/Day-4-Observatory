@@ -788,10 +788,10 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     setText("tonightSign", sign);
     if (els.invite) els.invite.hidden = !invited || views.day4?.hidden === true;
   };
-  /** The view's own tab, or the invitation: somewhere sensible for focus to land. */
+  /** The first door of the page, or the bar's own place: somewhere sensible for focus to land. */
   const focusTop = (): void => {
-    const begin = els.invite?.hidden === false ? els.tonightBegin : undefined;
-    (begin ?? [...tabs.values()].find((t) => t.tabIndex === 0))?.focus({ preventScroll: true });
+    const door = els.invite?.hidden === false ? els.finditOpen : undefined;
+    (door ?? doc.querySelector<HTMLElement>("#bar [aria-current]"))?.focus({ preventScroll: true });
   };
   const guessStatus = (text: string): void => setText("guessStatus", text);
   const showGuess = (words: string | null, asks = true): void => {

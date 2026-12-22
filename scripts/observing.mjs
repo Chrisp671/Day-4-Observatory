@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { mkdir } from "node:fs/promises";
+import { onClock } from "./instrument.mjs";
 const { chromium, webkit } = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
 const url = new URL(process.argv[2] ?? "http://127.0.0.1:4173/");
 assert.equal(url.protocol, "http:");
@@ -50,7 +51,7 @@ try {
         return ellipse.apply(this, args);
       };
     });
-    await page.goto(url.href, { waitUntil: "networkidle" });
+    await page.goto(url.href, { waitUntil: "networkidle" }); await onClock(page);
     const instant = () => page.locator("#when").innerText();
     await page.locator("#freeze").tap();
     const tools = page.locator("#observing-toggle");
@@ -144,7 +145,7 @@ try {
     await page.locator("#observing").scrollIntoViewIfNeeded();
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.screenshot({ path: out + "/" + width + ".png", fullPage: true });
-    await page.reload({ waitUntil: "networkidle" });
+    await page.reload({ waitUntil: "networkidle" }); await onClock(page);
     assert(await page.locator("#midnight").isChecked(), "orientation did not persist");
     const sky = page.locator("#sky");
     await page.evaluate(() => scrollTo(0, 0));
@@ -199,7 +200,7 @@ try {
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.clock.setFixedTime(new Date(utc));
-    await page.goto(url.href, { waitUntil: "networkidle" });
+    await page.goto(url.href, { waitUntil: "networkidle" }); await onClock(page);
     await page.locator("#station").tap();
     await page.locator("#city-in").fill(city);
     await page.locator("#city-opt-0").tap();

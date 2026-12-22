@@ -1,6 +1,7 @@
 // DEC-063: saved places must restore the station and its clock together.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { onClock } from "./instrument.mjs";
 const { chromium, webkit } = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
 const url = new URL(process.argv[2] ?? "http://127.0.0.1:4173/");
 assert(url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname));
@@ -20,7 +21,7 @@ try {
         window.finishLocate = () => success({ coords: { latitude: 0, longitude: 0 } });
       };
     });
-    await page.goto(url.href, { waitUntil: "networkidle" });
+    await page.goto(url.href, { waitUntil: "networkidle" }); await onClock(page);
     const el = selector => page.locator(selector);
     const closed = () => el("#sites").waitFor({ state: "hidden" });
     const open = async () => {
@@ -47,7 +48,7 @@ try {
     assert.equal(await saved.count(), 2);
     assert(await el("#sites").evaluate(panel => panel.scrollWidth <= panel.clientWidth), "site panel overflows");
     assert(await el("#sites button").evaluateAll(nodes => nodes.every(n => n.offsetHeight >= 44 && n.offsetWidth >= 44)));
-    await page.reload({ waitUntil: "networkidle" });
+    await page.reload({ waitUntil: "networkidle" }); await onClock(page);
     assert.equal(await el("#timeline").innerText(), "7:37 pm");
     await open();
     assert.equal(await saved.count(), 2);
@@ -69,7 +70,7 @@ try {
       await remove.tap();
       await page.waitForFunction(n => document.querySelectorAll(".recall").length === n, accept ? 1 : 2);
     }
-    await page.reload({ waitUntil: "networkidle" });
+    await page.reload({ waitUntil: "networkidle" }); await onClock(page);
     assert.equal(await el("#station").innerText(), "Tokyo");
     await open();
     assert.equal(await saved.count(), 1);

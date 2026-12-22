@@ -30,6 +30,7 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { onClock } from "./instrument.mjs";
 
 const playwright = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
 
@@ -120,9 +121,14 @@ async function open(browser, { begin = true, size = [390, 844], at = DARK, stati
     }, place);
   }
   await page.goto(target.href, { waitUntil: "load" });
-  if (place !== null) await page.locator("#guess-locate").click();
-  if (begin) {
-    await page.locator("#tonight-begin").click();
+  if (place !== null) {
+    await onClock(page);
+    await page.locator("#guess-locate").click();
+    await page.locator("#bar [data-go=home]").click();
+  }
+  if (!begin) await onClock(page);
+  else {
+    await page.locator("#home-go").click();
     await page.locator("#experience[open]").waitFor();
   }
   await page.evaluate(() => document.fonts.ready);
@@ -316,16 +322,25 @@ for (const engine of ["chromium", "webkit"]) {
           if (part === 0.45) await shot(page, `${name}-${screens}-scrolled`);
         }
         screens++;
+        // After dark the walk's end first asks whether they saw it (DEC-083).
+        const saw = page.locator("#exp-saw");
+        if (await saw.count() > 0) {
+          assert.match(await text(page, "#exp-title"), /^Now put the phone down and look up/);
+          await saw.click();
+          assert.equal(await text(page, "#exp-title"), "This night is kept.");
+          await settle(page);
+          await fits(page, `${where}, kept`);
+          await shot(page, `${name}-kept`);
+        }
         if (await text(page, "#exp-next") === "Close") break;
         assert(screens < 9, "the walk does not end");
         await page.locator("#exp-next").click();
       }
       assert(screens >= 4 && screens % 2 === 0, `a walk of ${screens} screens is not a door, pairs and a close`);
-      assert.match(await text(page, "#exp-title"), /^Now put the phone down and look up/);
       await page.locator("#exp-next").click();
       await page.locator("#experience").waitFor({ state: "hidden" });
       // Safari never focuses a clicked button, so there it has nothing to return to.
-      if (engine === "chromium") assert.equal(await page.evaluate(() => document.activeElement?.id), "tonight-begin", "closing gives focus back to the button that opened it");
+      if (engine === "chromium") assert.equal(await page.evaluate(() => document.activeElement?.id), "home-go", "closing gives focus back to the button that opened it");
       say(`${name}: ${screens} screens fit, by night and in red`);
       await done(page);
     }
@@ -392,11 +407,10 @@ for (const engine of ["chromium", "webkit"]) {
       const at = `${engine} ${size.join("x")}`;
       const EVENING = "2026-12-04T01:00:00.000Z";
       const page = await open(browser, { begin: false, size, at: EVENING, sensor: "granted", station: { lat: 41.88, lon: -87.63, tz: "America/Chicago" } });
-      const top = await page.evaluate(() => ["#tonight-begin", "#findit-open", "#sky"].map((s) => document.querySelector(s).getBoundingClientRect()).map((r) => [r.top, r.bottom, r.height, r.left, r.right]));
-      const [go, find, dial] = top;
-      assert(go[2] >= 48 && find[2] >= 48, `${at}: a door under 48px`);
-      assert.equal(Math.round(go[0]), Math.round(find[0]), `${at}: the two doors must share a row, or the dial is pushed down`);
-      assert(find[1] <= dial[0] + 1 && find[4] <= size[0] && find[3] >= go[4] + 6, `${at}: the doors collide`);
+      const top = await page.evaluate(() => ["#findit-open", "#sky"].map((s) => document.querySelector(s).getBoundingClientRect()).map((r) => [r.top, r.bottom, r.height, r.left, r.right]));
+      const [find, dial] = top;
+      assert(find[2] >= 48, `${at}: a door under 48px`);
+      assert(find[1] <= dial[0] + 1 && find[4] <= size[0], `${at}: the door collides`);
       if (size[0] === 390) assert(dial[0] <= 330, `${at}: the dial starts at ${dial[0]}px`);
       await page.locator("#findit-open").click();
       await page.locator("#findit[open]").waitFor();
@@ -460,7 +474,7 @@ for (const engine of ["chromium", "webkit"]) {
         assert.equal(await page.locator(".finddoor:visible").count(), 0, "a door to a thing in daylight");
       }
       await done(page);
-      // "Set my location" inside Find it must reach the page under the walk.
+      // "Set my location" inside Find it must open the place question on top.
       const lost = await open(browser, { station: null, sensor: "granted" });
       await lost.locator("#exp-next").click();
       await lost.locator("#exp-help").click();
@@ -468,8 +482,9 @@ for (const engine of ["chromium", "webkit"]) {
       await lost.locator("#fi-yes", { hasText: /Set my location|Yes, line it up/ }).waitFor();
       if (/line/.test(await text(lost, "#fi-yes"))) await lost.locator("#fi-no").click();
       await lost.locator("#fi-yes", { hasText: "Set my location" }).click();
-      await lost.locator("#experience").waitFor({ state: "hidden" });
-      await lost.waitForFunction(() => document.activeElement?.id === "city-in");
+      // The question opens over the walk, and goes back to it (DEC-080).
+      await lost.locator("#place[open]").waitFor();
+      assert.equal(await lost.evaluate(() => document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest("dialog")?.id), "place", "the place question is not on top");
       await done(lost);
       const unknown = await open(browser, { begin: false, station: null, zone: "UTC" });
       for (const tab of ["#tab-planets", "#tab-constellations"]) {
@@ -511,7 +526,7 @@ for (const engine of ["chromium", "webkit"]) {
       assert((await voice(page)).queue > 0);
       await page.keyboard.press("Escape");
       await page.waitForFunction(() => window.__voice.queue === 0);
-      await page.locator("#tonight-begin").click();
+      await page.locator("#home-go").click();
       assert.equal(await page.locator("#exp-aloud").getAttribute("aria-pressed"), "false", "it is off again each time");
       assert.deepEqual([...new Set((await voice(page)).by)], ["own"], "words went to a voice that is not on the device");
       say("read aloud is off until asked, and every way on cancels it");
@@ -598,7 +613,7 @@ for (const engine of ["chromium", "webkit"]) {
       await shot(page, `${size.join("x")}-guessed`);
       await page.locator("#exp-location").click();
       await page.locator("#experience").waitFor({ state: "hidden" });
-      await page.locator("#stationbar").waitFor({ state: "visible" });
+      await page.locator("#place[open]").waitFor();
       await done(page);
     }
     say("a guess says it is one and leads to the location editor");
@@ -615,7 +630,7 @@ for (const engine of ["chromium", "webkit"]) {
       await fits(page, "no place at all");
       await shot(page, `${size.join("x")}-unknown`);
       await page.locator("#exp-location").click();
-      await page.locator("#stationbar").waitFor({ state: "visible" });
+      await page.locator("#place[open]").waitFor();
       await done(page);
     }
     say("a device that gives no place is told so, and led to set one");
@@ -700,7 +715,7 @@ for (const engine of ["chromium", "webkit"]) {
       const late = await open(browser, { at: evening, station: CHICAGO });
       await late.evaluate(() => { window.setInterval = () => 0; });
       await late.clock.setFixedTime(new Date("2026-12-04T09:00:00.000Z"));
-      for (let i = 0; i < 6 && await text(late, "#exp-next") !== "Close"; i++) {
+      for (let i = 0; i < 6 && await late.locator("#exp-saw").count() === 0; i++) {
         await late.locator("#exp-next").click();
         assert.doesNotMatch(await text(late, ".exp-stage"), /Saturn/, "a late step shows a planet that has set");
       }

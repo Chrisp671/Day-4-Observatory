@@ -37,6 +37,7 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
+import { onClock } from "./instrument.mjs";
 
 const playwright = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
 const engine = playwright[process.env.TOUCH_BROWSER ?? "chromium"];
@@ -89,7 +90,9 @@ const UNITS = ["second", "minute", "hour", "day", "phase", "month", "year"];
  *  listed: how many planets are up depends on the date, so they are matched
  *  by class, and there must be at least one. */
 const TABS = ["tab-day4", "tab-constellations", "tab-planets"];
-const COMMON = [...TABS, "guide-toggle", "Share this view", "share-area", "share-copy"];
+/** The bar at the foot (DEC-080), by the names it speaks. */
+const BAR = ["Tonight", "Clock", "Stars", "Planets", "More"];
+const COMMON = [...TABS, ...BAR, "guide-toggle", "Share this view", "share-area", "share-copy"];
 const EXPECTED = [
   ...COMMON,
   "Site name", "save-site", "station", "Latitude", "Longitude", "set-station", "locate",
@@ -98,7 +101,7 @@ const EXPECTED = [
   // citysearch.mjs holds to 44px.
   "Search for a city, US ZIP code or major airport code",
   // One stepper and its unit picker, the invitation, the darkened hours and the keepsake (DEC-073).
-  "Back one hour", "Forward one hour", "step-unit", "tonight-begin", "findit-open", "darkened-open", "keepsake-open",
+  "Back one hour", "Forward one hour", "step-unit", "findit-open", "darkened-open", "keepsake-open",
   "Return to the present", "Hold the clock where it is",
   // The sun bay's sunrise and sunset, each its jump (DEC-057, amended 2026-12-04).
   "rise", "set", "moon-rise", "moon-set",
@@ -366,6 +369,9 @@ const checkTargets = (vp, view, { controls, fullscreen, wake }, required) => {
   }
   for (let i = 0; i < controls.length; i++) {
     for (let j = i + 1; j < controls.length; j++) {
+      // The bar stands still while the page scrolls beneath it; each was
+      // measured above in its own place, answering at its own centre.
+      if (BAR.includes(controls[i].label) !== BAR.includes(controls[j].label)) continue;
       const a = controls[i].box, b = controls[j].box;
       const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
       const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
@@ -441,7 +447,7 @@ try {
       localStorage.clear();
       localStorage.setItem("day4-observatory.station", JSON.stringify({ lat: 40, lon: -74 }));
     });
-    await page.goto(target.href, { waitUntil: "networkidle" });
+    await page.goto(target.href, { waitUntil: "networkidle" }); await onClock(page);
     await page.locator("#tonight-list .lrow").nth(1).waitFor({ state: "visible" });
     await settle(page);
     await shot(page, `${vp.name}-rail.png`);
@@ -559,7 +565,7 @@ try {
       localStorage.clear();
       localStorage.setItem("day4-observatory.station", JSON.stringify({ lat: 40, lon: -74 }));
     });
-    await page.goto(target.href, { waitUntil: "networkidle" });
+    await page.goto(target.href, { waitUntil: "networkidle" }); await onClock(page);
     await settle(page);
     const moon = await page.evaluate(() => {
       // The moon's rise and set are two lines now, in the sun's shape (REQ-017).
@@ -605,7 +611,7 @@ try {
         localStorage.clear();
         localStorage.setItem("day4-observatory.station", JSON.stringify({ lat: 40, lon: -74 }));
       });
-      await page.goto(target.href, { waitUntil: "networkidle" });
+      await page.goto(target.href, { waitUntil: "networkidle" }); await onClock(page);
       await settle(page);
       const phase = await page.evaluate(() => {
         const el = document.getElementById("moon");

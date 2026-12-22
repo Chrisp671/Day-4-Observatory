@@ -16,6 +16,7 @@
 // Uses the review pipeline's pinned Playwright (npm ci --prefix scripts/review).
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { onClock } from "./instrument.mjs";
 
 const { chromium } = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
 
@@ -133,7 +134,7 @@ try {
       deviceScaleFactor: 1, locale: "en-US", timezoneId: "America/New_York", serviceWorkers: "block",
     });
     const page = await context.newPage();
-    await page.goto(target.href, { waitUntil: "networkidle" });
+    await page.goto(target.href, { waitUntil: "networkidle" }); await onClock(page);
     const meta = await page.evaluate(() => {
       const m = document.querySelector('meta[name="viewport"]');
       return m ? m.getAttribute("content") : null;
@@ -167,7 +168,7 @@ try {
       localStorage.clear();
       localStorage.setItem("day4-observatory.station", JSON.stringify({ lat: 40, lon: -74 }));
     });
-    await page.goto(target.href, { waitUntil: "networkidle" });
+    await page.goto(target.href, { waitUntil: "networkidle" }); await onClock(page);
     await settle(page);
 
     for (const mode of MODES) {

@@ -1,6 +1,7 @@
 // DEC-064. Exercise both real clipboard API shape and a denied clipboard.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { onClock, showTabs } from "./instrument.mjs";
 const { chromium, webkit } = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
 const url = new URL(process.argv[2] ?? "http://127.0.0.1:4173/");
 assert(url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname));
@@ -26,7 +27,7 @@ for (const engine of [chromium, webkit]) {
           }));
         }
       });
-      await page.goto(url.href + "?unrelated=secret", { waitUntil: "networkidle" });
+      await page.goto(url.href + "?unrelated=secret", { waitUntil: "networkidle" }); await onClock(page);
       const el = selector => page.locator(selector);
       const tab = name => page.getByRole("tab", { name, exact: true }).click();
       assert(await el("#share").isHidden(), "resting Stargazer must not have a Share band");
@@ -35,9 +36,9 @@ for (const engine of [chromium, webkit]) {
         assert.equal(await el("#view-options").isHidden(), true);
       } else if (width > 720) {
         // DEC-073 raised the type, so the page scrolls; what may not go below
-        // the fold on arrival is the invitation, the whole dial and the time rail (DEC-070).
+        // the fold on arrival is the whole dial and the time rail (DEC-070).
         const fold = await page.evaluate(() => ({
-          shown: ["#tonight-begin", "#sky", ".rail"].map(s => document.querySelector(s).getBoundingClientRect().bottom),
+          shown: ["#sky", ".rail"].map(s => document.querySelector(s).getBoundingClientRect().bottom),
           height: innerHeight, scrolls: getComputedStyle(document.documentElement).overflowY !== "hidden" }));
         assert(Math.max(...fold.shown) <= fold.height, "a resting portrait tablet must show the whole dial and the time rail: " + fold.shown);
         assert(fold.scrolls, "a page taller than the tablet must scroll");
@@ -75,7 +76,7 @@ for (const engine of [chromium, webkit]) {
       await page.evaluate(() => localStorage.setItem("day4-observatory.station", '{"lat":40,"lon":-74}'));
       const settings = () => page.evaluate(() => ({ ...localStorage }));
       const remembered = await settings();
-      await page.goto(area);
+      await page.goto(area); await showTabs(page);
       await el("#shared-banner").waitFor({ state: "visible" });
       assert.equal(new URL(page.url()).hash, "");
       assert.equal(await el("#freeze").getAttribute("aria-pressed"), "true");
@@ -92,12 +93,12 @@ for (const engine of [chromium, webkit]) {
       await el("#exit-shared").click();
       await el("#shared-banner").waitFor({ state: "hidden" });
       assert.equal(await el("#freeze").getAttribute("aria-pressed"), "false");
-      await el("#view-planets").waitFor({ state: "visible" });
+      await page.locator("#bar [aria-current]", { hasText: "Tonight" }).waitFor(); // back to their own front door
       await page.goto(plain);
       await el("#shared-banner").waitFor({ state: "visible" });
       assert.equal(await el("#timeline").textContent(), "7:37 pm");
       await page.goto(url.href + "#sky=invalid");
-      await el("#shared-description").filter({ hasText: "invalid" }).waitFor();
+      await el("#home-line").filter({ hasText: "That sky link did not work" }).waitFor();
       assert.equal(new URL(page.url()).hash, "");
       assert.deepEqual(errors, []);
       console.log(engine.name(), width, "private and approximate sharing passed");

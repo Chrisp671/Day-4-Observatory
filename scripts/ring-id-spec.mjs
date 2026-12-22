@@ -3,6 +3,7 @@
 // npm ci --prefix scripts/review supplies the pinned Playwright.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { onClock } from "./instrument.mjs";
 const { chromium } = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
 const url = new URL(process.argv[process.argv.indexOf("--url") + 1] || "http://127.0.0.1:4239/");
 assert(url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname), "local preview only");
@@ -17,9 +18,9 @@ for (const [width, height] of [[320,640],[360,780],[390,844],[820,844],[820,1180
  const context = await browser.newContext({ viewport: {width,height}, deviceScaleFactor: 2, timezoneId: "America/New_York" });
  const page = await context.newPage();
  await page.clock.setFixedTime(new Date("2026-09-02T23:00:00Z"));
- await page.goto(url.href);
+ await page.goto(url.href); await onClock(page);
  await page.evaluate(() => { localStorage.clear(); localStorage.setItem("day4-observatory.station", JSON.stringify({lat:40,lon:-74})); });
- await page.reload(); await settle(page);
+ await page.reload(); await onClock(page); await settle(page);
  const fold = page.getByRole("button", {name:/tonight/i});
  if (await fold.count() === 1 && await fold.getAttribute("aria-expanded") === "true") await fold.click();
  const key = page.getByRole("button", {name:/^(Mercury|Venus|Mars|Jupiter|Saturn)$/});
@@ -62,12 +63,12 @@ for (const [width, height] of [[320,640],[360,780],[390,844],[820,844],[820,1180
   })),names);
   console.log("Ledger colours:",colors);
   await page.getByRole("tab", {name:"Stargazer",exact:true}).click();
-  const setLit=async(p,v)=>{await p.evaluate(v=>localStorage.setItem("day4.lit",v),v);await p.reload();await settle(p);};
+  const setLit=async(p,v)=>{await p.evaluate(v=>localStorage.setItem("day4.lit",v),v);await p.reload(); await onClock(p);await settle(p);};
   const pixels=(p)=>p.locator("canvas#sky").evaluate(c=>{const d=c.getContext("2d").getImageData(0,0,c.width,c.height).data;let s="";for(let i=0;i<d.length;i+=8192)s+=String.fromCharCode.apply(null,d.subarray(i,i+8192));return btoa(s);});
   const probe=await context.newPage();
-  await probe.goto(url.href);
+  await probe.goto(url.href); await onClock(probe);
   const other=await context.newPage();
-  await other.goto(url.href);
+  await other.goto(url.href); await onClock(other);
   let held=false;
   for(const name of names) {
    await setLit(page,"");
@@ -139,7 +140,7 @@ for (const [width, height] of [[320,640],[360,780],[390,844],[820,844],[820,1180
    if(lit===name) {
     const line=page.getByText(new RegExp(`${name}.*(?:up|rise|set|below|ring)`,"i")).filter({visible:true});
     check(await line.count()>0,`plinth: ${name} up-time line missing`);
-    await page.reload();await settle(page);
+    await page.reload(); await onClock(page);await settle(page);
     check(await page.evaluate(()=>localStorage.getItem("day4.lit"))===name,`reload: ${name} lost`);
     await page.mouse.click(point.x,point.y);await settle(page);
     check(await page.evaluate(()=>localStorage.getItem("day4.lit"))==="",`ring tap: ${name} did not release`);
@@ -155,7 +156,7 @@ for (const [width, height] of [[320,640],[360,780],[390,844],[820,844],[820,1180
   for(let j=0;j<await key.count();j++) check(await key.nth(j).getAttribute("aria-pressed")===(i===j?"true":"false"),`${tag}: key pressed state ${names[j]}`);
   check(await hint.count()===0,`${tag}: hint remained after selection`);
  }
- if(await key.count()) { await page.reload();await settle(page);check(await hint.count()===0,`${tag}: dismissed hint returned after reload`); }
+ if(await key.count()) { await page.reload(); await onClock(page);await settle(page);check(await hint.count()===0,`${tag}: dismissed hint returned after reload`); }
  await context.close();
 }
 } finally {await browser.close();}

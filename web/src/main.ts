@@ -276,7 +276,7 @@ function searchPlaces(query: string): readonly CityOption[] | string | null {
     const { name, region, tz } = answer.city;
     return [{ id: 0, name, detail: `${region} ${answer.zip} · ${zoneShortName(Date.now(), tz)}` }];
   }
-  if (cities === null) return citiesLost ? "The city list could not be loaded. Try again later." : null;
+  if (cities === null) return null;
   cityResults = cities.search(query, 6);
   const now = Date.now();
   return cityResults.map((c, id) => ({
@@ -505,7 +505,7 @@ const host: FindItHost = {
 const place = mountPlace(document, {
   placeName: host.placeName,
   guessed: host.guessed,
-  search: searchPlaces,
+  search: (query) => searchPlaces(query) ?? (citiesLost ? "The city list could not be loaded. Try again later." : null),
   pick: pickCity,
   yes: () => { if (guessed && placed(station)) moveStation(station); },
   locate: locateMe,
@@ -530,6 +530,7 @@ const home = mountHome(document, {
   station: () => station,
   placeName: host.placeName,
   guessed: host.guessed,
+  notice: () => invalidLink ? "That sky link did not work, so here is your own sky." : "",
   chooseLocation: () => place.open(),
   begin: () => experience.open(),
   telescope: () => scope.open(),

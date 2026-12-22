@@ -26,6 +26,8 @@ export interface HomeHost {
   /** "" while no place is known. */
   placeName(): string;
   guessed(): boolean;
+  /** Said first in place of the company line, when something needs saying. */
+  notice(): string;
   chooseLocation(): void;
   begin(): void;
   telescope(): void;
@@ -127,7 +129,7 @@ export function mountHome(doc: Document, host: HomeHost): Home {
     const live = plan.state === "dark";
     put(when, whenWords(plan));
     put(title, picked === null ? plan.headline : picked.title);
-    put(line, picked === null ? companyWords(plan, loadNights().length) : `${picked.where}. ${firstSentence(picked.lookFor)}`);
+    put(line, picked === null ? host.notice() || companyWords(plan, loadNights().length) : `${picked.where}. ${firstSentence(picked.lookFor)}`);
     // Pointing the phone only helps once the thing is really up there.
     const showing = picked !== null && live;
     go.textContent = showing ? "Show me where" : plan.state === "waiting" ? "See the plan" : "Begin tonight";

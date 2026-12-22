@@ -4,6 +4,8 @@ html[data-home] :is(body>header,body>main,body>footer,#firmament){display:none!i
 /* The invitation and the tabs live on the front door and the bar now. */
 #modes,#invite :is(#tonight-line,#tonight-begin){display:none!important}
 body{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+/* A control reached by keyboard stops above the bar, not under it. */
+html{scroll-padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 
 #home{position:fixed;inset:0;color:#F3ECDA;font-family:var(--serif);overflow:hidden;background:#050B16}
 #home[hidden]{display:none}

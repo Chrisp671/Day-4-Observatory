@@ -1,6 +1,7 @@
 // DEC-069. Check calendar stepping and the rendered diagram.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { onClock } from "./instrument.mjs";
 const { chromium, webkit } = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
 const url = new URL(process.argv[2] ?? "http://127.0.0.1:4173/");
 assert(url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname));
@@ -18,7 +19,7 @@ for (const engine of [chromium, webkit]) {
           permission: { name: "screen-wake-lock" }, setting: "granted",
           origin: url.origin, browserContextId: targetInfo.browserContextId,
         });
-        await page.goto(url.href);
+        await page.goto(url.href); await onClock(page);
         await page.locator("#observing-toggle").click();
         const label = page.locator("#awake-label");
         await label.tap();
@@ -63,7 +64,7 @@ for (const engine of [chromium, webkit]) {
           return write.apply(this, args);
         };
       }, width);
-      await page.goto(url.href, { waitUntil: "networkidle" });
+      await page.goto(url.href, { waitUntil: "networkidle" }); await onClock(page);
       const el = selector => page.locator(selector);
       await el("#observing-toggle").click();
       const keep = el("#awake");

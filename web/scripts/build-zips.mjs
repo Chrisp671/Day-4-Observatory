@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /**
- * Build web/public/zips/zips.bin, the US ZIP codes the app can find (DEC-077):
- * JSON, gzipped here because a third of the size reaches every host that way.
+ * Build web/public/zips/zips.txt, the US ZIP codes the app can find (DEC-077).
+ * Five sections of lines, parted by NUL, so that git takes 1.4 MB of rows for
+ * data. It ships unpacked and the host compresses it: unpacking a gzipped copy
+ * with DecompressionStream crashed WebKit about one load in thirty.
  *
  *   node web/scripts/build-zips.mjs <postal.txt> <cities500.txt>
  *
@@ -19,7 +21,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { gzipSync } from "node:zlib";
 
 const PINS = ["dd894151adb19d7a21f158a2cede4e9bf03d2752dfbca876089f824d88bac9e6", "ac4ad102fd2060a67a579a0abf17aab753145f92f0d07bd66f3edddc4da29ba5"];
 const FORMAT = 1;
@@ -75,17 +76,7 @@ for (const r of postal) {
   zips.set(zip, `${zip}|${place}|${Math.round(lat * 100)}|${Math.round(lon * 100)}`);
 }
 const rows = [...zips.keys()].sort().map((z) => zips.get(z));
-const list = (a) => `[\n${a.map((v) => JSON.stringify(v)).join(",\n")}\n]`;
-const out = `{
-"format": ${FORMAT},
-"source": ${JSON.stringify("GeoNames postal codes and cities500, (c) GeoNames, CC BY 4.0 (https://www.geonames.org/). Built by web/scripts/build-zips.mjs - do not edit.")},
-"zones": ${list(zones)},
-"areas": ${list(areas)},
-"places": ${list(places)},
-"zips": ${list(rows)}
-}
-`;
-JSON.parse(out);
-const packed = gzipSync(out, { level: 9 });
-writeFileSync(fileURLToPath(new URL("../public/zips/zips.bin", import.meta.url)), packed);
-console.log(`${rows.length} ZIP codes, ${places.length} places, ${zones.length} zones, ${military} military left out, ${out.length} characters in ${packed.length} bytes, SHA-256 ${createHash("sha256").update(packed).digest("hex")}`);
+const source = "GeoNames postal codes and cities500, (c) GeoNames, CC BY 4.0 (https://www.geonames.org/). Built by web/scripts/build-zips.mjs - do not edit.";
+const out = [[`day4-zips ${FORMAT}`, source], zones, areas, places, rows].map((section) => section.join("\n")).join("\0");
+writeFileSync(fileURLToPath(new URL("../public/zips/zips.txt", import.meta.url)), out);
+console.log(`${rows.length} ZIP codes, ${places.length} places, ${zones.length} zones, ${military} military left out, ${out.length} characters, SHA-256 ${createHash("sha256").update(out).digest("hex")}`);

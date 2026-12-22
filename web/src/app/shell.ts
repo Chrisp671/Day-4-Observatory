@@ -1239,6 +1239,8 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     // A name is what most people know of where they are: the search comes first.
     if (open) {
       (cityIn ?? latIn)?.focus();
+      // A search left in the field is answered with what is known by now.
+      if (cityIn !== null && cityIn.value.trim() !== "") searchCities();
       bay?.scrollIntoView?.({ block: "start", behavior: "instant" });
     } else closeCities();
   };
@@ -1606,7 +1608,8 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
   }
 
   return {
-    searchAgain: () => { if (cityIn !== null && cityIn.value.trim() !== "") searchCities(); }, fit, paint, isFoldOpen, showPreview, showStation, stationStatus, setLocating, jumpNote, clearJumpNotes, showMode, showFrozen, showTrouble, showReport, reportCopied, chartStatus, showHint };
+    // Only for a search still open: a late list may not write over what came next.
+    searchAgain: () => { if (bay?.classList.contains("open") && cityIn !== null && cityIn.value.trim() !== "") searchCities(); }, fit, paint, isFoldOpen, showPreview, showStation, stationStatus, setLocating, jumpNote, clearJumpNotes, showMode, showFrozen, showTrouble, showReport, reportCopied, chartStatus, showHint };
 }
 
 /* ————— element lookup and row builders ————— */

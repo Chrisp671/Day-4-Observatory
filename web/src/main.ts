@@ -20,7 +20,7 @@ import {
   deviceZone, guessStation, guessWords, locateFailure, LOCATING_WORDS, placed, planKey, refineGuess, UNPLACED_NAME,
 } from "./app/firstsky";
 import { deviceOffsetHours } from "./app/clockzone";
-import { darkenedWords, openingChart } from "./app/scene-plinth";
+import { darkenedNextDay, darkenedWords, openingChart } from "./app/scene-plinth";
 import { tonightPlan } from "./app/tonight";
 import { mountExperience } from "./app/experience";
 import { mountKeepsake } from "./app/keepsake";
@@ -333,7 +333,8 @@ const shell = bind(document, {
   onKeepsake: () => keepsake.open(),
   darkened: () => {
     const s = currentScene();
-    return darkenedWords(s.band.passion, spokenName(), s.marks.travelled);
+    return darkenedWords(s.band.passion, spokenName(), s.marks.travelled,
+      darkenedNextDay(clockAt(Date.now(), offsetMillis, frozenAt).displayedUnixMillis, station.lat, station.lon));
   },
   onReport: () => {
     shell.showReport(composeReport(troubles.all(), troubleEnv()));

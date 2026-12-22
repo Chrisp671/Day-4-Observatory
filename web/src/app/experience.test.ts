@@ -335,7 +335,8 @@ describe("the stylesheet", () => {
 describe("the two lights", () => {
   it("are the theme's in the stylesheet too, and red is red alone", () => {
     const css = readFileSync(new URL("../styles/experience.css", import.meta.url), "utf8");
-    const [night, red] = [css.slice(0, css.indexOf("--e-text", css.indexOf("--e-text") + 1)), css.slice(css.indexOf("--e-text", css.indexOf("--e-text") + 1))];
+    const second = css.indexOf("--e-text:", css.indexOf("--e-text:") + 1);
+    const [night, red] = [css.slice(0, second), css.slice(second)];
     const names = { text: "text", soft: "soft", gold: "gold", go: "go", goInk: "go-ink", focus: "focus" } as const;
     for (const [key, name] of Object.entries(names) as [keyof typeof names, string][]) {
       expect(night, name).toContain(`--e-${name}:${WALK_NIGHT[key]};`);

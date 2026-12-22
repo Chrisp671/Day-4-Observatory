@@ -49,6 +49,15 @@ rendered size; enlarged or high-DPI images do not establish phone legibility.
   buttons with rise, peak, set, direction, altitude, visibility and an explanation
   whenever a ring is absent. Constellations shows one chart at a time in its own
   view, with direction, altitude and honest visibility for the shared place and time.
+- DEC-076 amends four rules above by the owner's decision, and only these four.
+  (1) DEC-038: Stargazer may carry the Begin tonight invitation, a question about
+  a guessed location, and larger text; nothing else there is opened to redesign.
+  (2) DEC-027: a button named "The darkened hours" may stand at all times. The
+  passion caption itself still speaks only during its interval. (3) DEC-027,
+  DEC-035, REQ-011: one pair of arrows with a unit menu may replace the separate
+  time controls, provided hour, day, phase and month all stay reachable. (4)
+  DEC-035: Constellations and Planets may show a shorter heading; the full verse
+  stays on Stargazer. Legibility, touch size and honesty are judged as before.
 - DEC-039: the Planets detail panel carries a vendored NASA reference photograph
   as a companion to the dial. The band takes the row's theme token — one token
   for ring, swatch and band, never a second map. Caption and alt text must say

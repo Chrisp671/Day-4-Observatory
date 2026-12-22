@@ -27,6 +27,7 @@ export interface HomeHost {
   guessed(): boolean;
   chooseLocation(): void;
   begin(): void;
+  telescope(): void;
   readonly findIt: FindIt;
 }
 export interface Home {
@@ -297,6 +298,7 @@ export function mountHome(doc: Document, host: HomeHost): Home {
   });
   // Straight from the tap: a phone gives its camera and its compass to nothing later.
   need("home-camera").addEventListener("click", () => host.findIt.open({ look: true }));
+  need("home-scope").addEventListener("click", () => host.telescope());
   need("home-place").addEventListener("click", () => host.chooseLocation());
   win.addEventListener("resize", () => { fit(); wake(); });
   const sizes = new win.ResizeObserver(() => { fit(); wake(); });

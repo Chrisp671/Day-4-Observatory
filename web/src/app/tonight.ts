@@ -23,6 +23,7 @@ import { fmt12 } from "./clock12";
 import { altAz, CONSTELLATIONS, DARK_ENOUGH_ALTITUDE_DEG, skyEntry, type Constellation } from "./constellations";
 import type { Station } from "./location";
 import { dailySign, heightWords, WEEKDAYS, windWord } from "./signs";
+import { spot } from "./spots";
 import { PATTERNS, verseFor, wordsFor, type TargetWords } from "./stories";
 import type { SkyDirection, SkyTarget, TargetLocator, TonightPlan, TonightPlanner, TonightStop } from "./tonight-contract";
 
@@ -67,7 +68,11 @@ const wanderer = (target: SkyTarget): Wanderer | null => {
 export const locate: TargetLocator = (target, at, station) => {
   try {
     let place: Place;
-    if (target.kind === "constellation") {
+    if (target.kind === "spot") {
+      const s = spot(target.name);
+      if (s === null) return NOWHERE;
+      place = altAz(s.raHours, s.decDeg, localSidereal(at, station.lon), station.lat);
+    } else if (target.kind === "constellation") {
       const c = pattern(target.name);
       if (c === undefined) return NOWHERE;
       place = altAz(c.raHours, c.decDeg, localSidereal(at, station.lon), station.lat);

@@ -500,7 +500,7 @@ export function paintSky(
 
     const body = (thing: SkyThing, isTarget: boolean): void => {
       const { kind, name } = thing.target;
-      if (kind === "constellation" || thing.direction.altitudeDeg < 0) return;
+      if (kind === "constellation" || kind === "spot" || thing.direction.altitudeDeg < 0) return;
       const p = project(thing.direction, view, lens);
       if (!p || !inView(p, 40)) return;
       let r = 4.6;
@@ -547,7 +547,7 @@ export function paintSky(
     }
     if (target) {
       body(target, true);
-      if (target.target.kind === "constellation" && target.direction.altitudeDeg >= 0) {
+      if ((target.target.kind === "constellation" || target.target.kind === "spot") && target.direction.altitudeDeg >= 0) {
         const p = project(target.direction, view, lens);
         if (p && inView(p, 60)) {
           // Round the whole figure, or as much of it as the screen will hold.

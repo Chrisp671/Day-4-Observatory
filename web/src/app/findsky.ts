@@ -26,6 +26,7 @@ import { sunPlace } from "../engine/sunplace";
 import { altAz, CONSTELLATIONS, isDarkEnough } from "./constellations";
 import type { FindSky, SkyFigure, SkyMoment, SkyStar, SkyThing } from "./findit-contract";
 import type { Station } from "./location";
+import { spot } from "./spots";
 import { PATTERNS, wordsFor } from "./stories";
 import { locate, whereWords } from "./tonight";
 import type { SkyDirection, SkyTarget } from "./tonight-contract";
@@ -267,6 +268,10 @@ class Instant {
       return name !== null && this.shows(magnitude(name, this.at), d);
     }
     if (!this.dark) return false;
+    if (target.kind === "spot") {
+      const mag = spot(target.name)?.mag ?? null;
+      return mag !== null && this.shows(mag, d);
+    }
     const alone = ALONE[target.name];
     if (alone !== undefined) return this.shows(alone, d);
     const shape = CENTRED[target.name] ?? BESIDE[target.name];
@@ -297,7 +302,19 @@ class Instant {
     return made;
   }
 
+  /** A place asked for by a telescope: never offered, only answered. */
+  private makeSpot(target: SkyTarget): SkyThing | null {
+    const s = spot(target.name);
+    if (s === null) return null;
+    const direction = this.star([s.raHours * 15, s.decDeg]);
+    return {
+      target, title: s.name, light: s.mag === null ? "" : `The star ${s.name}`,
+      direction, where: where(direction), lookFor: s.look, anchor: false,
+    };
+  }
+
   private makeThing({ kind, name }: SkyTarget): SkyThing | null {
+    if (kind === "spot") return this.makeSpot({ kind, name });
     const real = kind === "moon" ? name === "Moon"
       : kind === "planet" ? planetName(name) !== null
         : kind === "constellation" && CONSTELLATIONS.some((c) => c.name === name);

@@ -440,7 +440,8 @@ async function truth(page, kind, sideways, shot) {
   return `${way.toFixed(0)} degrees from the Moon, Jupiter drawn ${missed.toFixed(2)} from the middle (${iphone ? before.toFixed(0) : "none shown"} before the line-up); on the way at worst ${most.picture.toFixed(2)}, arrow ${most.arrow.toFixed(0)}`;
 }
 
-for (const engine of ["chromium", "webkit"]) {
+// ENGINE=webkit drives one browser alone, so the two can run side by side.
+for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "webkit"]) {
   const browser = await playwright[engine].launch({
     // Desktop text smoothing lights single subpixels; phones do not use it.
     args: engine === "chromium" ? ["--disable-lcd-text", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] : [],
@@ -484,6 +485,78 @@ for (const engine of ["chromium", "webkit"]) {
   };
 
   try {
+    const late = async () => {
+    // ————— 7. over Begin tonight —————
+    {
+      const page = await visit();
+      await tap(page, "#bar [data-go=home]");
+      await tap(page, "#home-go");
+      await tap(page, "#exp-next");
+      await tap(page, "#exp-help");
+      await page.locator("#findit[open]").waitFor();
+      assert(await page.evaluate(() => window.__sensors.size > 0), "with a target, sensors start in the opening tap");
+      const name = await text(page, "#fi-title");
+      await tap(page, "#fi-red");
+      await page.keyboard.press("Escape");
+      await gone(page);
+      await stopped(page, "Escape over the walk");
+      assert(await page.locator("#experience[open]").isVisible(), "Escape took the walk away too");
+      assert.equal(await page.locator("#exp-red").getAttribute("aria-pressed"), "true", "the red light did not come back with the viewer");
+      await page.waitForFunction(() => document.activeElement?.id === "exp-help");
+      await tap(page, "#exp-help");
+      assert.equal(await page.locator("#fi-red").getAttribute("aria-pressed"), "true", "the red light did not go along");
+      await wait(page, 100);
+      await onlyRed(page, "over the walk");
+      await tap(page, "#fi-main");
+      await gone(page);
+      await page.locator(".exp-verse").waitFor();
+      assert.equal(await text(page, "#exp-title"), name, "seeing it leads on to its story, one step and no further");
+      say("over the walk: it closes alone, answers once, and carries the red light both ways");
+      await done(page);
+    }
+
+    // ————— 8. quiet, steady, calm —————
+    {
+      const page = await finding({}, [MOON[0], MOON[1] - 27]);
+      const count = await page.evaluate(async ([az, alt]) => {
+        const screen = document.getElementById("findit");
+        let spoken = 0, flips = 0;
+        const a = new MutationObserver((l) => { spoken += l.length; });
+        a.observe(document.querySelector(".fi-status"), { childList: true, characterData: true, subtree: true });
+        let was = screen.dataset.stage;
+        // A hand shaking two degrees about the edge of "close".
+        for (let i = 0; i < 24; i++) {
+          window.__pose = [az, alt + (i % 2 ? 2 : -2)];
+          await new Promise((r) => setTimeout(r, 170));
+          if (screen.dataset.stage !== was) { was = screen.dataset.stage; flips++; }
+        }
+        a.disconnect();
+        return { spoken, flips };
+      }, [MOON[0], MOON[1] - 25]);
+      assert(count.spoken <= 3, `the spoken line chattered: ${count.spoken} changes in four seconds`);
+      assert.equal(count.flips, 1, `at its edge it changed ${count.flips} times`);
+      await done(page);
+      const calm = await finding({ motion: "reduce" }, [MOON[0] - 100, 30]);
+      const pace = await calm.evaluate(async () => {
+        let n = 0;
+        const o = new MutationObserver(() => { n++; });
+        o.observe(document.querySelector(".fi-words"), { childList: true, characterData: true, subtree: true });
+        const before = window.__frames.asked, began = performance.now();
+        for (let i = 0; i < 40; i++) { window.__pose = [window.__pose[0] + 5, 30]; await new Promise((r) => setTimeout(r, 100)); }
+        o.disconnect();
+        return { moves: n, frames: window.__frames.asked - before, seconds: (performance.now() - began) / 1000 };
+      });
+      // Four seconds of sweeping, or longer on a busy machine: the pace is the promise.
+      assert(pace.frames <= pace.seconds + 2, `less motion, and still ${pace.frames} frames in ${pace.seconds.toFixed(1)} seconds`);
+      assert(pace.moves >= 1, "less motion must not mean no guidance");
+      await pose(calm, [MOON[0] + 60, MOON[1]], 2500);
+      assert.match(await words(calm), /left/, "the arrow is of no use with less motion");
+      say("quiet, steady at an edge, and one step a second for less motion");
+      await done(calm);
+    }
+    };
+    if (process.argv[4] === "late") { await late(); continue; }
+
     // ————— 9. the truth —————
     for (const kind of ["fair", "look"].includes(process.argv[4]) ? [] : ["iphone", "android", "android-sideways"]) {
       const sideways = kind === "android-sideways";
@@ -1138,73 +1211,8 @@ for (const engine of ["chromium", "webkit"]) {
     say("nothing taken for granted: Android, the Sun, the wrong height, shapes, a silent camera, a lost line-up");
     if (process.argv[4] === "fair") continue;
 
-    // ————— 7. over Begin tonight —————
-    {
-      const page = await visit();
-      await tap(page, "#tonight-begin");
-      await tap(page, "#exp-next");
-      await tap(page, "#exp-help");
-      await page.locator("#findit[open]").waitFor();
-      assert(await page.evaluate(() => window.__sensors.size > 0), "with a target, sensors start in the opening tap");
-      const name = await text(page, "#fi-title");
-      await tap(page, "#fi-red");
-      await page.keyboard.press("Escape");
-      await gone(page);
-      await stopped(page, "Escape over the walk");
-      assert(await page.locator("#experience[open]").isVisible(), "Escape took the walk away too");
-      assert.equal(await page.locator("#exp-red").getAttribute("aria-pressed"), "true", "the red light did not come back with the viewer");
-      await page.waitForFunction(() => document.activeElement?.id === "exp-help");
-      await tap(page, "#exp-help");
-      assert.equal(await page.locator("#fi-red").getAttribute("aria-pressed"), "true", "the red light did not go along");
-      await wait(page, 100);
-      await onlyRed(page, "over the walk");
-      await tap(page, "#fi-main");
-      await gone(page);
-      await page.locator(".exp-verse").waitFor();
-      assert.equal(await text(page, "#exp-title"), name, "seeing it leads on to its story, one step and no further");
-      say("over the walk: it closes alone, answers once, and carries the red light both ways");
-      await done(page);
-    }
+    await late();
 
-    // ————— 8. quiet, steady, calm —————
-    {
-      const page = await finding({}, [MOON[0], MOON[1] - 27]);
-      const count = await page.evaluate(async ([az, alt]) => {
-        const screen = document.getElementById("findit");
-        let spoken = 0, flips = 0;
-        const a = new MutationObserver((l) => { spoken += l.length; });
-        a.observe(document.querySelector(".fi-status"), { childList: true, characterData: true, subtree: true });
-        let was = screen.dataset.stage;
-        // A hand shaking two degrees about the edge of "close".
-        for (let i = 0; i < 24; i++) {
-          window.__pose = [az, alt + (i % 2 ? 2 : -2)];
-          await new Promise((r) => setTimeout(r, 170));
-          if (screen.dataset.stage !== was) { was = screen.dataset.stage; flips++; }
-        }
-        a.disconnect();
-        return { spoken, flips };
-      }, [MOON[0], MOON[1] - 25]);
-      assert(count.spoken <= 3, `the spoken line chattered: ${count.spoken} changes in four seconds`);
-      assert.equal(count.flips, 1, `at its edge it changed ${count.flips} times`);
-      await done(page);
-      const calm = await finding({ motion: "reduce" }, [MOON[0] - 100, 30]);
-      const pace = await calm.evaluate(async () => {
-        let n = 0;
-        const o = new MutationObserver(() => { n++; });
-        o.observe(document.querySelector(".fi-words"), { childList: true, characterData: true, subtree: true });
-        const before = window.__frames.asked, began = performance.now();
-        for (let i = 0; i < 40; i++) { window.__pose = [window.__pose[0] + 5, 30]; await new Promise((r) => setTimeout(r, 100)); }
-        o.disconnect();
-        return { moves: n, frames: window.__frames.asked - before, seconds: (performance.now() - began) / 1000 };
-      });
-      // Four seconds of sweeping, or longer on a busy machine: the pace is the promise.
-      assert(pace.frames <= pace.seconds + 2, `less motion, and still ${pace.frames} frames in ${pace.seconds.toFixed(1)} seconds`);
-      assert(pace.moves >= 1, "less motion must not mean no guidance");
-      await pose(calm, [MOON[0] + 60, MOON[1]], 2500);
-      assert.match(await words(calm), /left/, "the arrow is of no use with less motion");
-      say("quiet, steady at an edge, and one step a second for less motion");
-      await done(calm);
-    }
   } finally {
     await browser.close();
   }

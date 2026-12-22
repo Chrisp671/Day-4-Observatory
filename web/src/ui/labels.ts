@@ -50,7 +50,7 @@ const MOON_APART = 5;
 const SUN_FAR = 0.45;
 
 /** The smallest face, across its rings in CSS px, on which both names have a
- * clear place at every hour. A phone on its side has less (202px at 667×390),
+ * clear place at almost every hour. A phone on its side has less (202px at 667×390),
  * and there the discs go unnamed: no name is better than one on the wrong thing. */
 export const NAMES_FIT_PX = 230;
 const namesFit = (R: number, dpr: number): boolean =>
@@ -188,9 +188,10 @@ export function sunSpot(R: number, sunHours: number, midnight: boolean): { x: nu
  *
  * Near new moon the Moon stands in that very space, and a name must never be
  * nearer the other body's disc than its own. Then SUN goes onto the band
- * beside the Sun. It stays inside the rim there, so it can meet neither the
- * pointer nor the small cross that stand outside it. Null when there is no
- * clear place: never a word standing over something else.
+ * beside the Sun. It never leaves the rim: the pointer and the small cross stand
+ * outside it, and once the clock is moved the pointer may be at any hour. Null
+ * when there is no clear place, which happens only near new moon by a six on a
+ * dial under 320px: never a word standing over something else.
  */
 export function sunName(R: number, dpr: number, sunHours: number, moonHours: number, midnight: boolean, orbit: number = FACE.moonOrbit): Word | null {
   if (!namesFit(R, dpr)) return null;
@@ -206,7 +207,7 @@ export function sunName(R: number, dpr: number, sunHours: number, moonHours: num
   const base = word("SUN", 0, 0, font);
   let best: Word | null = null;
   let bestGap = Infinity;
-  const search = (limit: number, step: number, apart: number, clear = air): void => {
+  const search = (limit: number, step: number, apart: number): void => {
     for (const deg of SUN_FAN) {
       const at = a + (deg * Math.PI) / 180;
       const cx = Math.abs(Math.cos(at));
@@ -219,7 +220,7 @@ export function sunName(R: number, dpr: number, sunHours: number, moonHours: num
         const w = { ...base, x: Math.cos(at) * r, y: Math.sin(at) * r };
         const gap = Math.hypot(w.x - sun.x, w.y - sun.y);
         if (gap >= bestGap) continue;
-        if (touchesDisc(w, sun.x, sun.y, sun.r + clear) || touchesDisc(w, moon.x, moon.y, moon.r + air) || touchesDisc(w, 0, 0, R * FACE.earth + air)) continue;
+        if (touchesDisc(w, sun.x, sun.y, sun.r + air) || touchesDisc(w, moon.x, moon.y, moon.r + air) || touchesDisc(w, 0, 0, R * FACE.earth + air)) continue;
         // Its own disc is the nearer one, by enough for an eye to agree.
         if (discGap(w, sun.x, sun.y, sun.r) + air > discGap(w, moon.x, moon.y, moon.r)) continue;
         if (numerals.some((s) => overlaps(w, s, apart * dpr)) || solid.some((s) => overlaps(w, s, air))) continue;
@@ -232,9 +233,6 @@ export function sunName(R: number, dpr: number, sunHours: number, moonHours: num
   for (const apart of [SUN_APART, AIR]) {
     if (bestGap > R * SUN_FAR) search(R * FACE.dialOuter, 0.015, apart);
   }
-  // Only by a six on the smallest phone: a little past the rim, short of the rings
-  // and far enough round to leave the pointer its place.
-  if (best === null) search(R * (FACE.ringBase - 0.02), 0.015, AIR, 2 * air);
   return best;
 }
 

@@ -31,6 +31,12 @@ describe("deviceZoneLabel", () => {
     expect(deviceZoneLabel(NOW, "en-US", "America/New_York")).toBe("EDT");
   });
 
+  it("with no locale asked, prefers the letters people know to an offset", () => {
+    expect(deviceZoneLabel(NOW, undefined, "America/Chicago")).toBe("CDT");
+    expect(deviceZoneLabel(NOW, undefined, "Europe/London")).toBe("BST");
+    expect(deviceZoneLabel(NOW, undefined, "Asia/Tokyo")).toMatch(/GMT\+9|JST/);
+  });
+
   it("always returns something to print", () => {
     expect(deviceZoneLabel(NOW).length).toBeGreaterThan(0);
   });

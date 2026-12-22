@@ -6,6 +6,9 @@ import {
   isDarkEnough,
   skyEntry,
   tonightBoard,
+  LEAVING_MILLIS,
+  OPENING_MILLIS,
+  openingConstellation,
   type Constellation,
 } from "./constellations";
 
@@ -154,6 +157,19 @@ describe("tonightBoard", () => {
     expect(tonightBoard(6, 40)).toHaveLength(CONSTELLATIONS.length);
   });
 
+  it("never heads what is up with something already leaving (DEC-073)", () => {
+    let seen = 0;
+    for (let lst = 0; lst < 24; lst += 0.1) {
+      const up = tonightBoard(lst, 41.85).filter((e) => e.status === "up" || e.status === "circumpolar");
+      const gone = up.map((e) => e.untilMillis !== null && e.untilMillis < LEAVING_MILLIS);
+      seen += gone.filter(Boolean).length;
+      expect(gone[0]).toBe(false);
+      // All of them, and only them, stand at the end.
+      expect(gone).toEqual([...gone].sort((a, b) => Number(a) - Number(b)));
+    }
+    expect(seen).toBeGreaterThan(20);
+  });
+
   it("orders the rising ones soonest-first", () => {
     const rising = tonightBoard(6, 40).filter((e) => e.status === "down");
     for (let i = 1; i < rising.length; i++) {
@@ -161,6 +177,34 @@ describe("tonightBoard", () => {
         rising[i]?.untilMillis as number,
       );
     }
+  });
+});
+
+describe("openingConstellation (DEC-073)", () => {
+  const alt = (c: Constellation, lst: number, lat: number): number =>
+    altAz(c.raHours, c.decDeg, lst, lat).altitudeDeg;
+
+  it("opens on something high, well known and staying, at every hour across the US", () => {
+    for (const lat of [21.3, 29.8, 41.85, 47.6, 61.2]) {
+      for (let lst = 0; lst < 24; lst += 0.25) {
+        const c = openingConstellation(lst, lat) as Constellation;
+        expect(c.notable, `${c.name} at ${lat}, ${lst}`).toBe(true);
+        expect(alt(c, lst, lat)).toBeGreaterThanOrEqual(25);
+        expect(alt(c, lst, lat)).toBeLessThanOrEqual(80);
+        expect(skyEntry(c, lst, lat).untilMillis ?? Infinity).toBeGreaterThanOrEqual(OPENING_MILLIS);
+      }
+    }
+  });
+  it("prefers anything that stays to something setting, and takes the last one up when there is no better", () => {
+    const orion = find("Orion");
+    const h0 = horizonHourAngle(orion.decDeg, 40) as number;
+    const justSetting = orion.raHours + h0 - 0.1;
+    const plain: Constellation = { name: "Plain", star: "X", raHours: justSetting, decDeg: -40 };
+    expect(openingConstellation(justSetting, 40, [orion, plain])?.name).toBe("Plain");
+    expect(openingConstellation(justSetting, 40, [orion])?.name).toBe("Orion");
+  });
+  it("is null when nothing is up", () => {
+    expect(openingConstellation(0, 40, [DEEP_SOUTH])).toBeNull();
   });
 });
 

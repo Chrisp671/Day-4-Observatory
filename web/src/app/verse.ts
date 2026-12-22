@@ -6,6 +6,7 @@
  * Isaiah 40:26) and adds six more sky-verses. Text is ESV, matching the
  * version day4.org quotes; ESV permits quotation at this scale in
  * non-saleable media provided each quotation is marked "ESV".
+ * A quotation that stops before its verse does ends in "…".
  * Selection is deterministic by local civil date, so everyone at the same
  * station reads the same verse all day, and tomorrow brings the next.
  */
@@ -32,7 +33,7 @@ export const VERSES: readonly Verse[] = [
     reference: "Psalm 147:4",
   },
   {
-    text: "Lift up your eyes on high and see: who created these? He who brings out their host by number, calling them all by name.",
+    text: "Lift up your eyes on high and see: who created these? He who brings out their host by number, calling them all by name…",
     reference: "Isaiah 40:26",
   },
   {
@@ -44,7 +45,7 @@ export const VERSES: readonly Verse[] = [
     reference: "Psalm 50:6",
   },
   {
-    text: "When I look at your heavens, the work of your fingers, the moon and the stars, which you have set in place, what is man that you are mindful of him?",
+    text: "When I look at your heavens, the work of your fingers, the moon and the stars, which you have set in place, what is man that you are mindful of him…?",
     reference: "Psalm 8:3–4",
   },
   {

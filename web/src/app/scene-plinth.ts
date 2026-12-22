@@ -231,6 +231,9 @@ const PHASE_NAMES = [
 const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 
 const phaseName = (phaseAngleDeg: number): string => {
+  // "Full" and "new" for a day each way, no more: the walk counts it growing.
+  const off = Math.abs(phaseAngleDeg - 180);
+  if (off > 12 && off <= 22.5) return "nearly full moon";
   const phaseIdx = Math.floor((phaseAngleDeg / 360) * 8 + 0.5) % 8;
   return PHASE_NAMES[phaseIdx] ?? "";
 };

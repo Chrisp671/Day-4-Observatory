@@ -24,7 +24,7 @@ describe("Dallas, 21 December 2026", () => {
     expect(p.state).toBe("waiting");
     expect(p.viewAt).toBe(utc("2026-12-21T23:56"));
     expect(p.line).toBe("Dark enough from 5:56 pm.");
-    expect(p.headline).toBe("The Moon will be up in the east until 6:00 am.");
+    expect(p.headline).toBe("After dark, look east for the Moon.");
     expect(titles(p)).toEqual(["The Moon", "Saturn", "Vega"]);
     expect(p.sign.title).toBe("Winter solstice");
   });
@@ -53,7 +53,7 @@ describe("Dallas, 21 December 2026", () => {
 describe("other skies", () => {
   it("Sydney before dawn: hurry, and up until daybreak", () => {
     const p = see("2026-12-21T18:00", -33.87, 151.2, "Australia/Sydney");
-    expect(p.headline).toBe("Venus is up in the east until daybreak.");
+    expect(p.headline).toBe("Look east for Venus. It is up until daybreak.");
     expect(p.line).toBe("Go soon. Daylight is on its way.");
   });
   it("Sydney's evening finds Orion in the east", () => {
@@ -114,7 +114,7 @@ it("keeps its promises across a year and the globe", () => {
       if (p.state === "none") continue;
       expect(isDarkEnough(frame(p.viewAt, lat, lon).sun.altitudeDeg), where).toBe(true);
       expect(p.viewAt === at, where).toBe(p.state === "dark");
-      expect(p.headline.startsWith(p.stops[0]!.title)).toBe(true);
+      expect(p.headline).toContain(p.stops[0]!.title.replace(/^The /, "the "));
       expect(new Set(titles(p)).size).toBe(p.stops.length);
       for (const s of p.stops) {
         expect(s.direction.altitudeDeg, where).toBeGreaterThanOrEqual(10);

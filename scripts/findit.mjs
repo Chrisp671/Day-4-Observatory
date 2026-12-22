@@ -558,7 +558,7 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "w
     if (process.argv[4] === "late") { await late(); continue; }
 
     // ————— 9. the truth —————
-    for (const kind of ["fair", "look"].includes(process.argv[4]) ? [] : ["iphone", "android", "android-sideways"]) {
+    for (const kind of ["fair", "look", "find"].includes(process.argv[4]) ? [] : ["iphone", "android", "android-sideways"]) {
       const sideways = kind === "android-sideways";
       const page = await visit({ at: DAWN, size: sideways ? [844, 390] : [390, 844], sensor: kind === "iphone" ? "granted" : "plain" });
       await page.evaluate(watchCanvas, sideways ? 90 : 0);
@@ -567,7 +567,7 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "w
       await done(page);
     }
     // ————— 12. look around: the camera, and a name for everything in it —————
-    if (process.argv[4] !== "fair") {
+    if (!["fair", "find"].includes(process.argv[4])) {
       const names = (page) => page.evaluate(() => Object.keys(window.__drawn()?.names ?? {}));
       const looking = async (options, at) => {
         const page = await visit({ ...options, front: true });
@@ -896,8 +896,8 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "w
       for (const size of [[320, 568], [844, 390]]) {
         const page = await open({ size, sensor });
         await tap(page, "#fi-moon-Moon");
-        await until(page, ".fi-words", title);
-        assert.match(await text(page, ".fi-hint"), /South, high in the sky/, "the words are what is left, so they must be there");
+        await until(page, ".fi-hint", title);
+        assert.match(await words(page), /^Look south, high in the sky/, "the words are what is left, so they must be there");
         assert.equal(await arrowShown(page), "0", `${sensor}: an arrow with nothing behind it`);
         assert.match(await page.locator(".fi-status").textContent(), title);
         await fits(page, `sensor ${sensor}`);
@@ -991,6 +991,7 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "w
 
     }
 
+    if (process.argv[4] === "find") continue;
     // ————— 10. the glass, shared fairly —————
     const glass = (page) => page.evaluate(() => {
       const box = (e) => { const r = e.getBoundingClientRect(); return { s: e.textContent.trim().slice(0, 30), x0: r.left, y0: r.top, x1: r.right, y1: r.bottom }; };
@@ -1188,7 +1189,7 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "w
       await tap(page, "#fi-camera");
       await page.locator("#findit.cam").waitFor();
       await page.evaluate(() => { window.__pose = null; });
-      await until(page, ".fi-words", /quiet/);
+      await until(page, ".fi-hint", /quiet/);
       await fits(page, "silent, with the camera on");
       await shot(page, "camera-silent");
       await tap(page, "#fi-camera");

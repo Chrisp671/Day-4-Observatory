@@ -1085,9 +1085,10 @@ export const mountFindIt: MountFindIt = (doc, host) => {
       arrow.style.opacity = ring.style.opacity = "0";
       dialog.dataset["stage"] = sensor === "running" ? "starting" : sensor;
       if (lining || trouble === null) return;
-      put(words, trouble.title);
-      put(hintText, sensor === "starting" ? trouble.line : `${trouble.line} ${goal.where}. ${goal.lookFor}`);
-      if (t >= quietUntil) tell(`${trouble.title}. ${hintText.textContent ?? ""}`);
+      // The way there comes first; why the phone is no help comes after it.
+      put(words, sensor === "starting" ? trouble.title : `Look ${goal.where.charAt(0).toLowerCase()}${goal.where.slice(1)}`);
+      put(hintText, sensor === "starting" ? trouble.line : `${goal.lookFor} ${trouble.title}, so these words are your guide.`);
+      if (t >= quietUntil) tell(`${words.textContent ?? ""}. ${hintText.textContent ?? ""}`);
       return;
     }
 

@@ -244,7 +244,13 @@ export function paintWindow(ctx: CanvasRenderingContext2D, pic: WindowPicture, d
     ctx.fill();
     ctx.globalAlpha = 1;
   }
-  if (moonAt !== null) pic.drawMoon(ctx, moonAt.x, moonAt.y, clamp(F * 0.062, 18, 30));
+  if (moonAt !== null) {
+    // It passes behind the brand and the place, as a moon behind a cloud.
+    const under = moonAt.y < 84 && (moonAt.x < 190 || moonAt.x > w - 200);
+    ctx.globalAlpha = under ? 0.16 : 1;
+    pic.drawMoon(ctx, moonAt.x, moonAt.y, clamp(F * 0.062, 18, 30));
+    ctx.globalAlpha = 1;
+  }
 
   const dots = grain(ctx.canvas.ownerDocument);
   const weave = dots === null ? null : ctx.createPattern(dots, "repeat");

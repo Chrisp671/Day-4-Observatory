@@ -1,7 +1,7 @@
 {
   "name": "Day4 Observatory",
   "short_name": "Day4",
-  "description": "A living astronomical clock: the sun, moon, and stars for signs and seasons, days and years.",
+  "description": "See what is in the sky over you tonight, then go out and find it.",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#081627",

@@ -48,18 +48,20 @@ body{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
 #bar{position:fixed;inset:auto 0 0;z-index:40;display:flex;justify-content:center;padding:5px 8px calc(7px + env(safe-area-inset-bottom));
   background:#071222;border-top:1px solid rgba(155,185,214,.28)}
 html[data-home] #bar{background:none;border-color:transparent}
-#bar button{flex:1 1 0;max-width:150px;min-height:64px;display:grid;justify-items:center;align-content:center;gap:4px;border:0;background:none;
+#bar button{flex:1 1 0;max-width:150px;min-width:0;min-height:64px;padding:0 2px;display:grid;justify-items:center;align-content:center;gap:4px;border:0;background:none;
   color:#B4C5D8;font:700 18px/1 var(--serif);cursor:pointer;border-radius:14px}
 #bar svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 #bar button[aria-current]{color:#FFF6DC}
 #bar button[aria-current] svg{fill:rgba(247,222,147,.28);stroke:#F7DE93}
 :is(#home,#bar) button:focus-visible{outline:3px solid #F7DE93;outline-offset:3px}
 
-@media (max-width:350px){#home-place{font-size:18px} #home-place svg{display:none} .home-row img{height:26px}}
+@media (max-width:350px){#bar{padding-inline:2px} #bar button{font-size:17px} #home-place{font-size:18px} #home-place svg{display:none} .home-row img{height:26px}}
 @media (max-height:640px){
   .home-say{min-height:58px} #home-title{font-size:23px} #home-names{padding-top:4px} .home-acts{gap:7px;padding-top:5px}
   .home-acts button{min-height:48px;font-size:19px} #home-scope#home-scope{min-height:48px;font-size:19px} #home-camera svg{width:25px;height:25px}
   #home-verse{font-size:18px}
+  /* A small phone keeps its sky: the kind word gives way to the Moon. */
+  #home:not(.looking) #home-line{display:none}
 }
 @media (max-height:500px) and (orientation:landscape){
   .home-word{max-width:none;margin-top:0}

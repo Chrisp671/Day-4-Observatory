@@ -176,11 +176,12 @@ function lasting(c: Candidate, viewAt: number, night: Night): string {
 }
 
 function headline(c: Candidate, viewAt: number, night: Night, waiting: boolean): string {
-  const verb = waiting ? "will be up" : c.words.plural === true ? "are up" : "is up";
-  const d = c.direction;
-  const place = d.altitudeDeg > COMFORT_HIGH_DEG ? "nearly overhead"
-    : `in the ${windWord(d.azimuthDeg)}`;
-  return `${c.words.title} ${verb} ${place} ${lasting(c, viewAt, night)}.`;
+  // An invitation, not a report; and "in the east until daybreak" was untrue of
+  // a thing that crosses the whole sky by then.
+  const d = c.direction, name = c.words.title.replace(/^The /, "the ");
+  const place = d.altitudeDeg > COMFORT_HIGH_DEG ? "nearly straight up" : windWord(d.azimuthDeg);
+  return waiting ? `After dark, look ${place} for ${name}.`
+    : `Look ${place} for ${name}. ${c.words.plural === true ? "They are" : "It is"} up ${lasting(c, viewAt, night)}.`;
 }
 
 function plan(at: number, station: Station): TonightPlan {

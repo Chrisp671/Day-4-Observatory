@@ -13,12 +13,15 @@
  */
 import "../styles/experience.css";
 import { chartProjection, starRadius } from "../ui/chart";
+import { civil, civilInstant } from "../engine/civil";
 import { litPath } from "../ui/moon";
 import { PLANET_COLORS, THEME } from "../ui/theme";
 import { chartLoader, type Chart, type ChartStar } from "./charts";
 import { fmt12 } from "./clock12";
 import type { FindIt } from "./findit-contract";
+import { invite } from "./invite";
 import type { Station } from "./location";
+import { countWords, keepNight, listWords, loadNights } from "./nights";
 import { locate, tonightPlan, whereWords } from "./tonight";
 import type {
   ExperienceHost, Screen, SkyDirection, SkyTarget, TonightPlan, TonightStop,
@@ -138,6 +141,14 @@ export function closingWords(plan: TonightPlan, live: boolean): { readonly title
   return { title: "Now put the phone down and look up.", line };
 }
 
+/** The night after this one, in a line; "" when it promises nothing. */
+export function tomorrowWords(at: number, station: Station): string {
+  // Noon to noon: whatever hour it is now, the next evening is the one meant.
+  const c = civil(at - 12 * 3_600_000);
+  const next = tonightPlan(civilInstant(c.year, c.month, c.day + 1, 13), station);
+  return next.state === "waiting" && next.headline.startsWith("After dark") ? next.headline.replace("After dark", "Tomorrow, after dark") : "";
+}
+
 /** "Lift up your eyes on high and see": the verse the walk always ends on. */
 export const CLOSING_VERSE = VERSES.find((v) => v.reference === "Isaiah 40:26") as Verse;
 
@@ -160,7 +171,7 @@ export function spoken(step: Step, plan: TonightPlan, live: boolean, place: stri
         return [step.stop.title, step.stop.story, ...verseAloud(step.stop.verse)];
       case "closing": {
         const c = closingWords(plan, live);
-        return [c.title, c.line, ...verseAloud(CLOSING_VERSE)];
+        return [c.title, live && plan.state === "dark" ? "Take someone with you." : "", c.line, ...verseAloud(CLOSING_VERSE)];
       }
     }
   })();
@@ -474,6 +485,9 @@ export const mountExperience = (doc: Document, host: ExperienceHost, findIt: Fin
   /** Find it lies over the walk, which waits as it was. */
   let finding = false;
   let slot: HTMLElement | null = null;
+  /** "We saw it" was pressed on this walk. */
+  let kept = false;
+  let passed = "";
   let painting = 0;
   let starry = false;
   let pageTheme: string | null = null;
@@ -695,7 +709,30 @@ export const mountExperience = (doc: Document, host: ExperienceHost, findIt: Fin
       ], [back(), next()], inPlace);
     }
     const c = closingWords(plan, live);
-    return show("exp-closing", [heading("exp-headline", c.title), el("p", "exp-line", c.line), verseBlock(CLOSING_VERSE)], [back(), close()], inPlace);
+    const pass = (cls: string): HTMLElement => button("exp-invite", cls, "Invite someone to look", () => {
+      void invite(win).then((w) => { passed = w; if (dialog.open && step().kind === "closing") { draw(true); status.textContent = w; } });
+    });
+    if (kept) {
+      const names = plan.stops.map((x) => x.title.replace(/^The /, "the "));
+      return show("exp-closing exp-kept", [
+        heading("exp-headline", "This night is kept."),
+        ...maybe("exp-line", countWords(loadNights().length)),
+        el("p", "exp-note", `Tonight: ${listWords(names)}.`),
+        ...maybe("exp-note", tomorrowWords(host.at(), host.station())),
+        verseBlock(CLOSING_VERSE),
+        pass("exp-quiet exp-help"), ...maybe("exp-note", passed),
+      ], [close()], inPlace);
+    }
+    // Only what can be true tonight is offered: by day nobody has seen it yet.
+    if (live && plan.state === "dark") {
+      return show("exp-closing", [heading("exp-headline", c.title), el("p", "exp-line", "Take someone with you."), el("p", "exp-note", c.line), verseBlock(CLOSING_VERSE)],
+        [back(), button("exp-saw", "exp-go", "We saw it", () => {
+          keepNight(host.at(), plan.stops.map((x) => x.title.replace(/^The /, "the ")));
+          kept = true;
+          render();
+        })], inPlace);
+    }
+    return show("exp-closing", [heading("exp-headline", c.title), el("p", "exp-line", c.line), verseBlock(CLOSING_VERSE), pass("exp-quiet exp-help"), ...maybe("exp-note", passed)], [back(), close()], inPlace);
   }
 
   /** Every arrival is the same: draw, focus, then speak. */
@@ -828,6 +865,8 @@ export const mountExperience = (doc: Document, host: ExperienceHost, findIt: Fin
     plan = tonightPlan(host.at(), host.station());
     steps = walk(plan);
     at = 0;
+    kept = false;
+    passed = "";
     why = "";
     render();
     // Light: it compares a few values, and asks for a new plan only when one is due.

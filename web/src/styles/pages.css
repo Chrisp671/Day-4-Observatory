@@ -1,0 +1,51 @@
+/* Stars, Planets and More (app/pages.ts): the front door's voice and night,
+   on pages that can be read down. No type under 18px, no target under 48px. */
+html[data-page] body{overflow:hidden!important;height:100dvh!important;min-height:0!important}
+html[data-page] :is(body>header,body>main,body>footer,#firmament){display:none!important}
+#page{position:fixed;inset:0 0 calc(77px + env(safe-area-inset-bottom));overflow:hidden auto;overscroll-behavior:contain;color:#F3ECDA;
+  background:linear-gradient(#0E2242,#071222 60%);font:600 20px/1.35 var(--serif);font-variant-numeric:lining-nums;
+  scrollbar-width:thin;scrollbar-color:#3A5475 transparent}
+#page[hidden]{display:none}
+#page ::selection{background:#F7DE93;color:#0A1526}
+.pg-in{max-width:620px;margin:0 auto;padding:max(22px,env(safe-area-inset-top)) 20px 36px}
+.pg-in :is(h2,h3,p,ul){margin:0;padding:0;list-style:none}
+.pg-in h2{font-size:clamp(36px,10vw,48px);line-height:1.02;font-weight:700;letter-spacing:-.01em;outline:none}
+.pg-line{font-size:21px;color:#F7DE93;margin-top:6px!important;text-wrap:balance}
+.pg-list{margin-top:14px!important}
+.pg-row{display:grid;grid-template-columns:96px minmax(0,1fr);gap:18px;align-items:start;padding:20px 0;border-bottom:1px solid rgba(155,185,214,.24)}
+.pg-pic{width:96px;height:96px;border-radius:50%;object-fit:cover;background:#040A16;display:block}
+.pg-row h3{font-size:29px;line-height:1.05;font-weight:700}
+.pg-where{color:#F7DE93;margin-top:4px!important}
+.pg-row p+p{margin-top:4px;color:#D6E0EC;text-wrap:pretty}
+.pg-quiet{grid-template-columns:56px minmax(0,1fr);align-items:center;padding:14px 0}
+.pg-quiet .pg-pic{width:56px;height:56px;opacity:.6}
+.pg-quiet h3{font-size:23px} .pg-quiet .pg-where{color:#C3D0DE}
+#page button{font:700 20px/1.1 var(--serif);cursor:pointer;color:#F3ECDA;background:#12233C;border:1.5px solid #8FA9C6;border-radius:30px;min-height:50px;padding:6px 20px;
+  touch-action:manipulation}
+#page .pg-show{margin-top:12px;white-space:nowrap}
+#page .pg-more{display:block;width:100%;min-height:58px;font-size:21px;margin-top:22px}
+#page .pg-gold{background:#F0B310;border-color:#F0B310;color:#0A1526}
+#page button:active{transform:scale(.98)}
+#page :is(button,a):focus-visible{outline:3px solid #F7DE93;outline-offset:3px}
+.pg-small{font-size:18px;color:#C3D0DE;margin-top:18px!important}
+.pg-acts{margin-top:18px} #page .pg-acts .pg-more{margin-top:12px}
+.pg-said{color:#F7DE93;text-align:center;margin-top:8px!important;overflow-wrap:anywhere} .pg-said:empty{display:none}
+.pg-in section{margin-top:34px}
+.pg-in section h3{font-size:27px;font-weight:700;margin-bottom:6px}
+.pg-in section p+p{margin-top:12px}
+.pg-in a{color:#F7DE93;text-underline-offset:5px;display:inline-block;padding:10px 0}
+.pg-nights{margin-top:8px!important}
+.pg-nights li{display:flex;flex-wrap:wrap;gap:2px 14px;justify-content:space-between;padding:12px 0;border-bottom:1px solid rgba(155,185,214,.24)}
+.pg-nights span{color:#D6E0EC}
+@media (max-width:360px){.pg-in{padding-inline:16px} .pg-row{grid-template-columns:64px minmax(0,1fr);gap:14px} .pg-pic{width:64px;height:64px}}
+@media (prefers-reduced-motion:reduce){#page button:active{transform:none}}
+
+/* Where are you? (app/place.ts), over the dress of Find it. */
+.place .fi-head{align-items:center!important}
+.place label{display:block}
+.fi .pl-in{display:block;width:100%;min-height:60px;font:700 24px/1.2 var(--serif);font-variant-numeric:lining-nums;color:#0A1526;background:#F3ECDA;border:0;border-radius:16px;
+  padding:0 18px;margin-top:8px!important;caret-color:#8a5a00;-webkit-user-select:text;user-select:text}
+.fi .pl-in::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
+.fi .pl-in:focus-visible{outline:3px solid var(--f-focus);outline-offset:3px}
+.fi .pl-exact{display:block;width:100%;text-align:left;text-decoration:underline;text-underline-offset:5px;padding-left:0}
+@media (max-height:520px) and (min-width:640px){.place .fi-head .fi-title{grid-column:1/3} .place .fi-head #pl-close{grid-column:3}}

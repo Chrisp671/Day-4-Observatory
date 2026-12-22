@@ -132,8 +132,8 @@ for (const [name, engine] of ENGINES) {
     assert.equal(await g.locator("#sc-time").count(), 0, "no numbers from a guess");
     await sound(g, `${name}-guess`);
     await g.locator("#sc-place").tap();
-    await g.locator("#city-in").fill("Denver");
-    await g.locator("#city-list [role=option]").first().tap();
+    await g.locator("#pl-in").fill("Denver");
+    await g.locator("#pl-list button").first().tap();
     await g.locator("#sc-lon").waitFor();
     assert.match(await g.locator("#sc-lon").innerText(), /^10[45]° .* West$/);
     await g.context().close();

@@ -16,6 +16,9 @@ export function fmt12(unixMillis: number): string {
   return `${h}:${m} ${h24 < 12 ? "am" : "pm"}`;
 }
 
+/** For running text: a time never breaks across two lines. */
+export const unbroken = (words: string): string => words.replace(/(\d) (am|pm)\b/g, "$1\u00a0$2");
+
 /** Compact form for tight cells: "9:07p", "12:00a". */
 export function fmt12c(unixMillis: number): string {
   const d = civil(unixMillis);

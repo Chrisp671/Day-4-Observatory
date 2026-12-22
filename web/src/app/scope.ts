@@ -246,7 +246,7 @@ export function mountScope(doc: Document, host: ScopeHost): Scope {
       ], "ol"));
       if (pick !== undefined) out.push(show("sc-show-finder", pick.target, "the Moon"));
       else if (star !== undefined) out.push(show("sc-show-finder", { kind: "spot", name: star.star.name }, star.star.name));
-      out.push(el("p", "sc-note", "Now whatever the finder shows, the telescope sees. This is easiest in daylight, before you need it."));
+      out.push(el("p", "sc-note", "Now whatever the finder shows, the telescope sees. It is easiest to do in daylight, on something far off along the ground. Never point it anywhere near the Sun. One look can blind you for life."));
       return { title: "Match the finder", nodes: out };
     }
 

@@ -12,8 +12,9 @@ describe("the front door's words", () => {
     expect(placeWords("", true)).toBe("Choose your city");
   });
   it("says so whenever the sky on show is not the one overhead", () => {
-    expect(whenWords({ state: "waiting", viewAt: Date.UTC(2026, 11, 22, 23, 59) })).toMatch(/^How your sky will look at \d+:\d\d [ap]m$/);
-    expect(whenWords({ state: "dark", viewAt: 0 })).toBe("");
+    expect(whenWords({ state: "waiting", viewAt: Date.UTC(2026, 11, 22, 23, 59) })).toMatch(/^Your real sky tonight, at \d+:\d\d [ap]m$/);
+    expect(whenWords({ state: "dark", viewAt: 0 })).toBe("Your real sky, right now");
+    expect(whenWords({ state: "none", viewAt: 0 })).toBe("");
   });
   it("keeps one sentence", () => {
     expect(firstSentence("A steady gold light. It does not twinkle.")).toBe("A steady gold light.");

@@ -11,11 +11,12 @@
  */
 import { frame } from "../engine/frame";
 import { gazeAt, MAX_PITCH, paintWindow, place, REST_PITCH, scaleOf, type Gaze, type Pane, type WindowPicture } from "../ui/window";
-import { fmt12 } from "./clock12";
+import { fmt12, unbroken } from "./clock12";
 import { drawMoon } from "./experience";
 import type { FindIt, SkyFigure, SkyMoment, SkyThing } from "./findit-contract";
 import { findSky } from "./findsky";
 import type { Station } from "./location";
+import { countWords, loadNights } from "./nights";
 import { tonightPlan } from "./tonight";
 import type { TonightPlan } from "./tonight-contract";
 import { VERSE_VERSION, verseOfDay } from "./verse";
@@ -41,9 +42,10 @@ export interface Home {
 export const placeWords = (name: string, guessed: boolean): string =>
   name === "" ? "Choose your city" : guessed ? `Near ${name}?` : name;
 
-/** When the sky on show is not the one overhead, say which it is. */
+/** What this picture is, and of when: a first visitor has nobody to ask. */
 export const whenWords = (plan: Pick<TonightPlan, "state" | "viewAt">): string =>
-  plan.state === "waiting" ? `How your sky will look at ${fmt12(plan.viewAt)}` : "";
+  plan.state === "waiting" ? `Your real sky tonight, at ${fmt12(plan.viewAt)}`
+    : plan.state === "dark" ? "Your real sky, right now" : "";
 
 /** The names offered: the walk's own things first, then the next easiest. */
 export function offers(plan: Pick<TonightPlan, "stops">, moment: Pick<SkyMoment, "things">, most = 6): readonly SkyThing[] {
@@ -53,6 +55,10 @@ export function offers(plan: Pick<TonightPlan, "stops">, moment: Pick<SkyMoment,
   };
   return [...moment.things].sort((a, b) => rank(a) - rank(b)).slice(0, most);
 }
+
+/** Never a scold and never a streak: company, and what has been. */
+export const companyWords = (plan: Pick<TonightPlan, "state">, nights: number): string =>
+  plan.state === "none" ? "" : nights > 0 ? countWords(nights) : "Step outside, and take someone with you.";
 
 /** The first sentence: at the door one thing is enough; the walk tells the rest. */
 export const firstSentence = (words: string): string => words.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? words;
@@ -97,7 +103,8 @@ export function mountHome(doc: Document, host: HomeHost): Home {
   let openedAt: number | null = null, opened = false;
   let madeFor = "";
 
-  const put = (e: HTMLElement, text: string): void => {
+  const put = (e: HTMLElement, words: string): void => {
+    const text = unbroken(words);
     if (e.textContent !== text) e.textContent = text;
     e.hidden = text === "";
   };
@@ -120,10 +127,10 @@ export function mountHome(doc: Document, host: HomeHost): Home {
     const live = plan.state === "dark";
     put(when, whenWords(plan));
     put(title, picked === null ? plan.headline : picked.title);
-    put(line, picked === null ? "" : `${picked.where}. ${firstSentence(picked.lookFor)}`);
+    put(line, picked === null ? companyWords(plan, loadNights().length) : `${picked.where}. ${firstSentence(picked.lookFor)}`);
     // Pointing the phone only helps once the thing is really up there.
     const showing = picked !== null && live;
-    go.textContent = showing ? "Show me where" : "Begin tonight";
+    go.textContent = showing ? "Show me where" : plan.state === "waiting" ? "See the plan" : "Begin tonight";
     if (showing) go.setAttribute("aria-label", `Show me where ${picked!.title.replace(/^The /, "the ")} is`);
     else go.removeAttribute("aria-label");
     quiet(picked !== null);
@@ -309,6 +316,8 @@ export function mountHome(doc: Document, host: HomeHost): Home {
     refresh();
     wake();
   });
+  // The walk may just have kept this night; a dialog's close does not bubble.
+  doc.addEventListener("close", () => { if (shown) say(); }, true);
   void sky.load().then(() => { madeFor = madeFor.replace(/^\d+/, "0"); refresh(); });
 
   return {
@@ -318,6 +327,7 @@ export function mountHome(doc: Document, host: HomeHost): Home {
       doc.documentElement.dataset["home"] = "";
       fit();
       refresh();
+      say();
       wake();
     },
     hide: () => {

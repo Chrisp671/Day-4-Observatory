@@ -519,6 +519,14 @@ const LOW_ALTITUDE_DEG = 10;
 /** Roughly how long after sunset the sky is still too bright for a faint planet. */
 const TWILIGHT_MS = 45 * 60_000;
 
+/** Find it leads to nothing lower than this (SEAM-005): roofs own what is below. */
+const FIND_FLOOR_DEG = 8;
+
+/** Whether a phone may lead to a thing at this height: it is up, the sky is
+ * dark, and the sky shown is the one overhead right now (DEC-074). */
+const findableAt = (altitudeDeg: number, sunAltitudeDeg: number, r: SceneRequest): boolean =>
+  r.overhead !== false && !isTravelled(r) && altitudeDeg >= FIND_FLOOR_DEG && isDarkEnough(sunAltitudeDeg);
+
 /** One honest sentence about seeing this planet at the displayed instant. */
 function visibilityLine(p: PlanetTimes, r: SceneRequest, sunAltitudeDeg: number, sunSet: number | null): string {
   const t = r.displayedUnixMillis;
@@ -594,6 +602,7 @@ export function scenePlanets(input: PlinthInput): readonly ScenePlanet[] {
           where: p.upNow ? bearing(p) : "",
           visibility: visibilityLine(p, r, s.sun.altitudeDeg, s.sun.nextSetUnixMillis),
           arcNote: arcNoteFor(p, day, r),
+          findable: p.upNow && findableAt(p.altitudeDeg, s.sun.altitudeDeg, r),
         };
       });
   }, EMPTY_PLANETS);
@@ -665,6 +674,7 @@ export function sceneConstellation(input: PlinthInput): SceneConstellation | nul
       visibility,
       note: c.mazzaroth === true ? FOOTNOTE : "",
       starred: c.mazzaroth === true,
+      findable: up && findableAt(altitudeDeg, s.sun.altitudeDeg, r),
     };
   }, null);
 }

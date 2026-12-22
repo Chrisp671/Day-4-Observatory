@@ -69,6 +69,10 @@ export interface SceneRequest {
   readonly lit: string | null;
   /** The constellation the viewer chose in the Constellations view, or null. */
   readonly chart: string | null;
+  /** False when the sky shown is not the one over the viewer: a held clock, a
+   * place only being looked at, or no known place. Nobody is sent out to find
+   * a thing in it (DEC-074). A travelled instant needs no telling. */
+  readonly overhead?: boolean;
 }
 
 /* ————————————————————————————— the light ————————————————————————————— */
@@ -286,6 +290,9 @@ export interface ScenePlanet {
   readonly visibility: string;
   /** "" while its ring is drawn; otherwise why there is no arc on this date. */
   readonly arcNote: string;
+  /** Well up in a dark sky, here and now: a phone can lead to it (DEC-074).
+   * When false, `visibility` is the reason. */
+  readonly findable: boolean;
 }
 
 /**
@@ -307,6 +314,8 @@ export interface SceneConstellation {
   /** The Mazzaroth footnote for one of the twelve; else "". */
   readonly note: string;
   readonly starred: boolean;
+  /** As ScenePlanet.findable, by its brightest star. */
+  readonly findable: boolean;
 }
 
 export interface SceneTonight {

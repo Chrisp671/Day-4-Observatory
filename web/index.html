@@ -171,17 +171,23 @@
     /* The one invitation. The only filled control on the page: everything else
        is a line or a word, so the eye has one place to begin. */
     .invite{display:flex;align-items:center;justify-content:center;gap:10px 18px}
-    .invite-words{flex:0 1 auto;min-width:0}
-    #tonight-line{font-family:var(--serif);font-weight:600;font-size:clamp(18px,2.2vh,23px);line-height:1.2;color:var(--scripture);
+    #tonight-line{flex:0 1 auto;min-width:0;font-family:var(--serif);font-weight:600;font-size:clamp(18px,2.2vh,23px);line-height:1.2;color:var(--scripture);
       text-wrap:pretty;text-shadow:0 1px 12px rgba(4,10,22,.75)}
     #tonight-sign{font-family:var(--serif);font-style:italic;font-weight:600;font-size:clamp(16px,1.9vh,18px);line-height:1.25;
-      color:var(--gold-soft);margin-top:2px;text-shadow:0 1px 10px rgba(4,10,22,.8)}
+      color:var(--scripture);text-shadow:0 1px 10px rgba(4,10,22,.8)}
     #tonight-sign:empty{display:none}
-    #tonight-begin{flex:0 0 auto;font-family:var(--caps);font-weight:700;font-size:16px;line-height:1.15;letter-spacing:.02em;
+    .invite-acts{flex:0 0 auto;display:flex;align-items:stretch;gap:10px}
+    #tonight-begin{font-family:var(--caps);font-weight:700;font-size:16px;line-height:1.15;letter-spacing:.02em;
       color:#081627;background:var(--sunlight);border:1px solid var(--gold-soft);border-radius:8px;
       min-height:52px;padding:8px 18px;cursor:pointer}
     #tonight-begin:hover{background:var(--gold-soft)}
     #tonight-begin:focus-visible{outline-color:var(--scripture)}
+    /* The doors to Find it (DEC-074): one dress in all three views. */
+    .finddoor{font-family:var(--serif);font-weight:600;font-size:19px;line-height:1.1;min-height:48px;padding:6px 16px;
+      color:var(--scripture);background:rgba(8,22,39,.82);border:1px solid var(--gold-soft);border-radius:8px;cursor:pointer}
+    .finddoor[hidden]{display:none}
+    .finddoor:hover{color:var(--sunlight)}
+    .pdetail .finddoor,.chart-head .finddoor{min-width:132px;margin:10px 0 4px}
 
     /* ————— stage: the dial, alone ————— */
     .stage{position:relative;flex:1;min-height:0;display:grid;place-items:center;
@@ -218,7 +224,8 @@
     .passion:empty{display:none}
     /* What the dark hours on the band are, for whoever wonders (DEC-073):
        always here, at any hour, directly under the dial that shows them. */
-    #darkened-open{display:block;margin:0 auto;min-height:44px;padding:0 14px;font-family:var(--serif);font-style:italic;
+    .underdial{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 12px}
+    #darkened-open{min-height:44px;padding:0 14px;font-family:var(--serif);font-style:italic;
       font-weight:600;font-size:18px;color:var(--gold-soft);background:transparent;border:0;cursor:pointer;
       text-decoration:underline;text-decoration-color:rgba(231,190,90,.5);text-underline-offset:4px}
     #darkened-open:hover{color:var(--sunlight)}
@@ -348,7 +355,7 @@
        the feedback is colour alone with or without reduced motion (DEC-055:
        nothing on this page moves on its own). Listed by id so it outranks each
        word's own :hover and armed colours while the finger is down. */
-    .stepper button:active,.jump:active,#darkened-open:active,.guess button:active,
+    .stepper button:active,.jump:active,#darkened-open:active,.guess button:active,.finddoor:active,
     :is(#now,#freeze,#time-toggle,#observing-toggle):active{background:rgba(231,190,90,.16);
       color:var(--scripture)}
     .stepper button:active,.jump:active{border-color:var(--gold-soft)}
@@ -679,7 +686,13 @@
       .guess button{font-size:17px;padding:6px 11px}
       #guess-yes{min-width:52px}
       @media (min-width:360px){#guess-words{flex-basis:100%}}
-      #tonight-begin{padding:8px 14px}
+      /* The words over the two doors, side by side: as tall, within a few
+         pixels, as the words beside one door were (DEC-074). */
+      .invite{flex-direction:column;gap:5px;padding-top:5px}
+      #tonight-line{text-align:center;text-wrap:balance}
+      .invite-acts{align-self:stretch;gap:8px}
+      #tonight-begin{flex:1.25 1 auto;min-height:48px;padding:6px 8px}
+      #findit-open{flex:1 1 auto;padding:6px 8px}
       /* Sun and Moon side by side, the station across the row beneath them:
          three columns cannot hold 16px times on a phone (DEC-073). */
       .bays{grid-template-columns:1fr 1fr;padding:0 0 6px}
@@ -703,11 +716,14 @@
       .modes button::after{left:-4px;right:-4px}
     }
     @media (max-width:340px){
+      .invite-acts{gap:6px}
+      #findit-open{font-size:18px}
       .modes button{font-size:14px;letter-spacing:0}
       .stepper{gap:10px}
       .pdetail{padding-left:12px}
     }
     @media screen and (min-width:721px){
+      .invite{width:min(100%,820px)}
       /* A tablet has room for the stepper and the words on one row. */
       .stepper{flex:1 1 44%}
       .rail-acts{flex:1 1 52%;align-items:center;min-height:45px}
@@ -777,7 +793,7 @@
 
       /* Chrome that cannot be operated on paper. */
       .rail, .station-toggle, #stationbar, #station-status, .modes, #now, #freeze, .tonight-toggle,
-      .guess, #tonight-begin, #darkened-open, .trouble{display:none}
+      .guess, .invite-acts, .finddoor, #darkened-open, .trouble{display:none}
       .plinth::before, .focus-context::before{display:none}
       /* The plinth's own scrim is the ground under the type; keep it. */
       .plinth{page-break-inside:auto; padding-top:4mm}
@@ -935,11 +951,13 @@
     </section>
     <!-- The one invitation (DEC-073): what is up, and the button that shows it. -->
     <section class="invite" id="invite" aria-label="Tonight’s sky" hidden>
-      <div class="invite-words">
-        <p id="tonight-line"></p>
-        <p id="tonight-sign"></p>
+      <p id="tonight-line"></p>
+      <!-- The second door is quiet: a line, not a filled button (DEC-074). The
+           day's sign gave it this place and stands under the dial. -->
+      <div class="invite-acts">
+        <button id="tonight-begin" aria-haspopup="dialog" aria-describedby="tonight-line">Begin tonight</button>
+        <button id="findit-open" class="finddoor" aria-haspopup="dialog">Find something</button>
       </div>
-      <button id="tonight-begin" aria-haspopup="dialog" aria-describedby="tonight-line">Begin tonight</button>
     </section>
   <div class="stage" id="stage">
     <canvas id="sky" role="img" aria-describedby="sky-transcript"
@@ -950,7 +968,10 @@
   <div class="view" id="view-day4" role="tabpanel" aria-labelledby="tab-day4">
   <section class="plinth" aria-label="Readouts and controls">
     <div class="plinth-in">
-      <button id="darkened-open" aria-haspopup="dialog">The darkened hours</button>
+      <div class="underdial">
+        <p id="tonight-sign"></p>
+        <button id="darkened-open" aria-haspopup="dialog">The darkened hours</button>
+      </div>
       <p class="passion" id="passion"></p>
       <div class="bays">
         <div class="bay">
@@ -1144,6 +1165,7 @@
           <p class="chart-sub"><b id="chart-status"></b> <span id="chart-tracked"></span></p>
           <p class="chart-where" id="chart-where"></p>
           <p class="chart-vis" id="chart-vis"></p>
+          <button id="chart-find" class="finddoor" aria-haspopup="dialog" hidden>Find it</button>
           <p class="chart-note" id="chart-note"></p>
           <p class="chart-load" id="chart-load"></p>
         </div>
@@ -1224,6 +1246,7 @@
           </svg>
           <figcaption><strong>Point in the right direction</strong>Azimuth is the direction you face, measured clockwise from north. East is 90° on this compass. The star chart puts east on the left because you look up at the sky. Altitude starts at the horizon and reaches 90° overhead. In Stargazer, open TOOLS and choose Altitude and azimuth. A needle below the horizon means the object is out of sight. Use Planets for a bearing or Constellations for a star pattern.</figcaption>
         </figure>
+        <p>To find something in the real sky, tap Find something in Stargazer, or Find it beside a planet or constellation that is up after dark. Hold up your phone and follow the arrow.</p>
         <p>In Stargazer, tap the station name to search for a city or save a site. Selecting a city also changes the clock to local time there.</p>
       </details>
     </section>

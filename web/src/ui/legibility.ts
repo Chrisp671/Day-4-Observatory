@@ -29,7 +29,7 @@ export const CONTENT_SELECTORS: readonly string[] = [
   // labels under their swatches, held to the text floor.
   ".ringecho", ".ringhint",
   // The guess, the invitation and the way to the darkened hours (DEC-073).
-  "#guess-words", ".guess button", "#guess-status", "#tonight-line", "#tonight-sign", "#tonight-begin",
+  "#guess-words", ".guess button", "#guess-status", "#tonight-line", "#tonight-sign", "#tonight-begin", ".finddoor",
   "#darkened-open", ".stepper label span", ".stepper select",
   ".pvis", ".parc", ".chart-vis", ".chart-note", ".jumpnote", ".verse", ".zone-note", ".passion",
   // The date and time above the countdown, the event's time beside it, the

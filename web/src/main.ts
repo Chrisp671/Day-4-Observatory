@@ -11,6 +11,7 @@
  */
 import "./styles/experience.css";
 import "./styles/keepsake.css";
+import "./styles/findit.css";
 import { readView, shareFragment } from "./app/share";
 import { midnightUp } from "./app/playback";
 import { scene, type Scene } from "./app/scene";
@@ -23,6 +24,8 @@ import { deviceOffsetHours } from "./app/clockzone";
 import { darkenedWords, openingChart } from "./app/scene-plinth";
 import { tonightPlan } from "./app/tonight";
 import { mountExperience } from "./app/experience";
+import { mountFindIt } from "./app/findit";
+import type { FindItHost } from "./app/findit-contract";
 import { mountKeepsake } from "./app/keepsake";
 import { cityIndex, cityLabel, coordinateName, placeName, type City, type CityIndex } from "./app/cities";
 import { loadCities } from "./app/citydata";
@@ -310,6 +313,11 @@ const shell = bind(document, {
   sharedArea: shared ? (shared.station ? "approximate" : "own") : invalidLink ? "invalid" : null,
   onBegin: () => experience.open(),
   onKeepsake: () => keepsake.open(),
+  onFind: (target, back) => findIt.open({
+    ...(target === null ? {} : { target }),
+    // Once its screen has gone: nothing under an open one can take the focus.
+    onDone: () => queueMicrotask(back),
+  }),
   darkened: () => {
     const s = currentScene();
     return darkenedWords(s.band.passion, spokenName(), s.marks.travelled);
@@ -434,17 +442,24 @@ const shell = bind(document, {
   },
 }, midnight);
 
-/* ————— begin tonight, and the sky on a special day (DEC-073, SEAM-004) ————— */
+/* ————— begin tonight, find it, and the sky on a special day (DEC-073, DEC-074) ————— */
 const displayedAt = (): number => clockAt(Date.now(), offsetMillis, frozenAt).displayedUnixMillis;
-const experience = mountExperience(document, {
+/** What both guided screens ask of the page. */
+const host: FindItHost = {
   at: displayedAt,
   live: () => frozenAt === null && offsetMillis === 0,
   station: () => station,
   // "" with a guess: no place is known, and the walk says so in its own words.
   placeName: () => (guessed && !placed(station) ? "" : shownName()),
   guessed: () => guessed,
-  chooseLocation: () => shell.chooseLocation(),
-});
+  // From Find it the walk may still lie open underneath, over the page.
+  chooseLocation: () => {
+    experience.close();
+    shell.chooseLocation();
+  },
+};
+const findIt = mountFindIt(document, host);
+const experience = mountExperience(document, host, findIt);
 const keepsake = mountKeepsake(document, {
   station: () => station,
   placeName: shownName,
@@ -564,6 +579,7 @@ function currentScene(): Scene {
     ...(stationName === undefined ? {} : { stationName }),
     lit,
     chart,
+    overhead: host.live() && previewOrigin === null && host.placeName() !== "",
   });
 }
 

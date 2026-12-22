@@ -517,7 +517,7 @@ export const mountExperience: MountExperience = (doc, host) => {
   // One polite voice, always in the tree: a live region made on demand is not heard.
   const status = el("p", "exp-status");
   status.setAttribute("role", "status");
-  const aloud = button("exp-aloud", "exp-toggle", "Read aloud", () => setAloud(!reading));
+  const aloud = button("exp-aloud", "exp-toggle", "Read aloud", () => setAloud(!reading && dropVoiceWait === null));
   const redder = button("exp-red", "exp-toggle", "Red light", () => setRed(!red));
   const shut = button("exp-close", "exp-shut", "Close", () => leave());
   bar.append(aloud, redder, shut);
@@ -560,6 +560,9 @@ export const mountExperience: MountExperience = (doc, host) => {
 
   /* — voice — */
   let voicesAwaited = false;
+  /** Gives up waiting for the device to list its voices: closing, hiding or a
+   * second tap must not be answered by speech that arrives late. */
+  let dropVoiceWait: (() => void) | null = null;
   function say(words: readonly string[]): void {
     if (synth === null) return;
     synth.cancel();
@@ -577,17 +580,25 @@ export const mountExperience: MountExperience = (doc, host) => {
   const known = (): boolean => placeKnown(host.placeName(), host.guessed());
   const sayStep = (): void => say([...(why === "" ? [] : [why]), ...spoken(step(), plan, host.live(), host.placeName(), host.guessed())]);
   function setAloud(on: boolean): void {
+    // Whatever was asked before, this asking replaces it.
+    dropVoiceWait?.();
     if (on && synth !== null && deviceVoice(synth.getVoices()) === null) {
       // Chrome fills its list after the first asking, and says when it has.
       if (synth.getVoices().length === 0 && !voicesAwaited) {
-        voicesAwaited = true;
         const again = (): void => {
-          synth.removeEventListener("voiceschanged", again);
-          win.clearTimeout(late);
-          if (dialog.open) setAloud(true);
+          dropVoiceWait?.();
+          voicesAwaited = true;
+          setAloud(true);
         };
         const late = win.setTimeout(again, 1500);
         synth.addEventListener("voiceschanged", again);
+        dropVoiceWait = () => {
+          synth.removeEventListener("voiceschanged", again);
+          win.clearTimeout(late);
+          dropVoiceWait = null;
+        };
+        // Asked for, so the switch says on; a second tap turns it off again.
+        aloud.setAttribute("aria-pressed", "true");
         return;
       }
       aloud.textContent = "No voice here";

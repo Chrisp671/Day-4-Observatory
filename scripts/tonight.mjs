@@ -54,10 +54,12 @@ function standIns({ station, sensor, voices = "own" }) {
   const away = { lang: "en-US", localService: false, default: true, name: "away" }, own = { lang: "en-US", localService: true, default: false, name: "own" };
   let offered = voices === "own" ? [away, own] : voices === "away" ? [away] : [];
   const told = new Set();
+  // "held": listed only when the check says so.
+  window.__listVoices = () => { offered = [away, own]; for (const f of [...told]) f(); };
   Object.defineProperty(window, "SpeechSynthesisUtterance", { configurable: true, value: class { constructor(t) { this.text = t; } } });
   Object.defineProperty(window, "speechSynthesis", { configurable: true, value: {
     getVoices() {
-      if (voices === "late" && offered.length === 0) setTimeout(() => { offered = [away, own]; for (const f of told) f(); }, 200);
+      if (voices === "late" && offered.length === 0) setTimeout(window.__listVoices, 200);
       return offered;
     },
     addEventListener(_, f) { told.add(f); },
@@ -440,6 +442,19 @@ for (const engine of ["chromium", "webkit"]) {
       await late.waitForFunction(() => window.__voice.said.length > 0, null, { timeout: 4000 });
       assert.equal(await late.locator("#exp-aloud").getAttribute("aria-pressed"), "true");
       await done(late);
+
+      // A second tap, or closing, while the voices are still being found.
+      for (const stop of ["#exp-aloud", "#exp-close"]) {
+        const twice = await open(browser, { sensor: "granted", voices: "held" });
+        await twice.locator("#exp-aloud").click();
+        assert.equal(await twice.locator("#exp-aloud").getAttribute("aria-pressed"), "true", "asked for, and it does not say so");
+        await twice.locator(stop).click();
+        await twice.evaluate(() => window.__listVoices());
+        await twice.waitForTimeout(1700); // past the wait it would have given up at
+        assert.equal((await voice(twice)).said.length, 0, `speech began after ${stop} had stopped it`);
+        assert.equal(await twice.locator("#exp-aloud").getAttribute("aria-pressed"), "false");
+        await done(twice);
+      }
 
       for (const size of [[320, 568], [844, 390]]) {
         const none = await open(browser, { size, sensor: "granted", voices: "away" });

@@ -126,6 +126,7 @@ stepping), and `zoom.mjs` plus the independently written `zoom-spec.mjs`
 (no point on screen may allow double-tap zoom; desktop browsers cannot
 reproduce iOS Safari's zoom, so they assert the CSS that prevents it). The
 city search has `citysearch.mjs` (Chromium, desktop and phone) and
+`zipsearch.mjs` (US ZIP codes, DEC-077) and
 `citytap.mjs`, which taps the on-screen part of a result in Chromium and
 WebKit: WebKit drops the click of a touch whose `pointerdown` was cancelled,
 and a Chromium-only driver cannot see that. When

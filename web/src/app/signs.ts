@@ -261,6 +261,10 @@ function moonTonight(at: number, night: Night, { lat, lon }: Station): { readonl
   };
 }
 
+/** The sun this far down leaves a sky faint stars can show in; where it never
+ * gets there, twilight lasts all night. */
+const FAINT_STARS_DEG = -12;
+
 function moonQuarter(at: number, from: number, to: number, night: Night | null, station: Station): Timed | null {
   const hit = quarterMoon(from - 2000, 1);
   if (hit < from || hit >= to) return null;
@@ -268,7 +272,7 @@ function moonQuarter(at: number, from: number, to: number, night: Night | null, 
   if (which === 0) {
     return {
       title: "New moon",
-      line: night === null
+      line: nightAround(at, station.lat, station.lon, FAINT_STARS_DEG) === null
         ? "The Moon is too near the sun in our sky to see, but the sky here stays too light for faint stars."
         : "The Moon is too near the sun in our sky to see. With no moonlight, faint stars show at their best.",
     };

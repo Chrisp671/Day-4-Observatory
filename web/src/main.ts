@@ -26,6 +26,7 @@ import { mountExperience } from "./app/experience";
 import { mountKeepsake } from "./app/keepsake";
 import { cityIndex, cityLabel, coordinateName, placeName, type City, type CityIndex } from "./app/cities";
 import { loadCities } from "./app/citydata";
+import { answerZip, loadZips, zipTyped, type ZipState } from "./app/zips";
 import { useZone, zoneShortName } from "./engine/civil";
 import { loadMode, saveMode, type Mode } from "./app/mode";
 import { hintSeen, markHintSeen } from "./app/hint";
@@ -77,6 +78,20 @@ useZone(station.tz);
 let cities: CityIndex | null = null;
 /** The last search's cities, which a pick refers to by index. */
 let cityResults: readonly City[] = [];
+/** US ZIP codes (DEC-077): fetched once, whole, when a digit is first typed. */
+let zips: ZipState = "loading";
+let zipsAsked = false;
+function wantZips(): void {
+  if (zipsAsked) return;
+  zipsAsked = true;
+  zips = "loading";
+  void loadZips().then((list) => {
+    zips = list ?? "failed";
+    shell.searchAgain();
+    // A lost connection is worth another try at the next digit.
+    if (list === null) zipsAsked = false;
+  });
+}
 /** What the station is called: a picked city's own name, or the nearest city's. */
 let stationName: string | undefined;
 function nameStation(): void {
@@ -342,6 +357,15 @@ const shell = bind(document, {
     moveStation(next);
   },
   searchCities: (query: string) => {
+    const typed = zipTyped(query);
+    if (typed !== null) {
+      wantZips();
+      const answer = answerZip(typed, zips);
+      cityResults = "city" in answer ? [answer.city] : [];
+      if ("note" in answer) return answer.note;
+      const { name, region, tz } = answer.city;
+      return [{ id: 0, name, detail: `${region} ${answer.zip} · ${zoneShortName(Date.now(), tz)}` }];
+    }
     if (cities === null) return null;
     cityResults = cities.search(query, 6);
     const now = Date.now();
@@ -445,13 +469,20 @@ const experience = mountExperience(document, {
   guessed: () => guessed,
   chooseLocation: () => shell.chooseLocation(),
 });
+/** A place for the keepsake, "Fort Worth, Texas, US" with its ZIP code if that is how it was found. */
+const hitFor = (c: City, zip = "") => ({
+  label: zip === "" ? cityLabel(c) : `${cityLabel(c)} ${zip}`,
+  station: { lat: c.lat, lon: c.lon, tz: c.tz, city: cityLabel(c) },
+});
 const keepsake = mountKeepsake(document, {
   station: () => station,
   placeName: shownName,
-  searchCities: (query) => (cities?.search(query, 6) ?? []).map((c) => ({
-    label: cityLabel(c),
-    station: { lat: c.lat, lon: c.lon, tz: c.tz, city: cityLabel(c) },
-  })),
+  searchCities: (query) => {
+    const typed = zipTyped(query);
+    const answer = typed === null ? null : (wantZips(), answerZip(typed, zips));
+    if (answer !== null) return "city" in answer ? [hitFor(answer.city, answer.zip)] : [];
+    return (cities?.search(query, 6) ?? []).map((c) => hitFor(c));
+  },
 });
 
 /** The invitation is a search over the night, so it is made once a minute at

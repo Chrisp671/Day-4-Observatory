@@ -517,7 +517,7 @@ export const mountExperience: MountExperience = (doc, host) => {
   // One polite voice, always in the tree: a live region made on demand is not heard.
   const status = el("p", "exp-status");
   status.setAttribute("role", "status");
-  const aloud = button("exp-aloud", "exp-toggle", "Read aloud", () => setAloud(!reading));
+  const aloud = button("exp-aloud", "exp-toggle", "Read aloud", () => setAloud(!reading && dropVoiceWait === null));
   const redder = button("exp-red", "exp-toggle", "Red light", () => setRed(!red));
   const shut = button("exp-close", "exp-shut", "Close", () => leave());
   bar.append(aloud, redder, shut);
@@ -597,6 +597,8 @@ export const mountExperience: MountExperience = (doc, host) => {
           win.clearTimeout(late);
           dropVoiceWait = null;
         };
+        // Asked for, so the switch says on; a second tap turns it off again.
+        aloud.setAttribute("aria-pressed", "true");
         return;
       }
       aloud.textContent = "No voice here";

@@ -34,13 +34,8 @@ for (const engine of [chromium, webkit]) {
         assert.equal(await el("#stage").evaluate(e => getComputedStyle(e).position), "sticky");
         assert.equal(await el("#view-options").isHidden(), true);
       } else if (width > 720) {
-        // DEC-073 raised the type, so the page scrolls; what may not go below
-        // the fold on arrival is the invitation, the whole dial and the time rail (DEC-070).
-        const fold = await page.evaluate(() => ({
-          shown: ["#tonight-begin", "#sky", ".rail"].map(s => document.querySelector(s).getBoundingClientRect().bottom),
-          height: innerHeight, scrolls: getComputedStyle(document.documentElement).overflowY !== "hidden" }));
-        assert(Math.max(...fold.shown) <= fold.height, "a resting portrait tablet must show the whole dial and the time rail: " + fold.shown);
-        assert(fold.scrolls, "a page taller than the tablet must scroll");
+        assert(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight &&
+          document.body.scrollHeight <= innerHeight), "resting portrait tablet should fit without scrolling");
       }
       await el("#observing-toggle").click();
       await el("#share summary").click();

@@ -209,7 +209,6 @@ try {
     const field = page.locator("#time-input");
     const last = "2026-12-31T23:59:59";
     assert.equal(await field.inputValue(), last, city);
-    await page.locator("#step-unit").selectOption("second");
     await page.getByRole("button", { name: "Forward one second", exact: true }).tap();
     assert.match(await field.inputValue(), /^2027-01-01T00:00(:00)?$/, city);
     assert.match(await page.locator("#when").innerText(), /^Fri Jan 1, 2027 · 12:00:00 am$/, city);

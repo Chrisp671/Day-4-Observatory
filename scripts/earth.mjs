@@ -15,11 +15,6 @@ for (const engine of [chromium, webkit]) {
       const page = await browser.newPage({ viewport: { width, height }, hasTouch: true, isMobile: true, timezoneId: "UTC" });
       page.setDefaultTimeout(5000);
       await page.clock.setFixedTime(new Date("2026-06-21T12:00:00Z"));
-      // A chosen station: with none the first sky is a guess (DEC-073), which firstsky.mjs drives.
-      await page.addInitScript(() => {
-        if (localStorage.getItem("day4-observatory.station") === null)
-          localStorage.setItem("day4-observatory.station", JSON.stringify({ lat: 40, lon: -74 }));
-      });
       await page.goto(url.href, { waitUntil: "networkidle" });
       const el = selector => page.locator(selector);
       const station = await el("#station").innerText();
@@ -66,7 +61,6 @@ for (const engine of [chromium, webkit]) {
       const saved = () => page.evaluate(() => localStorage.getItem("day4-observatory.station"));
       const before = await saved();
       assert.equal(JSON.parse(before).tz, "America/Chicago");
-      await page.locator("#step-unit").selectOption("day");
       const stepDay = () => page.getByRole("button", { name: "Forward one day", exact: true }).click();
       await stepDay();
       for (const choice of ["live", "held", "keep"]) {

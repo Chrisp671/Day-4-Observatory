@@ -16,6 +16,7 @@ import { bind, type Shell, type Stage } from "./app/shell";
 import { loadStation, saveStation, type Station } from "./app/location";
 import { cityIndex, cityLabel, placeName, type City, type CityIndex } from "./app/cities";
 import { loadCities } from "./app/citydata";
+import { answerZip, loadZips, zipTyped, type ZipState } from "./app/zips";
 import { useZone, zoneShortName } from "./engine/civil";
 import { loadMode, saveMode, type Mode } from "./app/mode";
 import { hintSeen, markHintSeen } from "./app/hint";
@@ -63,6 +64,20 @@ useZone(station.tz);
 let cities: CityIndex | null = null;
 /** The last search's cities, which a pick refers to by index. */
 let cityResults: readonly City[] = [];
+/** US ZIP codes (DEC-077): fetched once, whole, when a digit is first typed. */
+let zips: ZipState = "loading";
+let zipsAsked = false;
+function wantZips(): void {
+  if (zipsAsked) return;
+  zipsAsked = true;
+  zips = "loading";
+  void loadZips().then((list) => {
+    zips = list ?? "failed";
+    shell.searchAgain();
+    // A lost connection is worth another try at the next digit.
+    if (list === null) zipsAsked = false;
+  });
+}
 /** What the station is called: a picked city's own name, or the nearest city's. */
 let stationName: string | undefined;
 function nameStation(): void {
@@ -285,6 +300,15 @@ const shell = bind(document, {
     moveStation(next);
   },
   searchCities: (query: string) => {
+    const typed = zipTyped(query);
+    if (typed !== null) {
+      wantZips();
+      const answer = answerZip(typed, zips);
+      cityResults = "city" in answer ? [answer.city] : [];
+      if ("note" in answer) return answer.note;
+      const { name, region, tz } = answer.city;
+      return [{ id: 0, name, detail: `${region} ${answer.zip} · ${zoneShortName(Date.now(), tz)}` }];
+    }
     if (cities === null) return null;
     cityResults = cities.search(query, 6);
     const now = Date.now();

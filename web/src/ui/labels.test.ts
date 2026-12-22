@@ -171,35 +171,40 @@ describe("SUN", () => {
           const own = discGap(name, s.x, s.y, s.r), other = discGap(name, m.x, m.y, m.r);
           const at = `${w}px, sun ${sun}, moon ${moon}, midnight up ${midnight}: ${own.toFixed(1)} px from the Sun, ${other.toFixed(1)} from the Moon`;
           if (own >= other || own < 0) expect.fail(at);
-          // Outside the rim stands the pointer, at any hour once the clock is moved.
-          if (reach(name) > R * FACE.dialOuter + 1e-6) expect.fail(`${at}: past the rim`);
+          // The long ticks overshoot the inner rule; the word stays inside them.
+          if (reach(name) > R * (FACE.dialInner - 0.012)) expect.fail(`${at}: on the band`);
         }
       }
     }
   }, 60_000);
 
-  it("is left off only near new moon, by a six or a twelve, on a dial under 320px, and rarely", () => {
-    const missing = (px: number): number => {
+  it("is left off only when the Moon crowds it, and less often the larger the dial", () => {
+    const missing = (px: number, hoursApart: number): number => {
       const R = (px * 0.5 * FACE.dialOuter) / FACE.reteOuter;
       let n = 0;
       for (const midnight of TURNS) for (let sun = 0; sun < 24; sun += 0.25) for (let moon = 0; moon < 24; moon += 0.25) {
         if (placeSun(R, 1, sun, moon, midnight) !== null) continue;
         n++;
         const apart = Math.abs(((moon - sun + 36) % 24) - 12);
-        if (apart > 5) expect.fail(`${px}px: SUN left off with the Moon ${apart} h away, sun ${sun}`);
+        if (apart >= hoursApart) expect.fail(`${px}px: SUN left off with the Moon ${apart} h away, sun ${sun}`);
       }
       return n / (2 * 96 * 96);
     };
-    expect(missing(NAMES_FIT_PX)).toBeLessThan(0.01);
-    expect(missing(288)).toBeLessThan(0.002);
-    for (const px of [320, 358]) expect(missing(px)).toBe(0);
+    expect(missing(288, 4)).toBeLessThan(0.12);
+    expect(missing(358, 2)).toBeLessThan(0.06);
+    expect(missing(588, 1)).toBeLessThan(0.01);
   }, 60_000);
+
+  it("does not lie across the band near new moon on a 390px phone (Sol, PR #80)", () => {
+    expect(placeSun(FACES[1] as number, 1, 5, 4.5, false)).toBeNull();
+  });
 
   it("stays by the sun: within 60 CSS px on a 390px phone, and usually much nearer", () => {
     const R = FACES[1] as number;
     const gaps: number[] = [];
     for (const midnight of TURNS) for (const sun of HOURS) for (let k = 0; k < 24; k++) {
-      const w = placed(placeSun(R, 1, sun, (sun + k) % 24, midnight));
+      const w = placeSun(R, 1, sun, (sun + k) % 24, midnight);
+      if (w === null) continue;
       const a = ((sun / 24) * 2 + 0.5 + (midnight ? 1 : 0)) * Math.PI;
       gaps.push(Math.hypot(w.x - Math.cos(a) * R * 0.93, w.y - Math.sin(a) * R * 0.93));
     }

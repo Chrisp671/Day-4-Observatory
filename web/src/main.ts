@@ -423,7 +423,7 @@ function paint(s: Scene): void {
   drawEarth(ctx, R, dpr, s.earth, dialRotation);
   ctx.rotate(dialRotation);
   drawRete(ctx, R, dpr, s.rete);
-  drawMoon(ctx, R, dpr, s.moon, dialRotation);
+  drawMoon(ctx, R, dpr, s.moon, dialRotation, s.sun.hours);
   drawSun(ctx, R, dpr, s.sun, s.moon, dialRotation);
   drawFiducial(ctx, R, dpr, s.marks, s.band, dialRotation);
 }

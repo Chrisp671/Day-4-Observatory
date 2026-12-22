@@ -64,6 +64,19 @@ for (const engine of [chromium, webkit]) {
       assert.match(await el("#ks-place-help").innerText(), /No city found/);
       await make.click();
       assert.match(await el("#ks-place-error").innerText(), /choose a place/);
+      // A ZIP code typed before the list is in is answered when it arrives (DEC-077).
+      if (width === 390) {
+        let arrive;
+        await page.route("**/zips.txt", (r) => new Promise((go) => { arrive = () => r.continue().then(go); }));
+        await el("#ks-place").fill("761");
+        assert.match(await el("#ks-place-help").innerText(), /Keep typing/);
+        await el("#ks-place").fill("76133");
+        assert.match(await el("#ks-place-help").innerText(), /Looking up/);
+        await arrive();
+        await page.locator(".ks-hits button", { hasText: "Fort Worth, Texas, US 76133" }).waitFor({ timeout: 8000 });
+        await el("#ks-place").fill("00000");
+        assert.match(await el("#ks-place-help").innerText(), /No US ZIP code 00000/);
+      }
       await el("#ks-place").fill("Fort Wor");
       await el(".ks-hits button").first().click();
       assert.equal(await el("#ks-place").inputValue(), "Fort Worth, Texas, US");

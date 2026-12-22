@@ -34,10 +34,10 @@ export function drawSun(
 
   // Annotation radial: the sun is the hand. It breaks for any word in its way.
   ctx.save();
-  if (moon && name) {
+  if (moon) {
     const moonWord = moonName(R, dpr, moon.hours, midnight, moon.orbit);
     ctx.rotate(-dialRotation);
-    sparing(ctx, R, dpr, [...allNumerals(R, dpr, midnight), name, ...(moonWord ? [moonWord] : [])]);
+    sparing(ctx, R, dpr, [...allNumerals(R, dpr, midnight), ...[name, moonWord].filter((w) => w != null)]);
     ctx.rotate(dialRotation);
   }
   const from = pointOnCircle(a, R * FACE.sunAnnotationInner);

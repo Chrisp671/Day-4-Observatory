@@ -13,7 +13,7 @@
  * is pure dial arithmetic and pinned by test (CHK-002).
  */
 import { hourToAngle, pointOnCircle, TAU } from "./clockface";
-import { labelFontPx, MOON_DISC, moonName, moonPath, sparing, writeWord } from "./labels";
+import { labelFontPx, MOON_DISC, moonName, moonPath, sparing, sunName, writeWord } from "./labels";
 import { THEME } from "./theme";
 import type { SceneMoon } from "../app/scene";
 
@@ -122,6 +122,7 @@ export function drawMoon(
   dpr: number,
   moon: SceneMoon,
   dialRotation = 0,
+  sunHours?: number,
 ): void {
   const orbitR = R * moonPath(R, dpr, moon.orbit);
   const discR = R * MOON_DISC;
@@ -130,7 +131,9 @@ export function drawMoon(
   if (moon.upArc !== null) {
     ctx.save();
     ctx.rotate(-dialRotation);
-    sparing(ctx, R, dpr, name ? [name] : []);
+    // It breaks for both names: on a narrow phone SUN reaches in as far as this.
+    const sun = sunHours === undefined ? null : sunName(R, dpr, sunHours, moon.hours, dialRotation !== 0, moon.orbit);
+    sparing(ctx, R, dpr, [name, sun].filter((w) => w !== null));
     ctx.rotate(dialRotation);
     ctx.strokeStyle = THEME.moonlight;
     ctx.globalAlpha = 0.28 + 0.17 * moon.night;

@@ -6,7 +6,6 @@
  */
 import { describe, expect, it } from "vitest";
 import { FACE } from "./clockface";
-import { pointerFor } from "./fiducial";
 import {
   allNumerals, crossStrokes, discGap, labelFontPx, LABEL_FLOOR_PX, moonPath, moonSpot,
   moonName as placeMoon, NAMES_FIT_PX, numeralWords, overlaps, reach, sunName as placeSun, sunSpot, touchesDisc, type Word,
@@ -18,7 +17,6 @@ const TURNS = [false, true];
 /** On these faces a name always has a place; losing one is a failure, not a null. */
 const placed = (w: Word | null): Word => { if (w === null) throw new Error("a name found no place"); return w; };
 const moonName = (...a: Parameters<typeof placeMoon>): Word => placed(placeMoon(...a));
-const sunName = (...a: Parameters<typeof placeSun>): Word => placed(placeSun(...a));
 const HOURS = Array.from({ length: 72 }, (_, i) => i / 3);
 
 const each = (check: (R: number, midnight: boolean) => void): void => {
@@ -131,7 +129,8 @@ describe("a face too small for names", () => {
   it("places both, clear of the Earth, at every hour from the smallest face that has them", () => {
     const R = face(NAMES_FIT_PX);
     for (const midnight of TURNS) for (let sun = 0; sun < 24; sun += 0.5) for (let moon = 0; moon < 24; moon += 0.5) {
-      const w = sunName(R, 1, sun, moon, midnight), s = sunSpot(R, sun, midnight);
+      const w = placeSun(R, 1, sun, moon, midnight), s = sunSpot(R, sun, midnight);
+      if (w === null) continue; // How often is counted below.
       const m = moonName(R, 1, moon, midnight);
       const own = discGap(w, s.x, s.y, s.r);
       if (touchesDisc(w, 0, 0, R * FACE.earth) || touchesDisc(m, 0, 0, R * FACE.earth) || overlaps(w, m) || own < 0 || own > R * 0.5) {
@@ -148,7 +147,8 @@ describe("SUN", () => {
       const numerals = allNumerals(R, 1, midnight);
       for (const sun of HOURS) for (let k = 0; k < 32; k++) {
         const moon = (sun + k * 0.75) % 24;
-        const w = sunName(R, 1, sun, moon, midnight);
+        const w = placeSun(R, 1, sun, moon, midnight);
+        if (w === null) continue;
         const m = moonSpot(R, 1, moon, midnight);
         const at = `R ${R.toFixed(0)}, sun ${sun}, moon ${moon}, midnight up ${midnight}`;
         const hit = touchesDisc(w, m.x, m.y, m.r) || reach(w) >= R * FACE.ringBase ||
@@ -166,28 +166,45 @@ describe("SUN", () => {
         const s = sunSpot(R, sun, midnight);
         for (let moon = 0; moon < 24; moon += 0.25) {
           const m = moonSpot(R, 1, moon, midnight);
-          const name = sunName(R, 1, sun, moon, midnight);
+          const name = placeSun(R, 1, sun, moon, midnight);
+          if (name === null) continue;
           const own = discGap(name, s.x, s.y, s.r), other = discGap(name, m.x, m.y, m.r);
           const at = `${w}px, sun ${sun}, moon ${moon}, midnight up ${midnight}: ${own.toFixed(1)} px from the Sun, ${other.toFixed(1)} from the Moon`;
           if (own >= other || own < 0) expect.fail(at);
-          // Past the rim stand the pointer and the small cross. Only by a six on
-          // the smallest phone does the word lean out, and clear of the pointer.
-          if (reach(name) > R * FACE.dialOuter + 1e-6) {
-            const p = pointerFor(R, 1, sun), a = p.angle + (midnight ? Math.PI : 0);
-            const tangent = Math.abs(name.y * Math.cos(a) - name.x * Math.sin(a));
-            const half = name.halfW * Math.abs(Math.sin(a)) + name.halfH * Math.abs(Math.cos(a));
-            if (Math.abs(((sun + 6) % 12) - 6) < 4 || tangent - half < p.half) expect.fail(`${at}: past the rim`);
-          }
+          // The long ticks overshoot the inner rule; the word stays inside them.
+          if (reach(name) > R * (FACE.dialInner - 0.012)) expect.fail(`${at}: on the band`);
         }
       }
     }
   }, 60_000);
 
+  it("is left off only when the Moon crowds it, and less often the larger the dial", () => {
+    const missing = (px: number, hoursApart: number): number => {
+      const R = (px * 0.5 * FACE.dialOuter) / FACE.reteOuter;
+      let n = 0;
+      for (const midnight of TURNS) for (let sun = 0; sun < 24; sun += 0.25) for (let moon = 0; moon < 24; moon += 0.25) {
+        if (placeSun(R, 1, sun, moon, midnight) !== null) continue;
+        n++;
+        const apart = Math.abs(((moon - sun + 36) % 24) - 12);
+        if (apart >= hoursApart) expect.fail(`${px}px: SUN left off with the Moon ${apart} h away, sun ${sun}`);
+      }
+      return n / (2 * 96 * 96);
+    };
+    expect(missing(288, 4)).toBeLessThan(0.12);
+    expect(missing(358, 2)).toBeLessThan(0.06);
+    expect(missing(588, 1)).toBeLessThan(0.01);
+  }, 60_000);
+
+  it("does not lie across the band near new moon on a 390px phone (Sol, PR #80)", () => {
+    expect(placeSun(FACES[1] as number, 1, 5, 4.5, false)).toBeNull();
+  });
+
   it("stays by the sun: within 60 CSS px on a 390px phone, and usually much nearer", () => {
     const R = FACES[1] as number;
     const gaps: number[] = [];
     for (const midnight of TURNS) for (const sun of HOURS) for (let k = 0; k < 24; k++) {
-      const w = sunName(R, 1, sun, (sun + k) % 24, midnight);
+      const w = placeSun(R, 1, sun, (sun + k) % 24, midnight);
+      if (w === null) continue;
       const a = ((sun / 24) * 2 + 0.5 + (midnight ? 1 : 0)) * Math.PI;
       gaps.push(Math.hypot(w.x - Math.cos(a) * R * 0.93, w.y - Math.sin(a) * R * 0.93));
     }

@@ -57,7 +57,8 @@ async function drive(engine, webFont) {
         const words = await page.evaluate(() => window.words);
         seen.add(JSON.stringify([words.SUN?.x, words.MOON?.x]));
         const at = `${engine.name()} ${width}px ${webFont ? "Cinzel" : "fallback"} ${time}`;
-        for (const name of NAMES) assert(words[name], `${at}: ${name} was not written`);
+        // By the new moon SUN may have no clear place; at the quarter and the full it must.
+        for (const name of NAMES) assert(words[name] || (name === "SUN" && time.startsWith("2027-01-08")), `${at}: ${name} was not written`);
         for (const [text, w] of Object.entries(words)) {
           assert(EM[text], `${at}: "${text}" is not a word the dial may carry (DEC-075)`);
           // One CSS px of grace: the boxes keep 2.5 clear between them.

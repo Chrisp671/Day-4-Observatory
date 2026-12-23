@@ -21,10 +21,11 @@
  * The darkness limits are a careful estimate for ordinary eyes and skies, not
  * a measurement of the viewer's own.
  */
+import { frame } from "../engine/frame";
 import { localSidereal, magnitude, moonLight, separationDeg, type Wanderer } from "../engine/nightsky";
 import { sunPlace } from "../engine/sunplace";
 import { altAz, CONSTELLATIONS, isDarkEnough } from "./constellations";
-import type { FindSky, SkyFigure, SkyMoment, SkyStar, SkyThing } from "./findit-contract";
+import type { FindSky, SkyFigure, SkyLight, SkyMoment, SkyStar, SkyThing } from "./findit-contract";
 import type { Station } from "./location";
 import { spot } from "./spots";
 import { PATTERNS, wordsFor } from "./stories";
@@ -434,7 +435,13 @@ export interface FindSkyWithFigures extends FindSky {
   figure(name: string, at: number, station: Station): SkyFigure | null;
   /** All that is up, daylight or not. `sun` still says where the Sun is. */
   behind(at: number, station: Station): SkyMoment;
+  /** Memoised to the minute, and like the rest it never throws. */
+  light(at: number, station: Station): SkyLight;
 }
+
+const MINUTE_MS = 60_000;
+/** For an instant the engine cannot answer: night, and a plain round Moon. */
+const PLAIN_LIGHT: SkyLight = { sun: { altitudeDeg: -90, azimuthDeg: 0 }, moon: { illuminatedFraction: 1, brightLimbRad: 0 } };
 
 /** `base` is the directory of brightsky.json, relative to the page. */
 export function findSky(base = "sky/"): FindSkyWithFigures {
@@ -450,6 +457,15 @@ export function findSky(base = "sky/"): FindSkyWithFigures {
       last = lasts[behind ? 1 : 0] = new Instant(start, station, sky, behind);
     }
     return last;
+  };
+  let lit: { readonly key: string; readonly light: SkyLight } | null = null;
+  const light = (at: number, { lat, lon }: Station): SkyLight => {
+    const start = Math.floor(at / MINUTE_MS) * MINUTE_MS, key = `${start}|${lat}|${lon}`;
+    if (lit?.key !== key) {
+      const { sun, moon } = frame(start, lat, lon);
+      lit = { key, light: { sun, moon } };
+    }
+    return lit.light;
   };
   // An instant or place outside what the engine can answer shows nothing.
   const safely = <T>(ask: () => T, otherwise: T): T => {
@@ -481,5 +497,6 @@ export function findSky(base = "sky/"): FindSkyWithFigures {
     behind: (at, station) => safely(() => instant(at, station, true).moment(), EMPTY),
     thing: (target, at, station) => safely(() => instant(at, station).thing(target), null),
     figure: (name, at, station) => safely(() => instant(at, station).figure(name), null),
+    light: (at, station) => safely(() => light(at, station), PLAIN_LIGHT),
   };
 }

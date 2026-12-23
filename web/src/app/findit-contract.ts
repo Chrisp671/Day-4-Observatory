@@ -121,6 +121,13 @@ export interface SkyMoment {
   readonly sun: SkyDirection | null;
 }
 
+/** What lights a picture of the sky: where the Sun stands, up or down, and the
+ * Moon's true shape. */
+export interface SkyLight {
+  readonly sun: SkyDirection;
+  readonly moon: { readonly illuminatedFraction: number; readonly brightLimbRad: number };
+}
+
 /** app/findsky.ts. `load` fetches the bright-star data once; `moment` is pure,
  * memoised to a few seconds, works before `load` resolves (no stars yet), and
  * never throws. `things` is easiest first, only what is up at least 8°. */

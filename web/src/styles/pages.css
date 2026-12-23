@@ -4,7 +4,7 @@ html[data-page] body{overflow:hidden!important;height:100dvh!important;min-heigh
 html[data-page] :is(body>header,body>main,body>footer,#firmament){display:none!important}
 #page{position:fixed;inset:0 0 calc(77px + env(safe-area-inset-bottom));overflow:hidden auto;overscroll-behavior:contain;color:#F3ECDA;
   background:linear-gradient(#0E2242,#071222 60%);font:600 20px/1.35 var(--serif);font-variant-numeric:lining-nums;
-  scrollbar-width:thin;scrollbar-color:#3A5475 transparent}
+  scrollbar-width:thin;scrollbar-color:#3A5474 transparent}
 #page[hidden]{display:none}
 #page ::selection{background:#F7DE93;color:#0A1526}
 .pg-in{max-width:620px;margin:0 auto;padding:max(22px,env(safe-area-inset-top)) 20px 36px}

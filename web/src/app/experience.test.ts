@@ -4,7 +4,8 @@
  * stylesheet that holds the size floors and a red with no blue in it. The
  * wiring is held by scripts/tonight.mjs.
  */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { keepNight, keptLines } from "./nights";
 import { civilInstant, useZone } from "../engine/civil";
 import { parseChart, type Chart } from "./charts";
 import { contrastRatio } from "../ui/contrast";
@@ -345,6 +346,19 @@ describe("what tomorrow offers, at the walk's end (DEC-083)", () => {
 });
 
 describe("the night that is kept", () => {
+  it("is called kept only when the device kept it", () => {
+    const held = new Map<string, string>();
+    const storage = { getItem: (k: string) => held.get(k) ?? null, setItem: (k: string, v: string) => { held.set(k, v); } };
+    vi.stubGlobal("localStorage", storage);
+    expect(keepNight(Date.UTC(2026, 11, 23, 3), ["Mars"])).toBe(true);
+    vi.stubGlobal("localStorage", { ...storage, setItem: () => { throw new Error("full"); } });
+    expect(keepNight(Date.UTC(2026, 11, 24, 3), ["Mars"])).toBe(false);
+    vi.stubGlobal("localStorage", undefined);
+    expect(keepNight(Date.UTC(2026, 11, 24, 3), ["Mars"])).toBe(false);
+    vi.unstubAllGlobals();
+    expect(keptLines(true, 2)[0]).toBe("This night is kept.");
+    expect(keptLines(false, 0).join(" ")).not.toMatch(/kept/);
+  });
   it("holds what the walk showed, each once, whatever the plan says since", () => {
     let names: readonly string[] = [];
     for (const step of walk(plan("dark", [stop("Mars"), stop("The Moon")]))) names = walkedNames(names, step);

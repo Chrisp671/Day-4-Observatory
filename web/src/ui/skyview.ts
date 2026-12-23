@@ -279,10 +279,9 @@ const starLight = (mag: number): number => clamp(1.1 - 0.12 * mag, 0.45, 1);
  * the Moon is a soft light with no edge, since a round disc would be a claim.
  */
 export function paintSky(
-  ctx: CanvasRenderingContext2D, picture: SkyPicture, dpr: number, nowMs: number, reducedMotion: boolean,
+  ctx: CanvasRenderingContext2D, picture: SkyPicture, dpr: number, nowMs: number, reducedMotion: boolean, mem: SkyMemory,
   moonLook?: { readonly illuminatedFraction: number; readonly brightLimbRad: number },
   room: Room = OPEN,
-  mem: SkyMemory = newSkyMemory(),
 ): void {
   const { view, lens, moment, target, overCamera } = picture;
   const { width: w, height: h } = lens;

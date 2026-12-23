@@ -7,6 +7,7 @@ import { nightAround, riseWithinDay, setWithinDay, type Wanderer } from "../engi
 import { aimAtWanderer } from "../engine/telescope";
 import { frame } from "../engine/frame";
 import { PLANET_PHOTOS } from "../ui/photos";
+import { THEME, WINDOW } from "../ui/theme";
 import { fmt12, unbroken } from "./clock12";
 import { DARK_ENOUGH_ALTITUDE_DEG } from "./constellations";
 import { drawMoon } from "./experience";
@@ -56,12 +57,15 @@ export function planetLines(sky: SkyTime, { lat, lon }: Station): readonly Plane
       const set = setWithinDay(name, sky.viewAt, lat, lon);
       return { name, state: "up", words: `${whereLine(now)}. ${set === null || set >= end ? "Up all night." : `Goes down at ${fmt12(set)}.`}` };
     }
-    // Half an hour to climb clear of the roofs.
-    const rise = riseWithinDay(name, sky.viewAt, lat, lon);
-    const clear = rise === null ? Infinity : rise + 40 * MINUTE;
+    // When it climbs clear of the roofs, whether it has risen already or not.
+    let clear = sky.viewAt;
+    let then = now;
+    while (clear < end && then.altitudeDeg < UP_DEG) then = aimAtWanderer(name, clear += 10 * MINUTE, lat, lon);
     if (clear < end) {
-      const then = aimAtWanderer(name, clear, lat, lon);
-      return { name, state: "later", words: `Comes up in the ${windWord(then.azimuthDeg)} at ${fmt12(rise!)}.` };
+      const wind = windWord(then.azimuthDeg);
+      const rise = now.altitudeDeg > 0 ? null : riseWithinDay(name, sky.viewAt, lat, lon);
+      return { name, state: "later", words: rise === null || rise > clear
+        ? `Still low. Look ${wind} from about ${fmt12(clear)}.` : `Comes up in the ${wind} at ${fmt12(rise)}.` };
     }
     return { name, state: "away", words: "Not up in the dark tonight." };
   });
@@ -85,12 +89,12 @@ function drawFigure(canvas: HTMLCanvasElement, f: SkyFigure, dpr: number): void 
     const [x, y] = put(d);
     return [n / 2 + (x - (x0 + x1) / 2) * k, n / 2 + (y - (y0 + y1) / 2) * k];
   };
-  ctx.strokeStyle = "#F7DE93";
+  ctx.strokeStyle = WINDOW.chosen;
   ctx.lineWidth = 1.6 * dpr;
   ctx.beginPath();
   for (const l of f.lines) l.forEach((d, i) => (i === 0 ? ctx.moveTo(...at(d)) : ctx.lineTo(...at(d))));
   ctx.stroke();
-  ctx.fillStyle = "#FBFAFF";
+  ctx.fillStyle = WINDOW.star;
   for (const d of all) { ctx.beginPath(); ctx.arc(...at(d), 2.5 * dpr, 0, 7); ctx.fill(); }
 }
 
@@ -171,7 +175,7 @@ export function mountPages(doc: Document, host: PagesHost): Pages {
       if (p.name === "Moon") {
         const c = square(), ctx = c.getContext("2d");
         const phase = frame(t.viewAt, s.lat, s.lon).moon;
-        if (ctx !== null) drawMoon(ctx, c.width / 2, c.width / 2, c.width * 0.42, "#F2EDE0", phase);
+        if (ctx !== null) drawMoon(ctx, c.width / 2, c.width / 2, c.width * 0.42, THEME.moonlight, phase);
         pic = c;
       } else {
         const photo = PLANET_PHOTOS.get(p.name)!, img = make("img", "pg-pic");

@@ -589,7 +589,7 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "w
         await shot(page, `${name}-look-away`);
         assert.doesNotMatch(await words(page), /Move slowly|The Moon/, `${name}: a shape in the middle, and no name`);
         // The smallest glass may have room only for the large word.
-        if (size[0] > 320) assert((await names(page)).length >= 1, `${name}: a sky with no names`);
+        if (size[0] > 320) await page.waitForFunction(() => Object.keys(window.__drawn()?.names ?? {}).length >= 1, null, { timeout: 5000 }).catch(() => assert.fail(`${name}: a sky with no names`));
         await tap(page, "#fi-main");
         assert.match(await text(page, "#fi-title"), /What would you like to find/);
         assert(await page.evaluate(() => window.__tracks.every((t) => t.readyState === "ended")), "the camera runs behind the list");

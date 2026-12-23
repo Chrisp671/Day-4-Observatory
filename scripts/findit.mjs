@@ -688,6 +688,24 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "w
       await unsure.locator("#findit.cam").waitFor();
       await done(unsure);
 
+      { // "Less motion" shows each name at once; turned off again, no older name comes back.
+        const page = await looking({}, MOON);
+        await until(page, ".fi-words", /^The Moon$/);
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await pose(page, [300, 38], 3500);
+        assert.doesNotMatch(await words(page), /The Moon/, "with less motion the name stayed behind");
+        await page.evaluate(() => {
+          const at = document.querySelector(".fi-words");
+          window.__said = [];
+          new MutationObserver(() => window.__said.push(at.textContent)).observe(at, { childList: true, characterData: true, subtree: true });
+        });
+        await page.emulateMedia({ reducedMotion: "no-preference" });
+        await wait(page, 1500);
+        const said = await page.evaluate(() => window.__said);
+        assert(!said.includes("The Moon"), `an older name came back: ${said.join(" / ")}`);
+        await done(page);
+      }
+
       for (const cam of ["denied", "missing"]) {
         const page = await visit({ cam, front: true });
         await tap(page, "#home-camera");

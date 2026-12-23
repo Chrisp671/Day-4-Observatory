@@ -163,6 +163,42 @@ try {
       assert.deepEqual(asked, [], "typing a place told somebody else what alphabet it was in");
       await p.context().close();
     })(),
+    ...SIZES.map(async (size) => { // the instrument keeps its tabs, and a tried place never guides a phone
+      const p = await visit(browser, size, NIGHT);
+      const here = () => p.locator("#bar [aria-current=page]").getAttribute("data-go");
+      await go(p, "day4");
+      for (const [tab, place] of [["constellations", "stars"], ["planets", "planets"], ["day4", "day4"]]) {
+        await p.locator(`#tab-${tab}`).tap();
+        assert.equal(await p.locator(`#tab-${tab}`).getAttribute("aria-selected"), "true");
+        assert.equal(await here(), place, "the bar and the tabs disagree");
+      }
+      const wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      assert(wide <= 0, `the instrument runs ${wide}px off the side`);
+      const before = await text(p, "#station");
+      const tryPlace = async () => {
+        await p.evaluate(() => document.querySelector("#earth-open").click());
+        await p.locator("#earth-lat").press("End");
+        await p.locator("#earth-preview").tap();
+        assert.notEqual(await text(p, "#station"), before);
+      };
+      await tryPlace();
+      await p.evaluate(() => document.querySelector("#findit-open").click());
+      assert.equal(await p.locator("dialog[open]").count(), 0, "a phone was guided for a place only tried on the map");
+      assert.match(await text(p, "#preview-context"), /Keep it or revert first/);
+      assert.equal(await p.evaluate(() => document.activeElement.id), "preview-revert");
+      await p.locator("#preview-revert").tap();
+      assert.equal(await text(p, "#station"), before);
+      await p.evaluate(() => document.querySelector("#findit-open").click());
+      assert.equal(await p.locator("dialog[open]").count(), 1);
+      await p.keyboard.press("Escape");
+      await tryPlace(); // leaving the instrument lets the tried place go
+      await go(p, "home");
+      assert.equal(await text(p, "#home-place-name"), "Fort Worth");
+      await go(p, "day4");
+      assert.equal(await text(p, "#station"), before);
+      assert(await p.locator("#preview-banner").isHidden());
+      await p.context().close();
+    }),
     (async () => { // the picture a shared link shows
       const html = await (await fetch(url)).text();
       assert.match(html, /property="og:image" content="https:\/\/[^"]+\/share\.jpg"/);

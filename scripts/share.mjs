@@ -1,7 +1,7 @@
 // DEC-064. Exercise both real clipboard API shape and a denied clipboard.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { onClock, showTabs } from "./instrument.mjs";
+import { onClock } from "./instrument.mjs";
 const { chromium, webkit } = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
 const url = new URL(process.argv[2] ?? "http://127.0.0.1:4173/");
 assert(url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname));
@@ -76,7 +76,7 @@ for (const engine of [chromium, webkit]) {
       await page.evaluate(() => localStorage.setItem("day4-observatory.station", '{"lat":40,"lon":-74}'));
       const settings = () => page.evaluate(() => ({ ...localStorage }));
       const remembered = await settings();
-      await page.goto(area); await showTabs(page);
+      await page.goto(area);
       await el("#shared-banner").waitFor({ state: "visible" });
       assert.equal(new URL(page.url()).hash, "");
       assert.equal(await el("#freeze").getAttribute("aria-pressed"), "true");

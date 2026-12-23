@@ -1,3 +1,5 @@
+import { frame } from "../engine/frame";
+import { findSky } from "./findsky";
 import { describe, expect, it } from "vitest";
 import type { SkyThing } from "./findit-contract";
 import { firstSentence, offers, placeWords, turnTo, whenWords } from "./home";
@@ -33,4 +35,23 @@ it("turns the shorter way round", () => {
   expect(turnTo(350, 10)).toBe(370);
   expect(turnTo(10, 350)).toBe(-10);
   expect(turnTo(730, 0)).toBe(720);
+});
+
+const DALLAS = { lat: 32.78, lon: -96.8 };
+const LONDON = { lat: 51.51, lon: -0.13 };
+it("lights a picture with the page's own Sun and Moon, and never throws", () => {
+  const s = findSky(), at = Date.UTC(2026, 11, 23, 3, 30, 20);
+  const f = frame(Math.floor(at / 60_000) * 60_000, DALLAS.lat, DALLAS.lon);
+  const light = s.light(at, DALLAS);
+  expect(light.sun).toEqual(f.sun);
+  expect(light.moon).toEqual(f.moon);
+  expect(s.light(at + 10_000, DALLAS)).toBe(light);
+  expect(s.light(at, LONDON).sun).not.toEqual(light.sun);
+  expect(s.light(NaN, DALLAS).sun.altitudeDeg).toBe(-90);
+});
+
+it("keeps the new screens away from the engine (AGENTS.md: views never call an astronomy API)", () => {
+  const views = import.meta.glob(["./home.ts", "./pages.ts", "./findit.ts", "./scope.ts"], { eager: true, query: "?raw", import: "default" }) as Record<string, string>;
+  expect(Object.keys(views)).toHaveLength(4);
+  for (const [name, text] of Object.entries(views)) expect(text, name).not.toMatch(/from "\.\.\/engine\//);
 });

@@ -115,6 +115,10 @@ function standIns({ station, sensor, cam }) {
       if (window.__flat-- > 0) e.beta = 0;
       Object.assign(e, { webkitCompassHeading: told, webkitCompassAccuracy: window.__accuracy });
     }
+    // The longest silence between two readings: past a second, a line-up is rightly let go.
+    const now = performance.now();
+    window.__silence = Math.max(window.__silence ?? 0, now - (window.__told ?? now));
+    window.__told = now;
     window.dispatchEvent(e);
   }, 33);
 
@@ -559,7 +563,7 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "w
     if (process.argv[4] === "late") { await late(); continue; }
 
     // ————— 9. the truth —————
-    for (const kind of ["fair", "look", "find"].includes(process.argv[4]) ? [] : ["iphone", "android", "android-sideways"]) {
+    for (const kind of ["fair", "look", "find", "line"].includes(process.argv[4]) ? [] : ["iphone", "android", "android-sideways"]) {
       const sideways = kind === "android-sideways";
       const page = await visit({ at: DAWN, size: sideways ? [844, 390] : [390, 844], sensor: kind === "iphone" ? "granted" : "plain" });
       await page.evaluate(watchCanvas, sideways ? 90 : 0);
@@ -568,7 +572,7 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "w
       await done(page);
     }
     // ————— 12. look around: the camera, and a name for everything in it —————
-    if (!["fair", "find"].includes(process.argv[4])) {
+    if (!["fair", "find", "line"].includes(process.argv[4])) {
       const names = (page) => page.evaluate(() => Object.keys(window.__drawn()?.names ?? {}));
       const looking = async (options, at) => {
         const page = await visit({ ...options, front: true });
@@ -704,7 +708,7 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "w
 
     if (process.argv[4] !== "fair") {
     // ————— 1. the way there —————
-    for (const size of SIZES) {
+    for (const size of process.argv[4] === "line" ? [] : SIZES) { // "line" starts at the line-up
       const name = size.join("x");
       const page = await open({ size });
       assert.equal(await text(page, "#fi-title"), "What would you like to find?");
@@ -803,8 +807,18 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "w
       await fits(page, `${name} lined up`);
       await shot(page, `${name}-7-lined`);
       // The correction carries: from here the phone turned 60 degrees right.
-      await pose(page, [80, 52], 900);
-      assert.equal(await words(page), "Turn left");
+      const said = await page.evaluate(async () => {
+        const at = document.querySelector(".fi-words"), all = [];
+        const o = new MutationObserver(() => all.push(at.textContent));
+        o.observe(at, { childList: true, characterData: true, subtree: true });
+        window.__pose = [80, 52];
+        await new Promise((r) => setTimeout(r, 1500));
+        o.disconnect();
+        return all;
+      });
+      assert(!said.some((w) => /right/.test(w)), `leaving it to the right, the way back was called: ${said.join(" / ")}`);
+      const after = await words(page), silence = await page.evaluate(() => Math.round(window.__silence));
+      assert.equal(after, "Turn left", `it says "${after}"; the notice: "${await page.locator(".fi-notice p").textContent()}"; the sensor's longest silence: ${silence} ms (over 1000, the machine stalled)`);
       // A sensor gap breaks it. It says so, and never shows it as good.
       await page.evaluate(() => { window.__pose = null; });
       await wait(page, 1300);
@@ -1060,7 +1074,7 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "w
 
     }
 
-    if (process.argv[4] === "find") continue;
+    if (["find", "line"].includes(process.argv[4])) continue;
     // ————— 10. the glass, shared fairly —————
     const glass = (page) => page.evaluate(() => {
       const box = (e) => { const r = e.getBoundingClientRect(); return { s: e.textContent.trim().slice(0, 30), x0: r.left, y0: r.top, x1: r.right, y1: r.bottom }; };

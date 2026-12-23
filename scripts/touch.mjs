@@ -91,7 +91,7 @@ const UNITS = ["second", "minute", "hour", "day", "phase", "month", "year"];
  *  by class, and there must be at least one. */
 const TABS = ["tab-day4", "tab-constellations", "tab-planets"];
 /** The bar at the foot (DEC-080), by the names it speaks. */
-const BAR = ["Tonight", "Clock", "Stars", "Planets", "More"];
+const BAR = ["Tonight", "Telescope", "Stars", "Planets", "More"];
 const COMMON = [...TABS, ...BAR, "guide-toggle", "Share this view", "share-area", "share-copy"];
 const EXPECTED = [
   ...COMMON,

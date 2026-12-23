@@ -168,6 +168,8 @@ try {
     })(),
     ...SIZES.map(async (size) => { // Telescope is in the bar, over whatever was open, and gives it back
       const p = await visit(browser, size, NIGHT);
+      // As it stands before the web font comes: the words must fit in either.
+      await p.addStyleTag({ content: "#bar button{font-family:Georgia,serif}" });
       assert.equal((await p.locator("#bar button").allInnerTexts()).map((w) => w.trim()).join(" "), "Tonight Telescope Stars Planets More");
       const tight = await p.evaluate(() => {
         const at = [...document.querySelectorAll("#bar button")].map((b) => {
@@ -176,9 +178,10 @@ try {
           const word = r.getBoundingClientRect(), own = b.getBoundingClientRect();
           return { word: b.textContent.trim(), left: word.left, right: word.right, in: word.left >= own.left - 0.5 && word.right <= own.right + 0.5 && own.right <= innerWidth + 0.5, height: own.height };
         });
-        return at.filter((b, i) => !b.in || b.height < 46 || (i > 0 && b.left - at[i - 1].right < 5)).map((b) => b.word);
+        return at.filter((b, i) => !b.in || b.height < 46 || (i > 0 && b.left - at[i - 1].right < 5)).map((b) => JSON.stringify({ ...b, fonts: document.fonts.status, wide: innerWidth }));
       });
       assert.deepEqual(tight, [], "words in the bar run together or off it");
+      await p.evaluate(() => [...document.querySelectorAll("style")].at(-1).remove());
       const here = () => p.locator("#bar [aria-current=page]").getAttribute("data-go");
       for (const from of ["home", "stars", "more"]) {
         await go(p, from);

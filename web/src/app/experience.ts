@@ -4,23 +4,27 @@
  * the phone.
  *
  * This file knows elements and the order of the walk. It knows no astronomy
- * (every sky string arrives final from app/tonight.ts) and no sensors (they
- * live behind app/pointing.ts). The top half is pure and tested beside this
- * file; the bottom half is thin DOM, driven by scripts/tonight.mjs.
+ * (every sky string arrives final from app/tonight.ts) and no sensors: "Help
+ * me find it" opens Find it (DEC-074) and waits for it to come back. The top
+ * half is pure and tested beside this file; the bottom half is thin DOM,
+ * driven by scripts/tonight.mjs.
  *
  * Nothing here is stored or sent. The pictures are drawings and say so.
  */
 import "../styles/experience.css";
 import { chartProjection, starRadius } from "../ui/chart";
+import { civil, civilInstant } from "../engine/civil";
 import { litPath } from "../ui/moon";
 import { PLANET_COLORS, THEME, WALK_NIGHT, WALK_RED } from "../ui/theme";
 import { chartLoader, type Chart, type ChartStar } from "./charts";
 import { fmt12 } from "./clock12";
-import { guide, startFinder } from "./pointing";
+import type { FindIt } from "./findit-contract";
+import { invite } from "./invite";
 import type { Station } from "./location";
-import { locate, stopAgain, tonightPlan } from "./tonight";
+import { countWords, keepNight, listWords, loadNights } from "./nights";
+import { locate, stopAgain, tonightPlan, whereWords } from "./tonight";
 import type {
-  FinderState, Guidance, Heading, MountExperience, SkyDirection, SkyTarget, TonightPlan, TonightStop,
+  ExperienceHost, Screen, SkyDirection, SkyTarget, TonightPlan, TonightStop,
 } from "./tonight-contract";
 import { VERSES, VERSE_VERSION, type Verse } from "./verse";
 
@@ -103,11 +107,11 @@ export function carryOn(old: readonly Step[], at: number, plan: TonightPlan, mov
   };
 }
 
-/** Why the finder is not on offer, or "" when it is. It points at the sky as
+/** Why Find it is not on offer, or "" when it is. It points at the sky as
  * it is now, so it needs the present and the dark, and a place to stand. */
 export function finderBar(plan: TonightPlan, live: boolean, known = true): string {
   if (!known) return "Set your location first, and your phone can help you find it.";
-  if (!live) return "The phone finder works when the page is showing the time right now.";
+  if (!live) return "Your phone can help you find it when the page is showing the time right now.";
   if (plan.state !== "dark") return "Once it is dark, your phone can help you find it.";
   return "";
 }
@@ -135,6 +139,14 @@ export function closingWords(plan: TonightPlan, live: boolean): { readonly title
   if (!live) return { title: "When that night comes, put the phone down and look up.", line };
   if (plan.state === "waiting") return { title: "When it is dark, put the phone down and look up.", line };
   return { title: "Now put the phone down and look up.", line };
+}
+
+/** The night after this one, in a line; "" when it promises nothing. */
+export function tomorrowWords(at: number, station: Station): string {
+  // Noon to noon: whatever hour it is now, the next evening is the one meant.
+  const c = civil(at - 12 * 3_600_000);
+  const next = tonightPlan(civilInstant(c.year, c.month, c.day + 1, 13), station);
+  return next.state === "waiting" && next.headline.startsWith("After dark") ? next.headline.replace("After dark", "Tomorrow, after dark") : "";
 }
 
 /** "Lift up your eyes on high and see": the verse the walk always ends on. */
@@ -173,77 +185,11 @@ export function spoken(step: Step, plan: TonightPlan, live: boolean, place: stri
         return [step.stop.title, step.stop.story, ...verseAloud(step.stop.verse)];
       case "closing": {
         const c = closingWords(plan, live);
-        return [c.title, c.line, ...verseAloud(CLOSING_VERSE)];
+        return [c.title, live && plan.state === "dark" ? "Take someone with you." : "", c.line, ...verseAloud(CLOSING_VERSE)];
       }
     }
   })();
   return all.flatMap((s) => s.split(/(?<=[.!?])\s+/)).filter((s) => s !== "");
-}
-
-/* ————— the finder's words ————— */
-
-/** Clockwise degrees from straight up for an arrow that says which way to move
- * the phone: right is 90, down is 180. */
-export function arrowDeg(g: Pick<Guidance, "turnDeg" | "raiseDeg">): number {
-  return (Math.atan2(g.turnDeg, g.raiseDeg) * 180) / Math.PI;
-}
-
-/** The angle equal to `next` that is nearest `prev`, so an arrow crossing
- * straight down turns a little instead of spinning all the way round. */
-export function nearestTurn(prev: number, next: number): number {
-  return prev + ((((next - prev) % 360) + 540) % 360) - 180;
-}
-
-/** Lets a value change only once the new one has held for `holdMs`, and never
- * sooner than `gapMs` after the last change. Hands shake; words should not. */
-export function steady<T>(key: (v: T) => string, holdMs: number, gapMs = 0): (now: number, v: T) => T {
-  let shown: { v: T; at: number } | null = null;
-  let rival = "";
-  let rivalAt = 0;
-  return (now, v) => {
-    const k = key(v);
-    if (shown === null) {
-      shown = { v, at: now };
-    } else if (k === key(shown.v)) {
-      shown.v = v;
-      rival = "";
-    } else {
-      if (k !== rival) {
-        rival = k;
-        rivalAt = now;
-      }
-      if (now - rivalAt >= holdMs && now - shown.at >= gapMs) {
-        shown = { v, at: now };
-        rival = "";
-      }
-    }
-    return shown.v;
-  };
-}
-
-/** What to say while the compass is not guiding; null once it is. */
-export function finderTrouble(state: FinderState): { readonly title: string; readonly line: string } | null {
-  switch (state) {
-    case "running":
-      return null;
-    case "starting":
-      return { title: "Starting the finder", line: "If your phone asks to use motion, choose Allow. Hold it flat for a moment, then raise it to the sky." };
-    case "denied":
-      return { title: "Motion was not allowed", line: "That is all right. These words will get you there." };
-    case "unsupported":
-      return { title: "No compass here", line: "This device or browser has no compass we can use. These words will get you there." };
-    case "silent":
-      return { title: "The compass is quiet", line: "Hold the phone flat for a moment, then raise it. If nothing changes, these words will get you there." };
-  }
-}
-
-/** The honest line under the arrow. */
-export function compassLine(h: Pick<Heading, "accuracyDeg" | "trueNorth">): string {
-  const off = h.accuracyDeg !== null && h.accuracyDeg >= 10
-    ? `Your phone says its compass may be off by about ${Math.round(h.accuracyDeg)} degrees right now.`
-    : "Phone compasses can be off.";
-  const north = h.trueNorth ? "" : " This one may be using magnetic north, which is not quite true north.";
-  return `${off}${north} Search the sky all around where it points.`;
 }
 
 /* ————— the drawings ————— */
@@ -486,7 +432,8 @@ function drawNight(ctx: CanvasRenderingContext2D, w: number, h: number, red: boo
 
 /* ————— the screen ————— */
 
-export const mountExperience: MountExperience = (doc, host) => {
+/** `close` is for whoever needs the page itself, as "Set my location" does. */
+export const mountExperience = (doc: Document, host: ExperienceHost, findIt: FindIt): Screen & { close(): void } => {
   const win = doc.defaultView as Window & typeof globalThis;
   const charts = chartLoader();
 
@@ -549,10 +496,12 @@ export const mountExperience: MountExperience = (doc, host) => {
   let watch = 0;
   let red = false;
   let reading = false;
-  let stopFinder: (() => void) | null = null;
-  /** Hands the open finder its stop in fresh words. */
-  let refind: ((stop: TonightStop) => void) | null = null;
+  /** Find it lies over the walk, which waits as it was. */
+  let finding = false;
   let slot: HTMLElement | null = null;
+  /** "We saw it" was pressed on this walk. */
+  let kept = false;
+  let passed = "";
   let painting = 0;
   let starry = false;
   let pageTheme: string | null = null;
@@ -618,9 +567,8 @@ export const mountExperience: MountExperience = (doc, host) => {
     }
     reading = on;
     aloud.setAttribute("aria-pressed", String(on));
-    if (!on) synth?.cancel();
-    else if (stopFinder === null) sayStep();
-    else say([status.textContent ?? ""]);
+    if (on) sayStep();
+    else synth?.cancel();
   }
 
   /* — light — */
@@ -804,7 +752,7 @@ export const mountExperience: MountExperience = (doc, host) => {
         ...maybe("exp-until", s.stop.until),
         el("p", "exp-look", s.stop.lookFor),
         bar === ""
-          ? button("exp-help", "exp-quiet exp-help", "Help me find it", () => openFinder())
+          ? button("exp-help", "exp-quiet exp-help", "Help me find it", () => help())
           : el("p", "exp-note", bar),
       ], [back(), next()], inPlace);
     }
@@ -818,12 +766,34 @@ export const mountExperience: MountExperience = (doc, host) => {
       ], [back(), next()], inPlace);
     }
     const c = closingWords(plan, live);
-    return show("exp-closing", [heading("exp-headline", c.title), el("p", "exp-line", c.line), verseBlock(CLOSING_VERSE)], [back(), close()], inPlace);
+    const pass = (cls: string): HTMLElement => button("exp-invite", cls, "Invite someone to look", () => {
+      void invite(win).then((w) => { passed = w; if (dialog.open && step().kind === "closing") { draw(true); status.textContent = w; } });
+    });
+    if (kept) {
+      const names = plan.stops.map((x) => x.title.replace(/^The /, "the "));
+      return show("exp-closing exp-kept", [
+        heading("exp-headline", "This night is kept."),
+        ...maybe("exp-line", countWords(loadNights().length)),
+        el("p", "exp-note", `Tonight: ${listWords(names)}.`),
+        ...maybe("exp-note", tomorrowWords(host.at(), host.station())),
+        verseBlock(CLOSING_VERSE),
+        pass("exp-quiet exp-help"), ...maybe("exp-note", passed),
+      ], [close()], inPlace);
+    }
+    // Only what can be true tonight is offered: by day nobody has seen it yet.
+    if (live && plan.state === "dark") {
+      return show("exp-closing", [heading("exp-headline", c.title), el("p", "exp-line", "Take someone with you."), el("p", "exp-note", c.line), verseBlock(CLOSING_VERSE)],
+        [back(), button("exp-saw", "exp-go", "We saw it", () => {
+          keepNight(host.at(), plan.stops.map((x) => x.title.replace(/^The /, "the ")));
+          kept = true;
+          render();
+        })], inPlace);
+    }
+    return show("exp-closing", [heading("exp-headline", c.title), el("p", "exp-line", c.line), verseBlock(CLOSING_VERSE), pass("exp-quiet exp-help"), ...maybe("exp-note", passed)], [back(), close()], inPlace);
   }
 
-  /** Every arrival is the same: sensors off, draw, focus, then speak. */
+  /** Every arrival is the same: draw, focus, then speak. */
   function render(): void {
-    haltFinder();
     status.textContent = "";
     draw(false);
     if ((step().kind === "closing") !== starry) paint();
@@ -838,11 +808,10 @@ export const mountExperience: MountExperience = (doc, host) => {
     night.style.transform = `translateX(${-(at / Math.max(1, steps.length - 1)) * 22}%)`;
   }
 
-  function go(by: number): void {
+  function go(by: number, floorDeg = STILL_UP_DEG): void {
     why = "";
-    haltFinder();
     // The walk is brought up to date first, and the step is taken in that one.
-    if (!stale() || !replan().back) at = Math.max(0, Math.min(steps.length - 1, at + by));
+    if (!stale() || !replan(floorDeg).back) at = Math.max(0, Math.min(steps.length - 1, at + by));
     render();
   }
 
@@ -869,19 +838,11 @@ export const mountExperience: MountExperience = (doc, host) => {
   /** Nobody asked for this one, so it is quiet: words that are still true are
    * not touched, and focus, scroll and voice stay where they are. */
   function keepUp(): void {
-    if (!dialog.open || doc.visibilityState === "hidden" || !stale()) return;
-    const finding = refind;
-    // A hand may follow the arrow until the thing itself is down. By then the
-    // finder has said so, and what comes next is the viewer's to choose.
-    if (stage.dataset["finder"] === "down" && basis().where === made.where) return;
-    const { moved, back } = replan(finding === null ? STILL_UP_DEG : 0);
-    const s = step();
-    if (back || (finding !== null && finderBar(plan, host.live(), known()) !== "")) {
+    // Find it keeps up on its own; the walk catches up when it comes back.
+    if (!dialog.open || finding || doc.visibilityState === "hidden" || !stale()) return;
+    const { moved, back } = replan();
+    if (back) {
       render();
-      return;
-    }
-    if (finding !== null && s.kind === "find") {
-      finding(s.stop);
       return;
     }
     const changed = draw(true);
@@ -893,14 +854,8 @@ export const mountExperience: MountExperience = (doc, host) => {
     if (reading && synth?.speaking === true) sayStep();
   }
 
-  /* — the finder — */
-  function haltFinder(): void {
-    stopFinder?.();
-    stopFinder = null;
-    refind = null;
-  }
-
-  function openFinder(): void {
+  /* — Find it, and back — */
+  function help(): void {
     // The sky may have moved on while this screen stood open.
     const back = stale() && replan().back;
     const s = step();
@@ -908,133 +863,31 @@ export const mountExperience: MountExperience = (doc, host) => {
       render();
       return;
     }
-    let stop = s.stop;
-    haltFinder();
     synth?.cancel();
-    slot = null;
-    void paintGlow();
-    const NS = "http://www.w3.org/2000/svg";
-    const svg = doc.createElementNS(NS, "svg");
-    svg.setAttribute("viewBox", "-100 -100 200 200");
-    svg.setAttribute("aria-hidden", "true");
-    const shape = (tag: "circle" | "path", cls: string, name: string, value: string): SVGElement => {
-      const e = doc.createElementNS(NS, tag);
-      e.setAttribute("class", cls);
-      e.setAttribute(name, value);
-      return svg.appendChild(e);
-    };
-    shape("circle", "track", "r", "92");
-    const arrow = shape("path", "arrow", "d", "M0 -76 L52 -8 L20 -8 L20 70 L-20 70 L-20 -8 L-52 -8 Z");
-    shape("circle", "here", "r", "62");
-    shape("circle", "here dot", "r", "34");
-    const dial = el("div", "exp-arrow");
-    dial.append(svg);
-    // The status line speaks for these, on change only; the eye sees them live.
-    const words = el("p", "exp-turn");
-    words.setAttribute("aria-hidden", "true");
-    const hint = el("p", "exp-hint");
-    const where = el("p", "exp-where", stop.where);
-    const trust = el("p", "exp-note");
-    const title = heading("exp-finding", `Finding ${stop.title.replace(/^The /, "the ")}`);
-    const onward = button("exp-next", "exp-go", "Next", () => go(1));
-    show("exp-finder", [title, dial, words, hint, where, trust], [
-      button("exp-back", "exp-quiet", "Back", () => {
+    finding = true;
+    // Safari does not focus a tapped button, and focus must have a way back.
+    doc.getElementById("exp-help")?.focus({ preventScroll: true });
+    // Inside the tap: a phone gives its sensors to nothing later than that.
+    findIt.open({
+      target: s.stop.target,
+      red,
+      onDone: (result) => win.queueMicrotask(() => {
+        // Once Find it has gone, or this screen could not take the focus.
+        finding = false;
+        if (!dialog.open) return;
+        setRed(result.red);
+        // Whoever has just seen it hears its story, however low it stands.
+        if (result.found) return go(1, 0);
         if (stale()) replan();
         render();
         doc.getElementById("exp-help")?.focus({ preventScroll: true });
       }),
-      onward,
-    ]);
-    title.focus({ preventScroll: true });
-
-    let running = true;
-    let state: FinderState = "starting";
-    let held: Heading | null = null;
-    let target: SkyDirection = locate(stop.target, host.at(), host.station());
-    let angle = 0;
-    let frame = 0;
-    const seen = steady<Guidance>((g) => g.words, 250);
-    const heard = steady<string>((w) => w, 700, 2200);
-    const put = (e: HTMLElement, t: string): boolean => {
-      if (e.textContent === t) return false;
-      e.textContent = t;
-      return true;
-    };
-    const tell = (w: string): void => {
-      if (put(status, w)) say([w]);
-    };
-    const update = (): void => {
-      if (!running) return;
-      const down = target.altitudeDeg <= 0;
-      const trouble = down
-        ? { title: `${stop.title} has gone down`, line: "It is below the horizon now. Go on to the next one." }
-        : finderTrouble(state === "running" && held === null ? "starting" : state);
-      dial.hidden = trouble !== null;
-      put(onward, trouble === null ? "I see it" : "Next");
-      if (trouble !== null || held === null) {
-        dialog.classList.remove("near");
-        stage.dataset["finder"] = down ? "down" : state;
-        put(words, trouble?.title ?? "");
-        put(hint, trouble?.line ?? "");
-        put(trust, "");
-        tell(`${trouble?.title ?? ""}. ${trouble?.line ?? ""}`);
-        return;
-      }
-      const now = win.performance.now();
-      const raw = guide(held, target);
-      const g = seen(now, raw);
-      stage.dataset["finder"] = g.near ? "near" : "guiding";
-      dialog.classList.toggle("near", g.near);
-      if (!g.near) {
-        angle = nearestTurn(angle, arrowDeg(raw));
-        arrow.style.transform = `rotate(${angle.toFixed(1)}deg)`;
-      }
-      put(words, g.words);
-      put(hint, g.near
-        ? `Now look past the phone. ${stop.title} is in this part of the sky.`
-        : "Hold the phone up like a camera and follow the arrow.");
-      put(trust, compassLine(held));
-      tell(heard(now, g.words));
-      slide();
-    };
-    // The sky turns under a waiting hand: ask again where it stands.
-    const tick = win.setInterval(() => {
-      target = locate(stop.target, host.at(), host.station());
-      update();
-    }, 1000);
-    const release = startFinder(win, (h) => {
-      held = h;
-      if (running && frame === 0) {
-        frame = win.requestAnimationFrame(() => {
-          frame = 0;
-          update();
-        });
-      }
-    }, (s) => {
-      state = s;
-      update();
     });
-    refind = (fresh) => {
-      stop = fresh;
-      put(where, stop.where);
-      target = locate(stop.target, host.at(), host.station());
-      update();
-    };
-    stopFinder = () => {
-      running = false;
-      win.clearInterval(tick);
-      win.cancelAnimationFrame(frame);
-      dialog.classList.remove("near");
-      delete stage.dataset["finder"];
-      release();
-    };
-    update();
   }
 
   /* — coming and going — */
   function quiet(): void {
     win.clearInterval(watch);
-    haltFinder();
     setAloud(false);
     painting++;
     status.textContent = "";
@@ -1054,8 +907,7 @@ export const mountExperience: MountExperience = (doc, host) => {
   win.addEventListener("resize", paint);
   const hide = (): void => {
     if (!dialog.open) return;
-    // Sensors and voice stop with the page; the walk keeps its place.
-    if (stopFinder !== null) render();
+    // The voice stops with the page; the walk keeps its place.
     setAloud(false);
   };
   doc.addEventListener("visibilitychange", () => {
@@ -1070,6 +922,8 @@ export const mountExperience: MountExperience = (doc, host) => {
     plan = tonightPlan(host.at(), host.station());
     steps = walk(plan);
     at = 0;
+    kept = false;
+    passed = "";
     why = "";
     render();
     // Light: it compares a few values, and asks for a new plan only when one is due.
@@ -1089,6 +943,9 @@ export const mountExperience: MountExperience = (doc, host) => {
       }
       begin();
       paint();
+    },
+    close: () => {
+      if (dialog.open) leave();
     },
   };
 };

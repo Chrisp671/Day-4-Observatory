@@ -5,12 +5,12 @@
  * wiring is held by scripts/tonight.mjs.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { useZone } from "../engine/civil";
+import { civilInstant, useZone } from "../engine/civil";
 import { parseChart, type Chart } from "./charts";
 import { contrastRatio } from "../ui/contrast";
 import {
-  arrowDeg, basisOf, captionFor, carryOn, CLOSING_VERSE, closingWords, compassLine, deviceVoice, drawMoon, figureFor, finderBar, finderTrouble, nearestTurn, outOfDate, placeKnown, placeLine, RED_LIGHT, spoken,
-  steady, targetLight, walk, whenLine,
+  basisOf, captionFor, carryOn, CLOSING_VERSE, closingWords, deviceVoice, drawMoon, figureFor, finderBar, outOfDate, placeKnown, placeLine, RED_LIGHT, spoken,
+  targetLight, tomorrowWords, walk, whenLine,
 } from "./experience";
 import { THEME, WALK_NIGHT, WALK_RED } from "../ui/theme";
 import { PATTERNS } from "./stories";
@@ -154,53 +154,6 @@ describe("read aloud", () => {
       const p = plan("dark", [{ ...stop("Mars"), verse: v }]);
       expect(spoken(walk(p)[2]!, p, true, "", false).join(" ")).toContain(v.text);
     }
-  });
-});
-
-describe("the finder's arrow and words", () => {
-  it("points the way to move the phone: up, right, down, left", () => {
-    expect(arrowDeg({ turnDeg: 0, raiseDeg: 20 })).toBeCloseTo(0);
-    expect(arrowDeg({ turnDeg: 20, raiseDeg: 0 })).toBeCloseTo(90);
-    expect(Math.abs(arrowDeg({ turnDeg: 0, raiseDeg: -20 }))).toBeCloseTo(180);
-    expect(arrowDeg({ turnDeg: -20, raiseDeg: 0 })).toBeCloseTo(-90);
-  });
-  it("never spins the long way round", () => {
-    expect(nearestTurn(170, -170)).toBeCloseTo(190);
-    expect(nearestTurn(-170, 170)).toBeCloseTo(-190);
-    expect(nearestTurn(730, 0)).toBeCloseTo(720);
-    for (let a = -720; a <= 720; a += 37) {
-      for (let b = -180; b <= 180; b += 23) expect(Math.abs(nearestTurn(a, b) - a)).toBeLessThanOrEqual(180.0001);
-    }
-  });
-  it("holds a word still while a hand shakes across its edge", () => {
-    const s = steady<string>((v) => v, 700, 2200);
-    expect(s(0, "Turn right")).toBe("Turn right");
-    for (let t = 100; t < 6000; t += 100) expect(s(t, t % 200 === 0 ? "Turn right" : "Look here")).toBe("Turn right");
-    expect(s(6000, "Look here")).toBe("Turn right");
-    expect(s(6700, "Look here")).toBe("Look here");
-    expect(s(6800, "Turn left")).toBe("Look here");
-    expect(s(7600, "Turn left")).toBe("Look here"); // held long enough, but too soon to speak again
-    expect(s(8900, "Turn left")).toBe("Turn left");
-  });
-  it("names each way the compass can fail, and always gives the words back", () => {
-    expect(finderTrouble("running")).toBeNull();
-    const titles = (["starting", "denied", "unsupported", "silent"] as const).map((s) => finderTrouble(s)!.title);
-    expect(new Set(titles).size).toBe(4);
-    for (const s of ["denied", "unsupported", "silent"] as const) expect(finderTrouble(s)!.line).toMatch(/words will get you there/);
-  });
-  it("says to hold the phone flat first, which is where a compass can be believed", () => {
-    for (const s of ["starting", "silent"] as const) expect(finderTrouble(s)!.line).toMatch(/flat.*raise it/);
-  });
-  it("always says the compass can be off and to search the area", () => {
-    for (const accuracyDeg of [null, 3, 24.6]) {
-      for (const trueNorth of [true, false]) {
-        const line = compassLine({ accuracyDeg, trueNorth });
-        expect(line).toMatch(/off/);
-        expect(line).toMatch(/Search the sky all around/);
-        expect(line.includes("magnetic north")).toBe(!trueNorth);
-      }
-    }
-    expect(compassLine({ accuracyDeg: 24.6, trueNorth: true })).toContain("25 degrees");
   });
 });
 
@@ -365,5 +318,21 @@ describe("the voice (SEAM-004: a place is never sent)", () => {
     const [us, chosen] = [v("en-US", true), v("en_US", true, true)];
     expect(deviceVoice([v("en-AU", true, true), us])).toBe(us);
     expect(deviceVoice([us, chosen])).toBe(chosen);
+  });
+});
+
+describe("what tomorrow offers, at the walk's end (DEC-083)", () => {
+  const FORT_WORTH = { lat: 32.65, lon: -97.38, tz: "America/Chicago" };
+  const TROMSO = { lat: 69.65, lon: 18.96, tz: "Europe/Oslo" };
+  afterAll(() => { useZone(null); });
+  it("speaks of the next evening, also after midnight", () => {
+    useZone("America/Chicago");
+    const evening = tomorrowWords(civilInstant(2026, 11, 22, 21), FORT_WORTH);
+    expect(evening).toMatch(/^Tomorrow, after dark, look /);
+    expect(tomorrowWords(civilInstant(2026, 11, 23, 1), FORT_WORTH)).toBe(evening);
+  });
+  it("offers nothing where it does not get dark", () => {
+    useZone("Europe/Oslo");
+    expect(tomorrowWords(Date.UTC(2027, 5, 20, 20), TROMSO)).toBe("");
   });
 });

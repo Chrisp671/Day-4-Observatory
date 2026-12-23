@@ -21,7 +21,7 @@ import { fmt12 } from "./clock12";
 import type { FindIt } from "./findit-contract";
 import { invite } from "./invite";
 import type { Station } from "./location";
-import { countWords, keepNight, listWords, loadNights } from "./nights";
+import { keepNight, keptLines, listWords, loadNights } from "./nights";
 import { locate, stopAgain, tonightPlan, whereWords } from "./tonight";
 import type {
   ExperienceHost, Screen, SkyDirection, SkyTarget, TonightPlan, TonightStop,
@@ -511,6 +511,8 @@ export const mountExperience = (doc: Document, host: ExperienceHost, findIt: Fin
   let slot: HTMLElement | null = null;
   /** "We saw it" was pressed on this walk. */
   let kept = false;
+  /** And the device really saved it. */
+  let saved = false;
   let passed = "";
   let painting = 0;
   let starry = false;
@@ -540,7 +542,7 @@ export const mountExperience = (doc: Document, host: ExperienceHost, findIt: Fin
   let walked: readonly string[] = [];
   /** The last screen once the night is kept, shown and read aloud alike. */
   const keptWords = (): readonly [string, string, string, string] =>
-    ["This night is kept.", countWords(loadNights().length), `Tonight: ${listWords(walked)}.`, tomorrowWords(host.at(), host.station())];
+    [...keptLines(saved, loadNights().length), `Tonight: ${listWords(walked)}.`, tomorrowWords(host.at(), host.station())];
   const sayStep = (): void => say([...(why === "" ? [] : [why]),
     ...spoken(step(), plan, host.live(), host.placeName(), host.guessed(), kept ? keptWords() : [])]);
   function nameAloud(hasVoice: boolean): void {
@@ -799,7 +801,7 @@ export const mountExperience = (doc: Document, host: ExperienceHost, findIt: Fin
     if (live && plan.state === "dark") {
       return show("exp-closing", [heading("exp-headline", c.title), el("p", "exp-line", "Take someone with you."), el("p", "exp-note", c.line), verseBlock(CLOSING_VERSE)],
         [back(), button("exp-saw", "exp-go", "We saw it", () => {
-          keepNight(host.at(), walked);
+          saved = keepNight(host.at(), walked);
           kept = true;
           render();
         })], inPlace);

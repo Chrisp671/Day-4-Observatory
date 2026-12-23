@@ -13,7 +13,7 @@ import type { FindIt } from "./findit-contract";
 import type { Station } from "./location";
 import {
   alignStars, circlesLine, clockWords, firstLooks, numbersLine, poleFacts, skyTime, stepsFor, typedRows, whereLine,
-  type ScopeKind, type ScopeStep,
+  type ScopeKind, type ScopeStep, type SkyTime,
 } from "./telescope";
 import type { SkyTarget } from "./tonight-contract";
 
@@ -42,6 +42,16 @@ export function readAnswers(raw: string | null): Answers | null {
 
 const NS = "http://www.w3.org/2000/svg";
 const SUN_WORDS = "The Sun is up. Never point a telescope anywhere near it. One look can blind you for life.";
+
+type Pole = Pick<ReturnType<typeof poleFacts>, "north" | "tilt" | "star">;
+/** Nobody is sent to a star that is behind the roofs, or that no dark will show. */
+export const poleUsable = (p: Pole, state: SkyTime["state"]): boolean => p.tilt >= 10 && state !== "none";
+/** The last step of aiming the mount: the star, or what will do in its place. */
+export const poleStep = (p: Pole, state: SkyTime["state"]): string =>
+  state === "none" ? `It does not get dark here tonight, so ${p.star} will not show. The tilt scale and a compass will do.`
+    : !poleUsable(p, state) ? `The ${p.north ? "North" : "South"} Star is too low to use from here. The tilt scale and a compass will do.`
+      : p.north ? "Look along the mount and move its base, not the tube, until you see Polaris, the North Star."
+        : "Look through the polar scope and find Sigma Octantis. It is faint, so take your time.";
 
 export function mountScope(doc: Document, host: ScopeHost): Scope {
   const win = doc.defaultView as Window & typeof globalThis;
@@ -254,17 +264,15 @@ export function mountScope(doc: Document, host: ScopeHost): Scope {
       const p = poleFacts(sky.viewAt, s);
       const deg = inScope ? p.scopeDeg : p.eyeDeg;
       when();
-      const low = p.tilt < 10;
+      const usable = poleUsable(p, sky.state);
       const tilt = `${p.tilt.toFixed(1)}°`;
       out.push(list("fi-steps sc-steps", [
         `Face the tilted part of the mount ${p.north ? "north" : "south"}.`,
         `Set the tilt scale to ${tilt}.`,
-        low ? `The ${p.north ? "North" : "South"} Star is too low to use from here. The tilt scale and a compass will do.`
-          : p.north ? "Look along the mount and move its base, not the tube, until you see Polaris, the North Star."
-            : "Look through the polar scope and find Sigma Octantis. It is faint, so take your time.",
+        poleStep(p, sky.state),
       ], "ol"));
-      if (p.north && !low && dark) out.push(show("sc-show-pole", { kind: "spot", name: "Polaris" }, "Polaris"));
-      if (!low) {
+      if (p.north && usable && dark) out.push(show("sc-show-pole", { kind: "spot", name: "Polaris" }, "Polaris"));
+      if (usable) {
         const box = el("div", "sc-polebox");
         box.append(el("h3", "", "If you have a polar scope"), poleDrawing(deg, p.star),
           el("p", "sc-big", `Put ${p.star} at ${clockWords(deg)}`),

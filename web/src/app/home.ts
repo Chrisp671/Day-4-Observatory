@@ -145,9 +145,12 @@ export function mountHome(doc: Document, host: HomeHost): Home {
     face(first ? gazeAt(first.direction, pane, clearOf(true)) : { azimuthDeg: 180, pitchDeg: REST_PITCH }, now);
   }
 
+  const figureOf = (t: SkyThing | null): SkyFigure | null =>
+    t?.target.kind === "constellation" && plan !== null ? sky.figure(t.target.name, plan.viewAt, host.station()) : null;
+
   function pick(t: SkyThing | null): void {
     picked = t;
-    figure = t?.target.kind === "constellation" && plan !== null ? sky.figure(t.target.name, plan.viewAt, host.station()) : null;
+    figure = figureOf(t);
     figureAt = performance.now();
     say();
     if (t !== null) face(gazeAt(t.direction, pane, clearOf(false)));
@@ -175,7 +178,10 @@ export function mountHome(doc: Document, host: HomeHost): Home {
     const list = offers(plan, moment);
     const kept = picked;
     picked = kept === null || moved ? null : list.find((t) => t.target.name === kept.target.name) ?? null;
-    if (picked === null) figure = null;
+    // The lines turn with their stars; ones that have only now arrived are drawn in.
+    const drawn = figure !== null;
+    figure = figureOf(picked);
+    if (!drawn) figureAt = performance.now();
     const names = list.map((t) => t.target.name).join("|");
     if (chips.dataset["names"] !== names) {
       chips.dataset["names"] = names;

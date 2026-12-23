@@ -1007,7 +1007,7 @@ export const mountFindIt: MountFindIt = (doc, host) => {
     const name = words.textContent;
     // The names stay when north is unsure, so this stays with them, whatever
     // card is showing and whatever was answered to it (DEC-081).
-    const hintWith = (line: string): void => put(hintText, trust === "unsure" ? `Names may be off. ${line}`.trim() : line);
+    const hintWith = (line: string): void => { put(hintText, trust === "unsure" ? `Names may be off. ${line}`.trim() : line); };
     if (low) put(hintText, "Hold the phone up, like taking a picture.");
     else if (hit === null || name !== hit.title) hintWith(`You are facing ${facingWords(view)}. Names appear as you turn.`);
     else if (hit.target === null) hintWith(m.dark ? "A star, and a sun of its own." : DAYLIGHT_WORDS);

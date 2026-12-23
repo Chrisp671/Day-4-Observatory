@@ -12,12 +12,11 @@
  */
 import "../styles/findit.css";
 import { closenessFor, defaultLens, edgeArrow, newSkyMemory, paintSky, project, type Rect, type Room } from "../ui/skyview";
-import { frame as skyFrame } from "../engine/frame";
 import { cameraBackdrop } from "./camera";
 import { findSky } from "./findsky";
 import { guide } from "./pointing";
 import type {
-  CameraState, FindItOptions, Lens, LineUpResult, MountFindIt, SkyMoment, SkyThing, Tracker, TrackerReading, Trust, Vec3, View,
+  CameraState, FindItOptions, Lens, LineUpResult, MountFindIt, SkyLight, SkyMoment, SkyThing, Tracker, TrackerReading, Trust, Vec3, View,
 } from "./findit-contract";
 import type { FinderState, SkyDirection, SkyTarget } from "./tonight-contract";
 import { startTracker } from "./tracker";
@@ -563,13 +562,7 @@ export const mountFindIt: MountFindIt = (doc, host) => {
     drawn = { of: m, with: figure === null ? m : { ...m, figures: [...m.figures, figure] } };
     return drawn.with;
   }
-  /** The Moon's true shape. It hardly changes in a minute. */
-  let look: { readonly at: number; readonly moon: { readonly illuminatedFraction: number; readonly brightLimbRad: number } } | null = null;
-  function moonLook(): { readonly illuminatedFraction: number; readonly brightLimbRad: number } {
-    const at = Math.floor(host.at() / 60_000) * 60_000;
-    if (look?.at !== at) look = { at, moon: skyFrame(at, host.station().lat, host.station().lon).moon };
-    return look.moon;
-  }
+  const moonLook = (): SkyLight["moon"] => sky.light(host.at(), host.station()).moon;
   const known = (): boolean => !host.guessed() || host.placeName() !== "";
   const now = (): number => win.performance.now();
   const aiming = (): boolean => screen === "find" || screen === "line" || screen === "look";

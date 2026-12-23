@@ -43,8 +43,6 @@ html{scroll-padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 #home-camera{display:flex;align-items:center;justify-content:center;gap:8px;text-align:left}
 #home-camera svg{width:30px;height:30px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round}
 #home-go#home-go{background:#F3ECDA}
-#home-scope#home-scope{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:9px;min-height:50px;background:#12233C;color:#F3ECDA;border:1.5px solid #8FA9C6;font-size:20px}
-#home-scope svg{width:26px;height:26px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .home-acts button:active{transform:scale(.975)}
 
 #bar{position:fixed;inset:auto 0 0;z-index:40;display:flex;justify-content:center;padding:5px 8px calc(7px + env(safe-area-inset-bottom));
@@ -60,7 +58,7 @@ html[data-home] #bar{background:none;border-color:transparent}
 @media (max-width:350px){#bar{padding-inline:2px} #bar button{font-size:17px} #home-place{font-size:18px} #home-place svg{display:none} .home-row img{height:26px}}
 @media (max-height:640px){
   .home-say{min-height:58px} #home-title{font-size:23px} #home-names{padding-top:4px} .home-acts{gap:7px;padding-top:5px}
-  .home-acts button{min-height:48px;font-size:19px} #home-scope#home-scope{min-height:48px;font-size:19px} #home-camera svg{width:25px;height:25px}
+  .home-acts button{min-height:48px;font-size:19px} #home-camera svg{width:25px;height:25px}
   #home-verse{font-size:18px}
   /* A small phone keeps its sky: the kind word gives way to the Moon. */
   #home:not(.looking) #home-line{display:none}
@@ -69,8 +67,7 @@ html[data-home] #bar{background:none;border-color:transparent}
   .home-word{max-width:none;margin-top:0}
   #home-ground{grid-template-columns:1fr auto;align-items:center;padding:0 16px;column-gap:14px;bottom:60px}
   #home-ground>*{width:auto} .home-say{grid-column:1/-1;min-height:34px} #home-names{padding-inline:0;min-width:0;justify-self:stretch}
-  .home-acts{padding:0;grid-template-columns:repeat(3,auto)} .home-acts button{min-height:48px;padding:0 15px}
-  #home-scope#home-scope{grid-column:auto}
+  .home-acts{padding:0;grid-template-columns:repeat(2,auto)} .home-acts button{min-height:48px;padding:0 15px}
   #bar button{min-height:48px;display:flex;align-items:center;justify-content:center;gap:8px}
 }
 @media (min-width:700px) and (min-height:700px){

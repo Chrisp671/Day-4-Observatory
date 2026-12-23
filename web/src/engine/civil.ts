@@ -32,13 +32,20 @@ let active: string | undefined;
 
 /** True when `tz` is an IANA zone this browser knows. */
 export function isKnownZone(tz: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: tz });
-    return true;
-  } catch {
-    return false;
+  let known = zones.get(tz);
+  if (known === undefined) {
+    try {
+      new Intl.DateTimeFormat("en-US", { timeZone: tz });
+      known = true;
+    } catch {
+      known = false;
+    }
+    zones.set(tz, known);
   }
+  return known;
 }
+/** Asking the browser is slow, and the zone in use is asked about every second. */
+const zones = new Map<string, boolean>();
 
 /** Use `tz` for every local reading from now on; null/undefined = the device's. */
 export function useZone(tz: string | null | undefined): void {

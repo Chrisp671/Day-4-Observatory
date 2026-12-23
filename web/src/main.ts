@@ -540,7 +540,6 @@ const home = mountHome(document, {
   notice: () => invalidLink ? "That sky link did not work, so here is your own sky." : "",
   chooseLocation: () => place.open(),
   begin: () => experience.open(),
-  telescope: () => scope.open(),
   findIt,
 });
 const pages = mountPages(document, {
@@ -559,6 +558,7 @@ function toPresent(): void {
   if (!host.live()) toNow();
 }
 function goHome(): void {
+  covered = true;
   toPresent();
   pages.hide();
   home.show();
@@ -566,6 +566,7 @@ function goHome(): void {
   window.scrollTo(0, 0);
 }
 function goPage(to: PageName): void {
+  covered = true;
   toPresent();
   home.hide();
   pages.show(to);
@@ -573,12 +574,12 @@ function goPage(to: PageName): void {
 }
 const TAB: Readonly<Record<Mode, BarPlace>> = { day4: "more", constellations: "stars", planets: "planets" };
 function leaveHome(to: Mode): void {
+  covered = false;
   home.hide();
   pages.hide();
   // The stage had no size while the front door stood over it; the view refits it.
   firmamentKey = "";
   showView(to);
-  tick();
   window.scrollTo(0, 0);
 }
 function goTo(to: BarPlace): void {
@@ -722,11 +723,20 @@ function currentScene(): Scene {
   });
 }
 
+/** The front door or a page stands over the instrument (DEC-080). Nobody sees it
+ * then, so nothing of it is worked out; `leaveHome` brings it up to date. */
+let covered = shared === null;
+
 /* ————— one tick: compute, paint, bind ————— */
 function tick(): void {
   if (jumpNoteStale(notedFor, jumpContext())) {
     shell.clearJumpNotes();
     notedFor = null;
+  }
+  if (covered) {
+    home.refresh();
+    pages.refresh();
+    return;
   }
   const s = currentScene();
   paint(s);

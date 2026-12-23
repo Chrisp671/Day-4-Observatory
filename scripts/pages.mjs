@@ -46,7 +46,10 @@ async function sound(p, root, name) {
     return bad;
   }, root), [], name);
 }
-const go = (p, to) => p.locator(`#bar [data-go=${to}]`).tap();
+const go = async (p, to) => {
+  await p.locator(`#bar [data-go=${to === "day4" ? "more" : to}]`).tap();
+  if (to === "day4") await p.locator("#pg-clock").tap(); // the instrument opens from More (DEC-084)
+};
 const text = (p, s) => p.locator(s).innerText();
 
 const engine = process.env.ENGINE ?? "chromium";
@@ -163,11 +166,44 @@ try {
       assert.deepEqual(asked, [], "typing a place told somebody else what alphabet it was in");
       await p.context().close();
     })(),
+    ...SIZES.map(async (size) => { // Telescope is in the bar, over whatever was open, and gives it back
+      const p = await visit(browser, size, NIGHT);
+      assert.equal((await p.locator("#bar button").allInnerTexts()).map((w) => w.trim()).join(" "), "Tonight Telescope Stars Planets More");
+      const tight = await p.evaluate(() => {
+        const at = [...document.querySelectorAll("#bar button")].map((b) => {
+          const r = document.createRange();
+          r.selectNodeContents(b.lastChild);
+          const word = r.getBoundingClientRect(), own = b.getBoundingClientRect();
+          return { word: b.textContent.trim(), left: word.left, right: word.right, in: word.left >= own.left - 0.5 && word.right <= own.right + 0.5 && own.right <= innerWidth + 0.5, height: own.height };
+        });
+        return at.filter((b, i) => !b.in || b.height < 46 || (i > 0 && b.left - at[i - 1].right < 5)).map((b) => b.word);
+      });
+      assert.deepEqual(tight, [], "words in the bar run together or off it");
+      const here = () => p.locator("#bar [aria-current=page]").getAttribute("data-go");
+      for (const from of ["home", "stars", "more"]) {
+        await go(p, from);
+        await go(p, "scope");
+        assert(await p.locator("#scope").evaluate((d) => d.open), `${from}: Telescope did not open`);
+        await p.locator("#sc-close").tap();
+        assert.equal(await here(), from, "closing the telescope lost the page under it");
+        assert.equal(await p.evaluate(() => document.activeElement.dataset.go), "scope", "focus did not come back");
+      }
+      await go(p, "day4");
+      const before = await text(p, "#station");
+      await p.evaluate(() => document.querySelector("#earth-open").click());
+      await p.locator("#earth-lat").press("End");
+      await p.locator("#earth-preview").tap();
+      assert.notEqual(await text(p, "#station"), before);
+      await go(p, "scope");
+      await p.locator("#sc-close").tap();
+      assert.equal(await text(p, "#station"), before, "telescope numbers were for a place only tried on the map");
+      await p.context().close();
+    }),
     ...SIZES.map(async (size) => { // the instrument keeps its tabs, and a tried place never guides a phone
       const p = await visit(browser, size, NIGHT);
       const here = () => p.locator("#bar [aria-current=page]").getAttribute("data-go");
       await go(p, "day4");
-      for (const [tab, place] of [["constellations", "stars"], ["planets", "planets"], ["day4", "day4"]]) {
+      for (const [tab, place] of [["constellations", "stars"], ["planets", "planets"], ["day4", "more"]]) {
         await p.locator(`#tab-${tab}`).tap();
         assert.equal(await p.locator(`#tab-${tab}`).getAttribute("aria-selected"), "true");
         assert.equal(await here(), place, "the bar and the tabs disagree");

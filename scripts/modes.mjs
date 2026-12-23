@@ -93,7 +93,7 @@ try {
     assert.equal(landmarks.mains, 1, "one main landmark");
     assert.equal(landmarks.inMain, true, "the stage and the three views are inside main");
     assert.deepEqual(landmarks.h1, ["Day4 Astronomy Observatory"], "one h1, named by the seal");
-    assert.equal(await page.evaluate(() => localStorage.getItem("day4.mode")), "day4", "Clock, once pressed, is remembered");
+    assert.equal(await page.evaluate(() => localStorage.getItem("day4.mode")), "day4", "the instrument, once opened, is remembered");
     const dialBefore = await dialCssWidth(page);
     assert(dialBefore > 200, `dial should be sized on Day 4 (got ${dialBefore})`);
     const day4 = await day4Context(page);

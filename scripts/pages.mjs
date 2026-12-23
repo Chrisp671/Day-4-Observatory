@@ -1,0 +1,264 @@
+// The pages round the front door: choosing a place, Stars, Moon and planets,
+// More, and the end of the walk where a night is kept.
+// ENGINE=chromium|webkit node scripts/pages.mjs <url> [folder for pictures]
+// Nothing is cut off, no type is under 17px and no button under 46px; a kept
+// night comes back; an invitation carries no place; a link has its picture.
+import { createRequire } from "node:module";
+import assert from "node:assert/strict";
+const playwright = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
+const url = process.argv[2] ?? "http://127.0.0.1:4173/", out = process.argv[3] ?? "";
+const NIGHT = "2026-12-23T03:30:00Z", DAY = "2026-12-22T18:00:00Z";
+const HOME = { lat: 32.65, lon: -97.38, tz: "America/Chicago", city: "Fort Worth, Texas, US" };
+const SIZES = [[320, 568], [390, 780], [844, 390], [820, 1180]];
+const errors = [];
+
+async function visit(browser, [width, height], iso, station = HOME) {
+  const c = await browser.newContext({ viewport: { width, height }, hasTouch: true, timezoneId: "America/Chicago" });
+  const p = await c.newPage();
+  p.setDefaultTimeout(15000);
+  p.on("pageerror", (e) => errors.push(e.message));
+  await p.addInitScript(([from, s]) => {
+    const by = from - Date.now(), Real = Date;
+    globalThis.Date = class extends Real {
+      constructor(...a) { if (a.length === 0) super(Real.now() + by + (globalThis.__later ?? 0)); else super(...a); }
+      static now() { return Real.now() + by + (globalThis.__later ?? 0); }
+    };
+    if (s && !localStorage.getItem("day4-observatory.station")) localStorage.setItem("day4-observatory.station", JSON.stringify(s));
+    globalThis.__sent = [];
+    Object.defineProperty(navigator, "share", { configurable: true, value: async (d) => { globalThis.__sent.push(d); } });
+  }, [Date.parse(iso), station]);
+  await p.goto(url, { waitUntil: "networkidle" });
+  return p;
+}
+async function sound(p, root, name) {
+  if (out) await p.screenshot({ path: `${out}/${name}.png` });
+  assert.deepEqual(await p.evaluate((sel) => {
+    const bad = [], box = document.querySelector(sel);
+    if (box.scrollWidth > box.clientWidth + 1) bad.push("runs off its side");
+    for (const e of box.querySelectorAll("*")) {
+      const r = e.getBoundingClientRect();
+      if (r.width === 0 || e.closest("svg")) continue;
+      const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim() !== "");
+      if (own && parseFloat(getComputedStyle(e).fontSize) < 17) bad.push(`small type "${e.textContent}"`);
+      if (own && !e.closest("#home-names") && (r.left < -1 || r.right > innerWidth + 1)) bad.push(`cut "${e.textContent}"`);
+      if (e.tagName === "BUTTON" && r.height < 46) bad.push(`small button "${e.textContent}" ${r.height}`);
+    }
+    return bad;
+  }, root), [], name);
+}
+const go = async (p, to) => {
+  await p.locator(`#bar [data-go=${to === "day4" ? "more" : to}]`).tap();
+  if (to === "day4") await p.locator("#pg-clock").tap(); // the instrument opens from More (DEC-084)
+};
+const text = (p, s) => p.locator(s).innerText();
+
+const engine = process.env.ENGINE ?? "chromium";
+const browser = await playwright[engine].launch();
+try {
+  await Promise.all([
+    ...SIZES.map(async (size) => {
+      const p = await visit(browser, size, NIGHT), tag = `${engine}-${size[0]}`;
+      await sound(p, "#home", `${tag}-home`);
+      for (const [to, title] of [["stars", "Stars tonight"], ["planets", "Moon and planets"], ["more", "More"]]) {
+        await go(p, to);
+        assert.equal(await text(p, "#pg-title"), title);
+        await sound(p, "#page", `${tag}-${to}`);
+      }
+      await p.locator("#pg-place").tap();
+      await sound(p, "#place", `${tag}-place`);
+      await p.context().close();
+    }),
+    (async () => { // the walk's end, kept, told on, remembered and forgotten
+      const p = await visit(browser, [390, 780], NIGHT);
+      await p.locator("#home-go").tap();
+      const shown = new Set();
+      for (let i = 0; i < 9 && !(await p.locator("#exp-saw").count()); i++) {
+        await p.locator("#exp-next").tap();
+        if (await p.locator("#exp-look").count() || await p.locator(".exp-look").count()) shown.add((await text(p, "#exp-title")).replace(/^The /, "the "));
+      }
+      // Two hours looking up with this screen open: the plan has moved on since.
+      await p.evaluate(() => { globalThis.__later = 2 * 3_600_000; });
+      await p.waitForTimeout(1500);
+      await p.locator("#exp-saw").tap();
+      const told = await p.locator("#exp-title ~ .exp-note, .exp-kept .exp-note").first().innerText();
+      for (const name of shown) assert(told.includes(name), `kept "${told}", but the walk showed ${name}`);
+      assert(shown.size > 1);
+      assert.equal(await text(p, "#exp-title"), "This night is kept.");
+      await sound(p, "#experience", `${engine}-kept`);
+      await p.locator("#exp-invite").tap();
+      const [sent] = await p.evaluate(() => globalThis.__sent);
+      assert.equal(sent.url, new URL(url).origin + new URL(url).pathname);
+      assert(!JSON.stringify(sent).includes("Fort Worth"), "an invitation names no place");
+      await p.locator("#exp-next").tap();
+      await p.waitForFunction(() => document.getElementById("home-line").textContent === "You have looked up on 1 night.");
+      await p.reload({ waitUntil: "networkidle" });
+      await go(p, "more");
+      assert.match(await text(p, ".pg-nights"), /December 22, 2026\s+The Moon/);
+      await p.locator("#pg-forget").tap();
+      assert.equal(await p.locator(".pg-nights li").count(), 1, "one tap forgets nothing");
+      await p.locator("#pg-forget").tap();
+      assert.equal(await p.locator(".pg-nights").count(), 0);
+      assert.equal(await p.evaluate(() => localStorage.getItem("day4.nights")), null);
+      await go(p, "stars");
+      await p.locator(".pg-show").first().tap();
+      assert(await p.locator("#findit").evaluate((d) => d.open), "Show me where opens Find it");
+      await p.context().close();
+    })(),
+    (async () => { // by day, from a guess, a ZIP code brings its own sky
+      const p = await visit(browser, [390, 780], DAY, null);
+      assert.equal(await text(p, "#home-place-name"), "Near Chicago?");
+      await go(p, "planets");
+      assert.match(await text(p, ".pg-line"), /What you can see at .* near Chicago/);
+      assert.equal(await p.locator(".pg-show").count(), 0, "nothing to point at by day");
+      await go(p, "home");
+      await p.locator("#home-place").tap();
+      await p.locator("#pl-in").fill("76133");
+      await p.locator("#pl-list button").first().tap();
+      await p.waitForFunction(() => !document.getElementById("place").open);
+      assert.equal(await text(p, "#home-place-name"), "Fort Worth");
+      await p.context().close();
+    })(),
+    (async () => { // a page brought up to date keeps the keyboard's place
+      const p = await visit(browser, [390, 780], NIGHT);
+      await go(p, "stars");
+      const name = await p.evaluate(() => {
+        const b = [...document.querySelectorAll("#page button")].at(-1);
+        b.dataset.old = "";
+        b.focus();
+        globalThis.__later = 6 * 60_000;
+        return b.getAttribute("aria-label") ?? b.textContent;
+      });
+      await p.waitForFunction(() => document.querySelector("#page [data-old]") === null, null, { timeout: 70_000 });
+      assert.equal(await p.evaluate(() => document.activeElement.getAttribute("aria-label") ?? document.activeElement.textContent), name);
+      await p.context().close();
+    })(),
+    (async () => { // a minute passing leaves the sky where a hand turned it
+      const p = await visit(browser, [390, 780], NIGHT);
+      const box = await p.locator("#home-sky").boundingBox(), y = box.y + 300;
+      await p.mouse.move(300, y);
+      await p.mouse.down();
+      await p.mouse.move(120, y, { steps: 6 });
+      await p.mouse.up();
+      const looking = () => p.evaluate(() => document.getElementById("home").classList.contains("looking"));
+      assert.equal(await looking(), true);
+      await p.evaluate(() => { globalThis.__later = 2 * 60_000; document.dispatchEvent(new Event("visibilitychange")); });
+      assert.equal(await looking(), true, "a minute passed, and the sky swung back");
+      await p.mouse.click(120, y - 200);
+      await p.context().close();
+    })(),
+    (async () => { // a device that will not save the night does not say it is kept
+      const p = await visit(browser, [320, 568], NIGHT);
+      await p.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException("full", "QuotaExceededError"); }; });
+      await p.locator("#home-go").tap();
+      for (let i = 0; i < 9 && !(await p.locator("#exp-saw").count()); i++) await p.locator("#exp-next").tap();
+      await p.locator("#exp-saw").tap();
+      assert.equal(await text(p, "#exp-title"), "You looked up tonight.");
+      assert.match(await text(p, ".exp-kept .exp-line"), /could not save it/);
+      await sound(p, "#experience", `${engine}-320-unsaved`);
+      await p.context().close();
+    })(),
+    (async () => { // what is typed into the place sheet asks no font maker for its alphabet
+      const p = await visit(browser, [390, 780], NIGHT);
+      await p.locator("#home-place").tap();
+      const asked = [];
+      p.on("request", (r) => { if (!r.url().startsWith(url)) asked.push(r.url()); });
+      for (const typed of ["Łódź", "Đà Nẵng", "Москва"]) { await p.locator("#pl-in").fill(typed); await p.waitForTimeout(400); }
+      assert.deepEqual(asked, [], "typing a place told somebody else what alphabet it was in");
+      await p.context().close();
+    })(),
+    ...SIZES.map(async (size) => { // Telescope is in the bar, over whatever was open, and gives it back
+      const p = await visit(browser, size, NIGHT);
+      // As it stands before the web font comes: the words must fit in either.
+      await p.addStyleTag({ content: "#bar button{font-family:Georgia,serif}" });
+      assert.equal((await p.locator("#bar button").allInnerTexts()).map((w) => w.trim()).join(" "), "Tonight Telescope Stars Planets More");
+      const tight = await p.evaluate(() => {
+        const at = [...document.querySelectorAll("#bar button")].map((b) => {
+          const r = document.createRange();
+          r.selectNodeContents(b.lastChild);
+          const word = r.getBoundingClientRect(), own = b.getBoundingClientRect();
+          return { word: b.textContent.trim(), left: word.left, right: word.right, in: word.left >= own.left - 0.5 && word.right <= own.right + 0.5 && own.right <= innerWidth + 0.5, height: own.height };
+        });
+        return at.filter((b, i) => !b.in || b.height < 46 || (i > 0 && b.left - at[i - 1].right < 5)).map((b) => JSON.stringify({ ...b, fonts: document.fonts.status, wide: innerWidth }));
+      });
+      assert.deepEqual(tight, [], "words in the bar run together or off it");
+      await p.evaluate(() => [...document.querySelectorAll("style")].at(-1).remove());
+      const here = () => p.locator("#bar [aria-current=page]").getAttribute("data-go");
+      for (const from of ["home", "stars", "more"]) {
+        await go(p, from);
+        await go(p, "scope");
+        assert(await p.locator("#scope").evaluate((d) => d.open), `${from}: Telescope did not open`);
+        await p.locator("#sc-close").tap();
+        assert.equal(await here(), from, "closing the telescope lost the page under it");
+      }
+      // By keyboard; Safari gives a tapped button no focus to come back to.
+      await p.locator("#bar [data-go=scope]").press("Enter");
+      await p.locator("#sc-close").press("Enter");
+      assert.equal(await p.evaluate(() => document.activeElement.dataset.go), "scope", "focus did not come back");
+      await go(p, "day4");
+      const before = await text(p, "#station");
+      await p.evaluate(() => document.querySelector("#freeze").click());
+      assert.equal(await p.locator("#freeze").getAttribute("aria-pressed"), "true");
+      await p.evaluate(() => document.querySelector("#earth-open").click());
+      await p.locator("#earth-lat").press("End");
+      await p.locator("#earth-preview").tap();
+      assert.notEqual(await text(p, "#station"), before);
+      await go(p, "scope");
+      // Find it, from there, points at the sky as it is: a held clock would refuse it.
+      await p.locator("#sc-computer").tap();
+      await p.locator("#sc-flat").tap();
+      while (!(await p.locator("#sc-show-0").count())) await p.locator("#sc-next").tap();
+      await p.locator("#sc-show-0").tap();
+      assert.doesNotMatch(await text(p, "#findit"), /another time/, "Telescope could not point: the clock was still held");
+      await p.locator("#fi-close").tap();
+      await p.locator("#sc-close").tap();
+      assert.equal(await p.locator("#freeze").getAttribute("aria-pressed"), "false");
+      assert.equal(await text(p, "#station"), before, "telescope numbers were for a place only tried on the map");
+      await p.context().close();
+    }),
+    ...SIZES.map(async (size) => { // the instrument keeps its tabs, and a tried place never guides a phone
+      const p = await visit(browser, size, NIGHT);
+      const here = () => p.locator("#bar [aria-current=page]").getAttribute("data-go");
+      await go(p, "day4");
+      for (const [tab, place] of [["constellations", "stars"], ["planets", "planets"], ["day4", "more"]]) {
+        await p.locator(`#tab-${tab}`).tap();
+        assert.equal(await p.locator(`#tab-${tab}`).getAttribute("aria-selected"), "true");
+        assert.equal(await here(), place, "the bar and the tabs disagree");
+      }
+      const wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      assert(wide <= 0, `the instrument runs ${wide}px off the side`);
+      const before = await text(p, "#station");
+      const tryPlace = async () => {
+        await p.evaluate(() => document.querySelector("#earth-open").click());
+        await p.locator("#earth-lat").press("End");
+        await p.locator("#earth-preview").tap();
+        assert.notEqual(await text(p, "#station"), before);
+      };
+      await tryPlace();
+      await p.evaluate(() => document.querySelector("#findit-open").click());
+      assert.equal(await p.locator("dialog[open]").count(), 0, "a phone was guided for a place only tried on the map");
+      assert.match(await text(p, "#preview-context"), /Keep it or revert first/);
+      assert.equal(await p.evaluate(() => document.activeElement.id), "preview-revert");
+      await p.locator("#preview-revert").tap();
+      assert.equal(await text(p, "#station"), before);
+      await p.evaluate(() => document.querySelector("#findit-open").click());
+      assert.equal(await p.locator("dialog[open]").count(), 1);
+      await p.keyboard.press("Escape");
+      await tryPlace(); // leaving the instrument lets the tried place go
+      await go(p, "home");
+      assert.equal(await text(p, "#home-place-name"), "Fort Worth");
+      await go(p, "day4");
+      assert.equal(await text(p, "#station"), before);
+      assert(await p.locator("#preview-banner").isHidden());
+      await p.context().close();
+    }),
+    (async () => { // the picture a shared link shows
+      const html = await (await fetch(url)).text();
+      assert.match(html, /property="og:image" content="https:\/\/[^"]+\/share\.jpg"/);
+      const r = await fetch(new URL("share.jpg", url));
+      assert.equal(r.headers.get("content-type"), "image/jpeg");
+      assert((await r.arrayBuffer()).byteLength < 300_000);
+    })(),
+  ]);
+  assert.deepEqual(errors, []);
+  console.log(`pages: ${engine} all good`);
+} finally { await browser.close(); }

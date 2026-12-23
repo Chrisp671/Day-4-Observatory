@@ -551,7 +551,6 @@ const pages = mountPages(document, {
   findIt,
   full: (which) => leaveHome(which),
   keepsake: () => keepsake.open(),
-  telescope: () => scope.open(),
 });
 /** The new screens are about here and now: a clock moved in the instrument is let
  * go, and so is a place that was only being looked at on the map. */
@@ -572,7 +571,7 @@ function goPage(to: PageName): void {
   pages.show(to);
   shell.showPlace(to);
 }
-const TAB: Readonly<Record<Mode, BarPlace>> = { day4: "day4", constellations: "stars", planets: "planets" };
+const TAB: Readonly<Record<Mode, BarPlace>> = { day4: "more", constellations: "stars", planets: "planets" };
 function leaveHome(to: Mode): void {
   home.hide();
   pages.hide();
@@ -584,7 +583,11 @@ function leaveHome(to: Mode): void {
 }
 function goTo(to: BarPlace): void {
   if (to === "home") goHome();
-  else if (to === "day4") leaveHome("day4");
+  else if (to === "scope") {
+    // Its numbers and its pointing are for where the viewer stands, now.
+    toPresent();
+    scope.open();
+  }
   else goPage(to);
 }
 

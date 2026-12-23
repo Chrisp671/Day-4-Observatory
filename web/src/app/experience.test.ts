@@ -5,12 +5,12 @@
  * wiring is held by scripts/tonight.mjs.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { useZone } from "../engine/civil";
+import { civilInstant, useZone } from "../engine/civil";
 import { parseChart, type Chart } from "./charts";
 import { contrastRatio } from "../ui/contrast";
 import {
   basisOf, captionFor, carryOn, CLOSING_VERSE, closingWords, deviceVoice, drawMoon, figureFor, finderBar, outOfDate, placeKnown, placeLine, RED_LIGHT, spoken,
-  targetLight, walk, whenLine,
+  targetLight, tomorrowWords, walk, whenLine,
 } from "./experience";
 import { THEME, WALK_NIGHT, WALK_RED } from "../ui/theme";
 import { PATTERNS } from "./stories";
@@ -318,5 +318,21 @@ describe("the voice (SEAM-004: a place is never sent)", () => {
     const [us, chosen] = [v("en-US", true), v("en_US", true, true)];
     expect(deviceVoice([v("en-AU", true, true), us])).toBe(us);
     expect(deviceVoice([us, chosen])).toBe(chosen);
+  });
+});
+
+describe("what tomorrow offers, at the walk's end (DEC-083)", () => {
+  const FORT_WORTH = { lat: 32.65, lon: -97.38, tz: "America/Chicago" };
+  const TROMSO = { lat: 69.65, lon: 18.96, tz: "Europe/Oslo" };
+  afterAll(() => { useZone(null); });
+  it("speaks of the next evening, also after midnight", () => {
+    useZone("America/Chicago");
+    const evening = tomorrowWords(civilInstant(2026, 11, 22, 21), FORT_WORTH);
+    expect(evening).toMatch(/^Tomorrow, after dark, look /);
+    expect(tomorrowWords(civilInstant(2026, 11, 23, 1), FORT_WORTH)).toBe(evening);
+  });
+  it("offers nothing where it does not get dark", () => {
+    useZone("Europe/Oslo");
+    expect(tomorrowWords(Date.UTC(2027, 5, 20, 20), TROMSO)).toBe("");
   });
 });

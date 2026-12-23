@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { civilInstant, useZone } from "../engine/civil";
 import { unbroken } from "./clock12";
-import { tomorrowWords } from "./experience";
 import { bareLink, INVITE_WORDS, invite } from "./invite";
 import { countWords, dayWords, listWords, nightOf, readNights, withNight } from "./nights";
 import { planetLines } from "./pages";
@@ -75,13 +74,6 @@ describe("the planets, said plainly", () => {
     useZone("Europe/Oslo");
     const now = civilInstant(2026, 5, 21, 22);
     expect(planetLines(skyTime(now, TROMSO), TROMSO).every((l) => l.state === "away" && l.words === "It does not get dark tonight.")).toBe(true);
-    expect(tomorrowWords(now, TROMSO)).toBe("");
-  });
-  it("speaks of the next evening, also after midnight", () => {
-    useZone("America/Chicago");
-    const evening = tomorrowWords(civilInstant(2026, 11, 22, 21), FORT_WORTH);
-    expect(evening).toMatch(/^Tomorrow, after dark, look /);
-    expect(tomorrowWords(civilInstant(2026, 11, 23, 1), FORT_WORTH)).toBe(evening);
   });
 });
 

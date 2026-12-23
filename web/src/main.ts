@@ -584,8 +584,8 @@ function leaveHome(to: Mode): void {
 function goTo(to: BarPlace): void {
   if (to === "home") goHome();
   else if (to === "scope") {
-    // Its numbers are for where the viewer stands, not for a place being tried on the map.
-    finishPreview(false);
+    // Its numbers and its pointing are for where the viewer stands, now.
+    toPresent();
     scope.open();
   }
   else goPage(to);

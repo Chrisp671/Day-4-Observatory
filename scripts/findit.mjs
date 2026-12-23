@@ -469,7 +469,7 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "w
     await page.goto(target.href, { waitUntil: "load" });
     await page.evaluate(() => document.fonts.ready);
     // The front door is the sky; "Find something" stands with the clock.
-    if (!front) { await page.locator("#bar [data-go=more]").click(); await page.locator("#pg-clock").click(); }
+    if (!front) await page.locator("#bar [data-go=day4]").click();
     return page;
   }
   const open = async (options) => {

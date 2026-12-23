@@ -639,6 +639,30 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "w
       assert.match(await text(unsure, ".fi-hint"), /^Names may be off\. /, "names from an unsure compass, and nothing says so");
       await fits(unsure, "look, unsure and answered");
       await shot(unsure, "look-unsure");
+      // Turned off, the camera stays off: to the list and back, to a target, and
+      // out of a pause. Only the viewer's own tap brings it back.
+      const asks = () => unsure.evaluate(() => window.__tracks.length);
+      await unsure.locator("#findit.cam").waitFor();
+      await tap(unsure, "#fi-camera");
+      const before = await asks();
+      const stillOff = async (when) => {
+        await wait(unsure, 500);
+        assert.equal(await asks(), before, `${when}: the camera came back by itself`);
+        assert.equal(await unsure.locator("#fi-camera").getAttribute("aria-pressed"), "false", when);
+      };
+      await tap(unsure, "#fi-main");
+      await tap(unsure, "#fi-close");
+      await stillOff("back from the list");
+      await unsure.evaluate(() => { window.__hidden(true); window.__hidden(false); });
+      await until(unsure, ".fi-words", /Paused/);
+      await tap(unsure, "#fi-main");
+      await stillOff("out of a pause");
+      await tap(unsure, "#fi-main");
+      await unsure.locator("#findit .fi-list button, #findit .fi-body button").first().tap();
+      await unsure.locator("#findit[data-screen=find]").waitFor();
+      await stillOff("on to a target");
+      await tap(unsure, "#fi-camera");
+      await unsure.locator("#findit.cam").waitFor();
       await done(unsure);
 
       for (const cam of ["denied", "missing"]) {

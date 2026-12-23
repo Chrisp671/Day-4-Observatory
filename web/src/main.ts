@@ -11,10 +11,14 @@
  */
 import "./styles/experience.css";
 import "./styles/keepsake.css";
+import "./styles/findit.css";
+import "./styles/home.css";
+import "./styles/scope.css";
+import "./styles/pages.css";
 import { readView, shareFragment } from "./app/share";
 import { midnightUp } from "./app/playback";
 import { scene, type Scene } from "./app/scene";
-import { bind, type Shell, type Stage } from "./app/shell";
+import { bind, type BarPlace, type CityOption, type Shell, type Stage } from "./app/shell";
 import { loadStation, saveStation, type Station } from "./app/location";
 import {
   deviceZone, guessStation, guessWords, locateFailure, LOCATING_WORDS, placed, planKey, refineGuess, UNPLACED_NAME,
@@ -23,7 +27,13 @@ import { deviceOffsetHours } from "./app/clockzone";
 import { darkenedNextDay, darkenedWords, openingChart } from "./app/scene-plinth";
 import { tonightPlan } from "./app/tonight";
 import { mountExperience } from "./app/experience";
+import { mountFindIt } from "./app/findit";
+import type { FindItHost } from "./app/findit-contract";
 import { mountKeepsake } from "./app/keepsake";
+import { mountHome } from "./app/home";
+import { mountScope } from "./app/scope";
+import { mountPages, type PageName } from "./app/pages";
+import { mountPlace } from "./app/place";
 import { cityIndex, cityLabel, coordinateName, placeName, type City, type CityIndex } from "./app/cities";
 import { loadCities } from "./app/citydata";
 import { answerZip, loadZips, zipTyped, type ZipState } from "./app/zips";
@@ -83,6 +93,7 @@ let citiesLost = false;
 const searchAgain = (): void => {
   shell.searchAgain();
   keepsake.searchAgain();
+  place.again();
 };
 /** US ZIP codes (DEC-077): fetched once, whole, when a digit is first typed. */
 let zips: ZipState = "loading";
@@ -158,6 +169,21 @@ function moveStation(next: Station, action: "preview" | "restore" | "keep" = "ke
   openChart();
   tick();
   if (action === "restore") refine();
+  home.refresh();
+  pages.refresh();
+  if (action === "keep") place.done();
+}
+/** Settle a map preview: this place from now on, or back to the one before it. */
+function finishPreview(keep: boolean): void {
+  if (!previewOrigin) return;
+  if (keep) {
+    moveStation(station);
+    return;
+  }
+  offsetMillis = previewOrigin.offsetMillis;
+  frozenAt = previewOrigin.frozenAt;
+  shell.showFrozen(frozenAt !== null);
+  moveStation(previewOrigin.station, "restore");
 }
 /** Time-travel offset: displayed time = real now + offset. 0 = live. */
 let offsetMillis = 0;
@@ -251,6 +277,86 @@ window.addEventListener("unhandledrejection", (event: PromiseRejectionEvent) => 
   noteTrouble();
 });
 
+/* ————— choosing a place, from the editor or from the sheet over any screen ————— */
+function searchPlaces(query: string): readonly CityOption[] | string | null {
+  const typed = zipTyped(query);
+  if (typed !== null) {
+    wantZips();
+    const answer = answerZip(typed, zips);
+    cityResults = "city" in answer ? [answer.city] : [];
+    if ("note" in answer) return answer.note;
+    const { name, region, tz } = answer.city;
+    return [{ id: 0, name, detail: `${region} ${answer.zip} · ${zoneShortName(Date.now(), tz)}` }];
+  }
+  if (cities === null) return null;
+  cityResults = cities.search(query, 6);
+  const now = Date.now();
+  return cityResults.map((c, id) => ({
+    id,
+    name: c.name,
+    detail: `${[c.region, c.country].filter((p) => p !== "").join(", ")} · ${zoneShortName(now, c.tz)}`,
+  }));
+}
+function pickCity(id: number): void {
+  const c = cityResults[id];
+  if (c === undefined) return;
+  // A picked city brings its own clock: the readouts move to its zone.
+  moveStation({ lat: c.lat, lon: c.lon, tz: c.tz, city: cityLabel(c) });
+}
+function locateMe(): void {
+  // Said in both places: in the editor, and beside the question at the top
+  // of the page, which is the one most first visitors asked from (DEC-073).
+  const say = (words: string): void => {
+    shell.stationStatus(words);
+    shell.guessStatus(guessed ? words : "");
+    place.say(words);
+  };
+  if (!("geolocation" in navigator)) {
+    say(locateFailure(null));
+    return;
+  }
+  locating = true;
+  shell.setLocating(true);
+  say(LOCATING_WORDS);
+  const revision = ++stationRevision;
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      if (revision !== stationRevision) return;
+      // A located spot keeps the device's clock: it is where the device is.
+      moveStation({ lat: pos.coords.latitude, lon: pos.coords.longitude });
+    },
+    (failure) => {
+      if (revision !== stationRevision) return;
+      locating = false;
+      shell.setLocating(false);
+      say(locateFailure(failure.code));
+    },
+    { timeout: 15000 },
+  );
+}
+
+function toNow(): void {
+  // "Return to the present" includes releasing a held clock. Clearing the offset
+  // alone left NOW armed and inert while frozen — the offset is unused then — so
+  // the button promised a present it could not reach.
+  const next = returnToPresent();
+  const wasFrozen = frozenAt !== null;
+  offsetMillis = next.offsetMillis;
+  frozenAt = next.frozenAt;
+  if (wasFrozen) shell.showFrozen(false);
+  tick();
+}
+function showView(next: Mode): void {
+  mode = next;
+  if (!shared) saveMode(mode);
+  shell.showMode(mode);
+  shell.showPlace(TAB[mode]);
+  // Day 4's stage may have just come back into the layout: refit before painting.
+  stage = shell.fit();
+  openChart();
+  tick();
+}
+
 /* ————— the shell ————— */
 let showOrbits = false;
 const shell = bind(document, {
@@ -294,17 +400,6 @@ const shell = bind(document, {
     frozenAt = next.frozenAt;
     tick();
   },
-  onNow: () => {
-    // "Return to the present" includes releasing a held clock. Clearing the offset
-    // alone left NOW armed and inert while frozen — the offset is unused then — so
-    // the button promised a present it could not reach.
-    const next = returnToPresent();
-    const wasFrozen = frozenAt !== null;
-    offsetMillis = next.offsetMillis;
-    frozenAt = next.frozenAt;
-    if (wasFrozen) shell.showFrozen(false);
-    tick();
-  },
   onFreeze: () => {
     // Freeze at whatever is on the dial right now, so the button holds the
     // instant the viewer is already looking at; release returns to live.
@@ -331,6 +426,14 @@ const shell = bind(document, {
   sharedArea: shared ? (shared.station ? "approximate" : "own") : invalidLink ? "invalid" : null,
   onBegin: () => experience.open(),
   onKeepsake: () => keepsake.open(),
+  onNow: toNow,
+  onMode: showView,
+  onGo: (to) => goTo(to),
+  onFind: (target, back) => findIt.open({
+    ...(target === null ? {} : { target }),
+    // Once its screen has gone: nothing under an open one can take the focus.
+    onDone: () => queueMicrotask(back),
+  }),
   darkened: () => {
     const s = currentScene();
     return darkenedWords(s.band.passion, spokenName(), s.marks.travelled,
@@ -349,75 +452,13 @@ const shell = bind(document, {
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return;
     moveStation({ lat, lon }, "preview");
   },
-  onFinishPreview: (keep) => {
-    if (!previewOrigin) return;
-    if (keep) {
-      moveStation(station);
-      return;
-    }
-    offsetMillis = previewOrigin.offsetMillis;
-    frozenAt = previewOrigin.frozenAt;
-    shell.showFrozen(frozenAt !== null);
-    moveStation(previewOrigin.station, "restore");
-  },
+  onFinishPreview: finishPreview,
   onStation: (next: Station) => {
     moveStation(next);
   },
-  searchCities: (query: string) => {
-    const typed = zipTyped(query);
-    if (typed !== null) {
-      wantZips();
-      const answer = answerZip(typed, zips);
-      cityResults = "city" in answer ? [answer.city] : [];
-      if ("note" in answer) return answer.note;
-      const { name, region, tz } = answer.city;
-      return [{ id: 0, name, detail: `${region} ${answer.zip} · ${zoneShortName(Date.now(), tz)}` }];
-    }
-    if (cities === null) return null;
-    cityResults = cities.search(query, 6);
-    const now = Date.now();
-    return cityResults.map((c, id) => ({
-      id,
-      name: c.name,
-      detail: `${[c.region, c.country].filter((p) => p !== "").join(", ")} · ${zoneShortName(now, c.tz)}`,
-    }));
-  },
-  onCity: (id: number) => {
-    const c = cityResults[id];
-    if (c === undefined) return;
-    // A picked city brings its own clock: the readouts move to its zone.
-    moveStation({ lat: c.lat, lon: c.lon, tz: c.tz, city: cityLabel(c) });
-  },
-  onLocate: () => {
-    // Said in both places: in the editor, and beside the question at the top
-    // of the page, which is the one most first visitors asked from (DEC-073).
-    const say = (words: string): void => {
-      shell.stationStatus(words);
-      shell.guessStatus(guessed ? words : "");
-    };
-    if (!("geolocation" in navigator)) {
-      say(locateFailure(null));
-      return;
-    }
-    locating = true;
-    shell.setLocating(true);
-    say(LOCATING_WORDS);
-    const revision = ++stationRevision;
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        if (revision !== stationRevision) return;
-        // A located spot keeps the device's clock: it is where the device is.
-        moveStation({ lat: pos.coords.latitude, lon: pos.coords.longitude });
-      },
-      (failure) => {
-        if (revision !== stationRevision) return;
-        locating = false;
-        shell.setLocating(false);
-        say(locateFailure(failure.code));
-      },
-      { timeout: 15000 },
-    );
-  },
+  searchCities: searchPlaces,
+  onCity: pickCity,
+  onLocate: locateMe,
   // The city on show becomes the viewer's own choice, saved like any other.
   onGuessYes: () => {
     if (guessed && placed(station)) moveStation(station);
@@ -449,15 +490,6 @@ const shell = bind(document, {
     firmamentKey = "";
     tick();
   },
-  onMode: (next: Mode) => {
-    mode = next;
-    if (!shared) saveMode(mode);
-    shell.showMode(mode);
-    // Day 4's stage may have just come back into the layout: refit before painting.
-    stage = shell.fit();
-    openChart();
-    tick();
-  },
   onChart: (name: string) => {
     chartPicked = true;
     chooseChart(name);
@@ -465,17 +497,97 @@ const shell = bind(document, {
   },
 }, midnight);
 
-/* ————— begin tonight, and the sky on a special day (DEC-073, SEAM-004) ————— */
+/* ————— begin tonight, find it, and the sky on a special day (DEC-073, DEC-074) ————— */
 const displayedAt = (): number => clockAt(Date.now(), offsetMillis, frozenAt).displayedUnixMillis;
-const experience = mountExperience(document, {
+/** What both guided screens ask of the page. */
+const host: FindItHost = {
   at: displayedAt,
   live: () => frozenAt === null && offsetMillis === 0,
   station: () => station,
   // "" with a guess: no place is known, and the walk says so in its own words.
   placeName: () => (guessed && !placed(station) ? "" : shownName()),
   guessed: () => guessed,
-  chooseLocation: () => shell.chooseLocation(),
+  chooseLocation: () => place.open(),
+};
+const place = mountPlace(document, {
+  placeName: host.placeName,
+  guessed: host.guessed,
+  search: (query) => searchPlaces(query) ?? (citiesLost ? "The city list could not be loaded. Try again later." : null),
+  pick: pickCity,
+  yes: () => { if (guessed && placed(station)) moveStation(station); },
+  locate: locateMe,
+  exact: () => {
+    experience.close();
+    leaveHome("day4");
+    shell.chooseLocation();
+  },
 });
+const findIt = mountFindIt(document, host);
+const experience = mountExperience(document, host, findIt);
+
+/* ————— the front door, and the bar that leads everywhere ————— */
+const scope = mountScope(document, {
+  station: () => station,
+  placeName: host.placeName,
+  guessed: host.guessed,
+  chooseLocation: () => place.open(() => scope.open()),
+  findIt,
+});
+const home = mountHome(document, {
+  station: () => station,
+  placeName: host.placeName,
+  guessed: host.guessed,
+  notice: () => invalidLink ? "That sky link did not work, so here is your own sky." : "",
+  chooseLocation: () => place.open(),
+  begin: () => experience.open(),
+  telescope: () => scope.open(),
+  findIt,
+});
+const pages = mountPages(document, {
+  station: () => station,
+  placeName: host.placeName,
+  guessed: host.guessed,
+  choosePlace: () => place.open(),
+  findIt,
+  full: (which) => leaveHome(which),
+  keepsake: () => keepsake.open(),
+  telescope: () => scope.open(),
+});
+/** The new screens are about here and now: a clock moved in the instrument is let
+ * go, and so is a place that was only being looked at on the map. */
+function toPresent(): void {
+  finishPreview(false);
+  if (!host.live()) toNow();
+}
+function goHome(): void {
+  toPresent();
+  pages.hide();
+  home.show();
+  shell.showPlace("home");
+  window.scrollTo(0, 0);
+}
+function goPage(to: PageName): void {
+  toPresent();
+  home.hide();
+  pages.show(to);
+  shell.showPlace(to);
+}
+const TAB: Readonly<Record<Mode, BarPlace>> = { day4: "day4", constellations: "stars", planets: "planets" };
+function leaveHome(to: Mode): void {
+  home.hide();
+  pages.hide();
+  // The stage had no size while the front door stood over it; the view refits it.
+  firmamentKey = "";
+  showView(to);
+  tick();
+  window.scrollTo(0, 0);
+}
+function goTo(to: BarPlace): void {
+  if (to === "home") goHome();
+  else if (to === "day4") leaveHome("day4");
+  else goPage(to);
+}
+
 /** A place for the keepsake, "Fort Worth, Texas, US" with its ZIP code if that is how it was found. */
 const hitFor = (c: City, zip = "") => ({
   label: zip === "" ? cityLabel(c) : `${cityLabel(c)} ${zip}`,
@@ -603,6 +715,7 @@ function currentScene(): Scene {
     ...(stationName === undefined ? {} : { stationName }),
     lit,
     chart,
+    overhead: host.live() && previewOrigin === null && host.placeName() !== "",
   });
 }
 
@@ -617,6 +730,8 @@ function tick(): void {
   paintChart();
   shell.paint(s);
   refreshInvitation();
+  home.refresh();
+  pages.refresh();
 }
 
 /* ————— boot ————— */
@@ -631,6 +746,8 @@ if (mode === "constellations" && shared?.target) {
 }
 openChart();
 tick();
+// A shared link was sent to show one thing, so it opens on that thing.
+if (shared) shell.showPlace(TAB[mode]); else goHome();
 void loadCities().then((list) => {
   // No list: the file did not arrive (the app was opened, then the network
   // went) or did not pass its check. Coordinates still name the station and
@@ -645,6 +762,7 @@ void loadCities().then((list) => {
   refine();
   nameStation();
   sayGuess();
+  place.again();
   tick();
 });
 // The heavens move slowly; for those who ask for reduced motion, the

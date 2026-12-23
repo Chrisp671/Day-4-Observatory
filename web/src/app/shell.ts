@@ -22,6 +22,7 @@
 import type { Scene, SceneMovement, ScenePlanet, SceneRing, SceneRow } from "./scene";
 import { GLANCE_ROWS } from "./scene-consts";
 import { parseCoordinate, type Station } from "./location";
+import type { SkyTarget } from "./tonight-contract";
 import { MODES, stepMode, type Mode } from "./mode";
 import { earthMap, mapPoint } from "./earth-map";
 import { drawOrrery } from "../ui/orrery";
@@ -64,6 +65,7 @@ export const IDS = {
   tonightLine: "tonight-line",
   tonightSign: "tonight-sign",
   tonightBegin: "tonight-begin",
+  finditOpen: "findit-open",
   keepsakeOpen: "keepsake-open",
   darkenedOpen: "darkened-open",
   darkenedDialog: "darkened-dialog",
@@ -93,6 +95,7 @@ export const IDS = {
   earthPreview: "earth-preview",
   previewBanner: "preview-banner",
   previewNotice: "preview-notice",
+  previewContext: "preview-context",
   previewKeep: "preview-keep",
   previewRevert: "preview-revert",
   earthHome: "earth-home",
@@ -194,6 +197,7 @@ export const IDS = {
   chartTracked: "chart-tracked",
   chartWhere: "chart-where",
   chartVis: "chart-vis",
+  chartFind: "chart-find",
   chartNote: "chart-note",
   chartLoad: "chart-load",
   skyNote: "sky-note",
@@ -202,7 +206,12 @@ export const IDS = {
 } as const;
 
 /** What the shell can tell the app about. */
+/** Where the bar at the foot of every screen leads (DEC-080). */
+export type BarPlace = "home" | "day4" | "stars" | "planets" | "more";
+
 export interface ShellHandlers {
+  /** A place in the bar was pressed. */
+  readonly onGo: (to: BarPlace) => void;
   /** Rotate the time scale and its pointer coordinates together. */
   readonly onOrientation: (midnight: boolean) => void;
   readonly onOrbits: (open: boolean) => void;
@@ -210,6 +219,10 @@ export interface ShellHandlers {
   /** "Begin tonight" and "Sky on a special day" (DEC-073): another screen opens. */
   readonly onBegin: () => void;
   readonly onKeepsake: () => void;
+  /** A door to Find it was pressed (DEC-074), for one thing or, with null, for
+   * whatever is up. Called inside the tap. `back` returns focus to the door
+   * once Find it has closed. */
+  readonly onFind: (target: SkyTarget | null, back: () => void) => void;
   /** The darkened hours at the displayed place and date, worded (DEC-073). */
   readonly darkened: () => string;
   /** A jump (DEC-057, amended 2026-12-04): the viewer pressed the sun bay's
@@ -319,6 +332,8 @@ export interface Shell {
   clearJumpNotes(): void;
   /** Show one view and mark its tab; the others are hidden, not removed. */
   showMode(mode: Mode): void;
+  /** Mark where the viewer is in the bar. */
+  showPlace(at: BarPlace): void;
   /** A one-line note under the chart's words ("loading chart…"); "" clears it. */
   chartStatus(text: string): void;
   /** The first-visit hint (DEC-055): shown until a planet has been lit or
@@ -339,6 +354,9 @@ export interface CityOption {
 
 /** How many glance rows the ledger shows; the rest live behind the fold. */
 const GLANCE_SLOTS = GLANCE_ROWS;
+/** What the banner says while a place on the map is only being looked at. */
+const PREVIEWING = "Previewing map coordinates on your device clock.";
+const PREVIEW_FIRST = "You are looking at another place on the map. Keep it or revert first, then find something in your sky.";
 
 /** A glance slot is one row element, rebuilt only when its kind changes: a
  * real button for a planet (the control for its ring), a plain row for a
@@ -366,6 +384,8 @@ interface PlanetSlot {
   readonly jumpNote: HTMLElement;
   readonly where: HTMLElement;
   readonly visibility: HTMLElement;
+  /** "Find it", shown only while the phone can lead to this planet. */
+  readonly find: HTMLButtonElement;
   readonly arcNote: HTMLElement;
   /** The reference photo (WI-033): absent for a planet without one. */
   readonly photo: PhotoSlot | null;
@@ -597,6 +617,38 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     });
   };
 
+  /* ————— the doors to Find it (DEC-074) ————— */
+  const openFind = (door: HTMLElement, target: SkyTarget | null, beside?: HTMLElement): void => {
+    // Safari does not focus a tapped button, and focus must have a way back.
+    door.focus({ preventScroll: true });
+    // The phone points at the sky overhead, not at a place still being tried on the map.
+    if (els.previewBanner?.hidden === false) {
+      setText("previewContext", PREVIEW_FIRST);
+      els.previewBanner.scrollIntoView({ block: "center" });
+      els.previewRevert?.focus({ preventScroll: true });
+      return;
+    }
+    handlers.onFind(target, () => {
+      // Find it may have sent the viewer to set a location instead.
+      if (isChoosing()) return;
+      // The thing may have set in the meantime, and its door gone with it.
+      if (door.getClientRects().length > 0) door.focus({ preventScroll: true });
+      else if (beside !== undefined && beside.getClientRects().length > 0) beside.focus({ preventScroll: true });
+      else focusTop();
+    });
+  };
+  const showDoor = (door: HTMLElement, open: boolean, beside?: HTMLElement): void => {
+    if (door.hidden === !open) return;
+    const held = !open && doc.activeElement === door;
+    door.hidden = !open;
+    if (held) (beside ?? tabs.get("constellations"))?.focus({ preventScroll: true });
+  };
+  els.finditOpen?.addEventListener("click", () => openFind(els.finditOpen as HTMLElement, null));
+  els.chartFind?.addEventListener("click", () => {
+    const name = lastScene?.constellation?.name;
+    if (name !== undefined) openFind(els.chartFind as HTMLElement, { kind: "constellation", name });
+  });
+
   /* ————— the Planets view: five rows, built once, each a real button ————— */
   const planetSlots = new Map<string, PlanetSlot>();
   /* ————— jumps (DEC-057, amended 2026-12-04) —————
@@ -629,6 +681,8 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
       let slot = planetSlots.get(p.name);
       if (slot === undefined) {
         const built = planetRow(doc, p.name, jump);
+        built.find.addEventListener("click", () =>
+          openFind(built.find, { kind: "planet", name: p.name }, built.button));
         built.button.addEventListener("click", () => toggleLit(p.name, built.button.classList.contains("chosen")));
         host.appendChild(built.root);
         planetSlots.set(p.name, built);
@@ -653,6 +707,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
       renderLine(slot.set, p.set, false);
       slot.where.textContent = p.where;
       slot.visibility.textContent = p.visibility;
+      showDoor(slot.find, p.findable, slot.button);
       slot.arcNote.textContent = p.arcNote;
       if (slot.photo !== null) {
         // The band is the same colour as the swatch and the ring: one token, never two.
@@ -751,10 +806,10 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     setText("tonightSign", sign);
     if (els.invite) els.invite.hidden = !invited || views.day4?.hidden === true;
   };
-  /** The view's own tab, or the invitation: somewhere sensible for focus to land. */
+  /** The first door of the page, or the bar's own place: somewhere sensible for focus to land. */
   const focusTop = (): void => {
-    const begin = els.invite?.hidden === false ? els.tonightBegin : undefined;
-    (begin ?? [...tabs.values()].find((t) => t.tabIndex === 0))?.focus({ preventScroll: true });
+    const door = els.invite?.hidden === false ? els.finditOpen : undefined;
+    (door ?? doc.querySelector<HTMLElement>("#bar [aria-current]"))?.focus({ preventScroll: true });
   };
   const guessStatus = (text: string): void => setText("guessStatus", text);
   const showGuess = (words: string | null, asks = true): void => {
@@ -824,6 +879,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
   };
   const showPreview = (active: boolean): void => {
     if (active) setText("previewNotice", "");
+    setText("previewContext", PREVIEWING);
     if (els.previewBanner) els.previewBanner.hidden = !active;
   };
   els.earthPreview?.addEventListener("click", () => {
@@ -935,6 +991,11 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     setText("chartTracked", c?.tracked ?? "");
     setText("chartWhere", c?.where ?? "");
     setText("chartVis", c?.visibility ?? "");
+    if (els.chartFind !== undefined) {
+      els.chartFind.dataset["find"] = c?.name ?? "";
+      els.chartFind.setAttribute("aria-label", `Find it: ${c?.name ?? ""}`);
+      showDoor(els.chartFind, c?.findable === true);
+    }
     setText("chartNote", c?.note ?? "");
     setText("skyNote", scene.tonight.note);
     paintSky(scene.tonight.programme);
@@ -1001,6 +1062,14 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
       tabs.set(mode, tab);
     }
   }
+  const bar = [...doc.querySelectorAll<HTMLButtonElement>("#bar [data-go]")];
+  for (const b of bar) b.addEventListener("click", () => handlers.onGo(b.dataset["go"] as BarPlace));
+  const showPlace = (at: BarPlace): void => {
+    for (const b of bar) {
+      if (b.dataset["go"] === at) b.setAttribute("aria-current", "page");
+      else b.removeAttribute("aria-current");
+    }
+  };
   const showMode = (mode: Mode): void => {
     for (const { mode: m } of MODES) {
       const view = views[m];
@@ -1737,7 +1806,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
   return {
     // Only for a search still open: a late list may not write over what came next.
     searchAgain: () => { if (bay?.classList.contains("open") && cityIn !== null && cityIn.value.trim() !== "") searchCities(); },
-    fit, paint, isFoldOpen, showPreview, showStation, stationStatus, showGuess, guessStatus, chooseLocation, isChoosing, showInvitation, setLocating, jumpNote, clearJumpNotes, showMode, showFrozen, showTrouble, showReport, reportCopied, chartStatus, showHint };
+    fit, paint, isFoldOpen, showPreview, showStation, stationStatus, showGuess, guessStatus, chooseLocation, isChoosing, showInvitation, setLocating, jumpNote, clearJumpNotes, showMode, showPlace, showFrozen, showTrouble, showReport, reportCopied, chartStatus, showHint };
 }
 
 /* ————— the darkened arc: where a tap asks about it (DEC-073) ————— */
@@ -1973,13 +2042,21 @@ function planetRow(doc: Document, name: string, onJump: (body: JumpBody, kind: J
   visibility.className = "pvis";
   const arcNote = doc.createElement("p");
   arcNote.className = "parc";
-  detail.append(times, jumpNote, where, visibility, arcNote);
+  const find = doc.createElement("button");
+  find.type = "button";
+  find.className = "finddoor";
+  find.dataset["find"] = name;
+  find.textContent = "Find it";
+  find.setAttribute("aria-label", `Find it: ${name}`);
+  find.setAttribute("aria-haspopup", "dialog");
+  find.hidden = true;
+  detail.append(times, jumpNote, where, visibility, find, arcNote);
   const photo = planetPhoto(doc, name);
   if (photo !== null) detail.append(photo.figure);
   root.append(b.button, detail);
   return {
     root, button: b.button, swatch: b.swatch, label: b.label, line: b.line,
-    detail, rise, peak, set, jumpNote, where, visibility, arcNote, photo,
+    detail, rise, peak, set, jumpNote, where, visibility, find, arcNote, photo,
   };
 }
 

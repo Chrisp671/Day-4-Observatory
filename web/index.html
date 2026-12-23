@@ -4,13 +4,24 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Day4 Observatory</title>
+  <meta name="description" content="See what is in the sky over you tonight, then go out and find it. Free, with nothing to sign up for.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Day4 Observatory">
+  <meta property="og:title" content="See what is in your sky tonight">
+  <meta property="og:description" content="Your real sky, and an easy way to go out and find what is in it. Free, with nothing to sign up for.">
+  <meta property="og:url" content="https://chrisp671.github.io/Day-4-Observatory/">
+  <meta property="og:image" content="https://chrisp671.github.io/Day-4-Observatory/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A grown-up and a child on a hill at night, the child pointing up at the Moon and stars.">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#0E2440">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Cormorant:ital,wght@0,500;0,600;1,500;1,600;1,700&family=IBM+Plex+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Cormorant:ital,wght@0,500;0,600;0,700;1,500;1,600;1,700&family=IBM+Plex+Mono:wght@300;400;500&display=swap" rel="stylesheet">
   <style>
     :root{
       --print-0:#081627; --print-1:#0E2440;
@@ -171,17 +182,23 @@
     /* The one invitation. The only filled control on the page: everything else
        is a line or a word, so the eye has one place to begin. */
     .invite{display:flex;align-items:center;justify-content:center;gap:10px 18px}
-    .invite-words{flex:0 1 auto;min-width:0}
-    #tonight-line{font-family:var(--serif);font-weight:600;font-size:clamp(18px,2.2vh,23px);line-height:1.2;color:var(--scripture);
+    #tonight-line{flex:0 1 auto;min-width:0;font-family:var(--serif);font-weight:600;font-size:clamp(18px,2.2vh,23px);line-height:1.2;color:var(--scripture);
       text-wrap:pretty;text-shadow:0 1px 12px rgba(4,10,22,.75)}
     #tonight-sign{font-family:var(--serif);font-style:italic;font-weight:600;font-size:clamp(16px,1.9vh,18px);line-height:1.25;
-      color:var(--gold-soft);margin-top:2px;text-shadow:0 1px 10px rgba(4,10,22,.8)}
+      color:var(--scripture);text-shadow:0 1px 10px rgba(4,10,22,.8)}
     #tonight-sign:empty{display:none}
-    #tonight-begin{flex:0 0 auto;font-family:var(--caps);font-weight:700;font-size:16px;line-height:1.15;letter-spacing:.02em;
+    .invite-acts{flex:0 0 auto;display:flex;align-items:stretch;gap:10px}
+    #tonight-begin{font-family:var(--caps);font-weight:700;font-size:16px;line-height:1.15;letter-spacing:.02em;
       color:#081627;background:var(--sunlight);border:1px solid var(--gold-soft);border-radius:8px;
       min-height:52px;padding:8px 18px;cursor:pointer}
     #tonight-begin:hover{background:var(--gold-soft)}
     #tonight-begin:focus-visible{outline-color:var(--scripture)}
+    /* The doors to Find it (DEC-074): one dress in all three views. */
+    .finddoor{font-family:var(--serif);font-weight:600;font-size:19px;line-height:1.1;min-height:48px;padding:6px 16px;
+      color:var(--scripture);background:rgba(8,22,39,.82);border:1px solid var(--gold-soft);border-radius:8px;cursor:pointer}
+    .finddoor[hidden]{display:none}
+    .finddoor:hover{color:var(--sunlight)}
+    .pdetail .finddoor,.chart-head .finddoor{min-width:132px;margin:10px 0 4px}
 
     /* ————— stage: the dial, alone ————— */
     .stage{position:relative;flex:1;min-height:0;display:grid;place-items:center;
@@ -218,7 +235,8 @@
     .passion:empty{display:none}
     /* What the dark hours on the band are, for whoever wonders (DEC-073):
        always here, at any hour, directly under the dial that shows them. */
-    #darkened-open{display:block;margin:0 auto;min-height:44px;padding:0 14px;font-family:var(--serif);font-style:italic;
+    .underdial{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 12px}
+    #darkened-open{min-height:44px;padding:0 14px;font-family:var(--serif);font-style:italic;
       font-weight:600;font-size:18px;color:var(--gold-soft);background:transparent;border:0;cursor:pointer;
       text-decoration:underline;text-decoration-color:rgba(231,190,90,.5);text-underline-offset:4px}
     #darkened-open:hover{color:var(--sunlight)}
@@ -348,7 +366,7 @@
        the feedback is colour alone with or without reduced motion (DEC-055:
        nothing on this page moves on its own). Listed by id so it outranks each
        word's own :hover and armed colours while the finger is down. */
-    .stepper button:active,.jump:active,#darkened-open:active,.guess button:active,
+    .stepper button:active,.jump:active,#darkened-open:active,.guess button:active,.finddoor:active,
     :is(#now,#freeze,#time-toggle,#observing-toggle):active{background:rgba(231,190,90,.16);
       color:var(--scripture)}
     .stepper button:active,.jump:active{border-color:var(--gold-soft)}
@@ -679,7 +697,13 @@
       .guess button{font-size:17px;padding:6px 11px}
       #guess-yes{min-width:52px}
       @media (min-width:360px){#guess-words{flex-basis:100%}}
-      #tonight-begin{padding:8px 14px}
+      /* The words over the two doors, side by side: as tall, within a few
+         pixels, as the words beside one door were (DEC-074). */
+      .invite{flex-direction:column;gap:5px;padding-top:5px}
+      #tonight-line{text-align:center;text-wrap:balance}
+      .invite-acts{align-self:stretch;gap:8px}
+      #tonight-begin{flex:1.25 1 auto;min-height:48px;padding:6px 8px}
+      #findit-open{flex:1 1 auto;padding:6px 8px}
       /* Sun and Moon side by side, the station across the row beneath them:
          three columns cannot hold 16px times on a phone (DEC-073). */
       .bays{grid-template-columns:1fr 1fr;padding:0 0 6px}
@@ -703,11 +727,14 @@
       .modes button::after{left:-4px;right:-4px}
     }
     @media (max-width:340px){
+      .invite-acts{gap:6px}
+      #findit-open{font-size:18px}
       .modes button{font-size:14px;letter-spacing:0}
       .stepper{gap:10px}
       .pdetail{padding-left:12px}
     }
     @media screen and (min-width:721px){
+      .invite{width:min(100%,820px)}
       /* A tablet has room for the stepper and the words on one row. */
       .stepper{flex:1 1 44%}
       .rail-acts{flex:1 1 52%;align-items:center;min-height:45px}
@@ -777,7 +804,8 @@
 
       /* Chrome that cannot be operated on paper. */
       .rail, .station-toggle, #stationbar, #station-status, .modes, #now, #freeze, .tonight-toggle,
-      .guess, #tonight-begin, #darkened-open, .trouble{display:none}
+      .guess, .invite-acts, .finddoor, #darkened-open, .trouble,
+      html #bar{display:none}
       .plinth::before, .focus-context::before{display:none}
       /* The plinth's own scrim is the ground under the type; keep it. */
       .plinth{page-break-inside:auto; padding-top:4mm}
@@ -892,6 +920,38 @@
 </head>
 <body>
   <canvas id="firmament" aria-hidden="true"></canvas>
+  <!-- The front door (app/home.ts): the true sky, and one thing to do. -->
+  <section id="home" aria-label="Tonight" hidden>
+    <canvas id="home-sky" aria-hidden="true"></canvas>
+    <div class="home-top">
+      <div class="home-row">
+        <img src="day4-logo-dark.png" alt="Day4 Astronomy Observatory">
+        <button id="home-place" type="button" aria-label="Change your place">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 21s7-6.200 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.400"/></svg>
+          <span id="home-place-name"></span>
+        </button>
+      </div>
+      <div class="home-word"><p id="home-verse"></p><p id="home-ref"></p></div>
+    </div>
+    <div id="home-ground">
+      <div class="home-say" aria-live="polite">
+        <h2 id="home-title"></h2><p id="home-line"></p><p id="home-when"></p>
+      </div>
+      <div id="home-names" role="group" aria-label="Look at"></div>
+      <div class="home-acts">
+        <button id="home-camera" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3.500l1.700-2.500h5.600L16.500 8H20a1.500 1.500 0 0 1 1.500 1.500v8A1.500 1.500 0 0 1 20 19H4a1.500 1.500 0 0 1-1.500-1.500v-8A1.500 1.500 0 0 1 4 8z"/><circle cx="12" cy="13.200" r="3.400"/></svg>Use camera</button>
+        <button id="home-go" type="button" aria-haspopup="dialog">Begin tonight</button>
+        <button id="home-scope" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12.600 16.500 5l2.700 4.700L5.600 17.200zM12.400 13.500 9 21.500M12.400 13.500l4.600 8M18 3.800l3.600 6.200"/></svg>Set up my telescope</button>
+      </div>
+    </div>
+  </section>
+  <nav id="bar" aria-label="Main">
+    <button type="button" data-go="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z"/></svg>Tonight</button>
+    <button type="button" data-go="day4"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/></svg>Clock</button>
+    <button type="button" data-go="stars"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.600 5.700 6.200.7-4.600 4.200 1.300 6.100L12 16.600l-5.500 3.100 1.300-6.100L3.200 9.400l6.200-.7z"/></svg>Stars</button>
+    <button type="button" data-go="planets"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5.500"/><path d="M6.700 14.300c-3.200 2.200-4.600 3.900-4 4.800 1 1.500 6.600-.6 12-4.300s8.500-7.700 7.500-9.100c-.6-.9-2.700-.6-5.600.7"/></svg>Planets</button>
+    <button type="button" data-go="more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>More</button>
+  </nav>
   <header>
     <!-- The seal is the page's one heading (DEC-053): a reader lands on the
          brand's name, and the picture is unchanged. -->
@@ -935,11 +995,13 @@
     </section>
     <!-- The one invitation (DEC-073): what is up, and the button that shows it. -->
     <section class="invite" id="invite" aria-label="Tonight’s sky" hidden>
-      <div class="invite-words">
-        <p id="tonight-line"></p>
-        <p id="tonight-sign"></p>
+      <p id="tonight-line"></p>
+      <!-- The second door is quiet: a line, not a filled button (DEC-074). The
+           day's sign gave it this place and stands under the dial. -->
+      <div class="invite-acts">
+        <button id="tonight-begin" aria-haspopup="dialog" aria-describedby="tonight-line">Begin tonight</button>
+        <button id="findit-open" class="finddoor" aria-haspopup="dialog">Find something</button>
       </div>
-      <button id="tonight-begin" aria-haspopup="dialog" aria-describedby="tonight-line">Begin tonight</button>
     </section>
   <div class="stage" id="stage">
     <canvas id="sky" role="img" aria-describedby="sky-transcript"
@@ -950,7 +1012,10 @@
   <div class="view" id="view-day4" role="tabpanel" aria-labelledby="tab-day4">
   <section class="plinth" aria-label="Readouts and controls">
     <div class="plinth-in">
-      <button id="darkened-open" aria-haspopup="dialog">The darkened hours</button>
+      <div class="underdial">
+        <p id="tonight-sign"></p>
+        <button id="darkened-open" aria-haspopup="dialog">The darkened hours</button>
+      </div>
       <p class="passion" id="passion"></p>
       <div class="bays">
         <div class="bay">
@@ -1144,6 +1209,7 @@
           <p class="chart-sub"><b id="chart-status"></b> <span id="chart-tracked"></span></p>
           <p class="chart-where" id="chart-where"></p>
           <p class="chart-vis" id="chart-vis"></p>
+          <button id="chart-find" class="finddoor" aria-haspopup="dialog" hidden>Find it</button>
           <p class="chart-note" id="chart-note"></p>
           <p class="chart-load" id="chart-load"></p>
         </div>
@@ -1224,6 +1290,7 @@
           </svg>
           <figcaption><strong>Point in the right direction</strong>Azimuth is the direction you face, measured clockwise from north. East is 90° on this compass. The star chart puts east on the left because you look up at the sky. Altitude starts at the horizon and reaches 90° overhead. In Stargazer, open TOOLS and choose Altitude and azimuth. A needle below the horizon means the object is out of sight. Use Planets for a bearing or Constellations for a star pattern.</figcaption>
         </figure>
+        <p>To find something in the real sky, tap Find something in Stargazer, or Find it beside a planet or constellation that is up after dark. Hold up your phone and follow the arrow.</p>
         <p>In Stargazer, tap your location to search for a city or ZIP code, or save a site. Selecting a city also changes the clock to local time there.</p>
       </details>
     </section>

@@ -44,11 +44,20 @@ export function withNight(nights: readonly Night[], at: number, seen: readonly s
 export function loadNights(): readonly Night[] {
   try { return readNights(localStorage.getItem(KEY)); } catch { return []; }
 }
-export function keepNight(at: number, seen: readonly string[]): readonly Night[] {
-  const nights = withNight(loadNights(), at, seen);
-  try { localStorage.setItem(KEY, JSON.stringify(nights)); } catch { /* It is still said, only not remembered. */ }
-  return nights;
+/** Whether the device really kept it: storage can be full, or not allowed. */
+export function keepNight(at: number, seen: readonly string[]): boolean {
+  try {
+    const text = JSON.stringify(withNight(loadNights(), at, seen));
+    localStorage.setItem(KEY, text);
+    return localStorage.getItem(KEY) === text;
+  } catch {
+    return false;
+  }
 }
+/** The first two lines of the last screen. A night is only called kept if it was. */
+export const keptLines = (saved: boolean, nights: number): readonly [title: string, line: string] =>
+  saved ? ["This night is kept.", countWords(nights)]
+    : ["You looked up tonight.", "This device could not save it, so it will not be on your list."];
 export function forgetNights(): void {
   try { localStorage.removeItem(KEY); } catch { /* Nothing was kept. */ }
 }

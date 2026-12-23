@@ -15,7 +15,7 @@
 import type { Lens, Project, ScreenPoint, SkyMoment, SkyPicture, SkyThing, Vec3, View } from "../app/findit-contract";
 import type { SkyDirection } from "../app/tonight-contract";
 import { litPath } from "./moon";
-import { PLANET_COLORS, THEME } from "./theme";
+import { PLANET_COLORS, THEME, VIEW_NIGHT, VIEW_RED } from "./theme";
 
 const TAU = Math.PI * 2;
 const RAD = Math.PI / 180;
@@ -158,24 +158,9 @@ interface Palette {
   readonly planets: Readonly<Record<string, string>>;
 }
 
-const NIGHT: Palette = {
-  zenith: "#040916", low: "#18345C", dayZenith: "#12335C", dayLow: "#4C7197",
-  ground: "#070B12", groundDeep: "#020408", rim: "#3A5474",
-  bright: "#FFF9EA", middling: "#DDE8F6", dim: "#A9C0DA",
-  gold: "#E7BE5A", goldText: "#F7DE93", other: "#7E9CBD", text: "#F3ECDA", soft: "#C3D0DE",
-  moon: THEME.moonlight, moonDark: "#1A2536", sun: "#FFE9A8", edge: "#02040A",
-  planets: PLANET_COLORS,
-};
-/** Red light covers every pixel (DEC-074). The brightness of a thing survives,
- * its colour does not. */
-const RED: Palette = {
-  zenith: "#000000", low: "#1C0301", dayZenith: "#1C0301", dayLow: "#3A0804",
-  ground: "#080100", groundDeep: "#000000", rim: "#5E150D",
-  bright: "#FF5440", middling: "#DE4030", dim: "#A92C1F",
-  gold: "#F04A36", goldText: "#FF5440", other: "#8E2217", text: "#F04A36", soft: "#DE4030",
-  moon: "#F04A36", moonDark: "#2A0603", sun: "#FF5440", edge: "#000000",
-  planets: {},
-};
+const NIGHT: Palette = { ...VIEW_NIGHT, planets: PLANET_COLORS };
+/** No planet keeps its own colour in red light. */
+const RED: Palette = { ...VIEW_RED, planets: {} };
 
 /* ————— what is kept between frames ————— */
 
@@ -308,7 +293,9 @@ export function paintSky(
   const mem = memoryOf(ctx);
   const f = focalOf(lens);
   const cx = w / 2, cy = h / 2;
-  const sure = picture.trust !== "unsure";
+  // Looking round names things even when north is unsure, and the screen says
+  // so in words (DEC-081). To seek one thing, a wrong mark is worse than none.
+  const sure = picture.trust !== "unsure" || picture.survey === true;
   const shown = sure ? clamp(picture.closeness, 0, 1) || 0 : 0;
   /** Words arrive after the lights, and never as a grey smudge. */
   const spoken = ease(shown, 0.25, 0.7);
@@ -595,8 +582,10 @@ export function paintSky(
     // Low hills, the same ones each time round, so that turning looks like
     // turning. Under a degree and a half: nothing worth finding is that low.
     const facing = Math.atan2(view.forward[0], view.forward[1]) / RAD;
+    // Past the foot of the glass, however far above it the horizon has gone.
+    const foot = Math.max(drop + far * 3, far * 2);
     ctx.beginPath();
-    ctx.moveTo(-far * 4, drop + far * 3);
+    ctx.moveTo(-far * 4, foot);
     ctx.lineTo(-far * 4, drop);
     if (lean > 0.05) {
       for (let az = Math.ceil((facing - 78) / 2) * 2; az <= facing + 78; az += 2) {
@@ -607,7 +596,7 @@ export function paintSky(
       }
     }
     ctx.lineTo(far * 4, drop);
-    ctx.lineTo(far * 4, drop + far * 3);
+    ctx.lineTo(far * 4, foot);
     ctx.closePath();
     ctx.fillStyle = ink.ground;
     ctx.fill();
@@ -619,7 +608,7 @@ export function paintSky(
     // Darker toward the feet, inside the outline just drawn.
     ctx.transform(1, 0, 0, f * 0.5, 0, drop + 1);
     ctx.fillStyle = soil;
-    ctx.fillRect(-far * 4, 0, far * 8, 1);
+    ctx.fillRect(-far * 4, 0, far * 8, (foot - drop) / (f * 0.5));
     base();
 
     if (spoken > 0) {

@@ -1300,6 +1300,7 @@ export const mountFindIt: MountFindIt = (doc, host) => {
     if (!dialog.open) return;
     backdrop.stop();
     stopSensors();
+    tell(""); // the list has words of its own to stop
     if (!aiming()) return;
     show(over);
     paused = true;

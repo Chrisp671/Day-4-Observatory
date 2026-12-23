@@ -10,7 +10,7 @@ import type { Lens, SkyMoment, SkyPicture, SkyThing, Vec3, View } from "../app/f
 import type { SkyDirection } from "../app/tonight-contract";
 import { guide } from "../app/pointing";
 import {
-  closenessFor, defaultLens, edgeArrow, LABEL_MIN_PX, paintSky, project, SKY_LONG_FOV_DEG, VIDEO_LONG_FOV_DEG,
+  closenessFor, defaultLens, edgeArrow, LABEL_MIN_PX, newSkyMemory, paintSky as paintWith, project, type SkyMemory, SKY_LONG_FOV_DEG, VIDEO_LONG_FOV_DEG,
 } from "./skyview";
 import { VIEW_NIGHT } from "./theme";
 
@@ -205,6 +205,14 @@ describe("the arrow at the edge", () => {
 /* ————— the painter ————— */
 
 interface Word { text: string; x: number; y: number; px: number; w: number }
+
+/** One canvas is one sitting here, so frames follow one another as they do on the screen. */
+const sittings = new WeakMap<CanvasRenderingContext2D, SkyMemory>();
+const paintSky = (...a: Parameters<typeof paintWith>): void => {
+  const mem = sittings.get(a[0]) ?? newSkyMemory();
+  sittings.set(a[0], mem);
+  paintWith(a[0], a[1], a[2], a[3], a[4], a[5], a[6], mem);
+};
 
 function recorder() {
   const colors = new Set<string>(), words: Word[] = [], arcs: { x: number; y: number; r: number; alpha: number }[] = [];
@@ -447,6 +455,18 @@ describe("the picture", () => {
     for (let i = 1; i < 30; i++) paintSky(r.ctx, picture({ view: viewAt(180 + i / 9, 45) }), 2, i * 16, false);
     expect(r.calls.gradients).toBe(first);
     expect(r.calls.shadow).toBe(0);
+  });
+
+  it("remembers nothing of its own: a new sitting draws as the first did", () => {
+    const r = recorder();
+    const drawn = (): string => {
+      r.wipe();
+      paintWith(r.ctx, picture({ found: false }), 1, 9000, false);
+      return JSON.stringify([r.words, r.arcs]);
+    };
+    const first = drawn();
+    paintSky(r.ctx, picture({ view: viewAt(181, 44) }), 1, 0, false);
+    expect(drawn()).toBe(first);
   });
 
   it("does not claim a shape for the Moon it was not given", () => {

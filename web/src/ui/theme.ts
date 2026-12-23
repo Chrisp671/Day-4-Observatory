@@ -103,6 +103,14 @@ export const WINDOW = {
   star: "#FBFAFF", faint: "#DCE7F7", core: "#FFFDF6",
   hill: "#0A1526", hillMid: "#070F1D", hillDeep: "#040913", people: "#050B16", moonlit: "#7F9CC4",
 } as const;
+/** What stands round the drawn sky: the front door, its bar and pages, and Find it's
+ * controls. Their stylesheets write the values out, and palette.test.ts lets
+ * them hold no colour that is not in this file. */
+export const PANEL = {
+  soft: "#D6E0EC", edge: "#8FA9C6", fill: "#12233C", card: "#0E2242", rim: VIEW_NIGHT.rim,
+  bar: "#071222", barWord: "#B4C5D8", barLit: "#FFF6DC", goldDeep: "#8A5A00",
+  findLine: "#7D6A3C", findCard: "#0A1424", redEdge: "#D93A28",
+} as const;
 /** The colours an eye really notices in the brightest stars. */
 export const STAR_TINT: Readonly<Record<string, string>> = {
   Betelgeuse: "#FFC79A", Aldebaran: "#FFCB9C", Antares: "#FFB48C", Arcturus: "#FFD3A0", Pollux: "#FFE0B8",

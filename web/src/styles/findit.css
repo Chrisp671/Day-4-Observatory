@@ -1,0 +1,187 @@
+/* Find it (DEC-074): one sky, one arrow, one thing said at a time.
+   No text under 18px and no target under 48px (findit.test.ts reads this
+   file). Every colour is a variable on .fi, so red light replaces all of them. */
+.fi{
+  --f-text:#F3ECDA; --f-soft:#C3D0DE; --f-gold:#E7BE5A; --f-line:#7D6A3C;
+  --f-go:#E7BE5A; --f-go-ink:#0B0F18; --f-card:#0A1424; --f-focus:#F7DE93; --f-warn:#F7DE93;
+  --f-veil:2,4,10; --dim:.88; --fade:26px;
+  position:fixed;inset:0;width:100%;height:100vh;height:100dvh;max-width:none;max-height:none;
+  margin:0;padding:0;border:0;overflow:hidden;overflow:clip;color:var(--f-text);background:#02040A;
+  color-scheme:dark;font-family:var(--serif);font-weight:700;font-size:20px;line-height:1.28;
+  font-variant-numeric:lining-nums;
+  -webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-size-adjust:100%;
+  -webkit-user-select:none;user-select:none;
+}
+.fi[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
+.fi::backdrop{background:#000}
+.fi.red{
+  --f-text:#F04A36; --f-soft:#DE4030; --f-gold:#F04A36; --f-line:#8E2217;
+  --f-go:#3A0804; --f-go-ink:#FF5440; --f-card:#0C0100; --f-focus:#FF5440; --f-warn:#FF5440;
+  --f-veil:0,0,0;
+  background:#000;
+}
+.fi [hidden]{display:none!important}
+.fi h2,.fi p,.fi ol,.fi ul{margin:0;padding:0;list-style:none}
+
+/* ————— behind the words ————— */
+.fi-cam,.fi-video,.fi-redden,.fi-sky{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+/* Its own group, so that the red below lies on the video and on nothing else. */
+.fi-cam{isolation:isolate;overflow:hidden;background:#000;visibility:hidden}
+.fi.cam .fi-cam{visibility:visible}
+.fi-video{object-fit:cover}
+.fi-redden{display:none;background:#D93A28;mix-blend-mode:multiply}
+/* Grey first, then red over it: nothing that is not red is left to show. */
+.fi.red .fi-video{filter:grayscale(1) brightness(.7)}
+.fi.red .fi-redden{display:block}
+
+.fi-arrow,.fi-ring,.fi-cross{position:absolute;left:-100px;top:-100px;width:200px;height:200px;
+  pointer-events:none;overflow:visible;opacity:0;will-change:transform}
+.fi-arrow{z-index:1;transition:opacity .25s linear}
+.fi-arrow path{fill:var(--f-gold);stroke:rgb(var(--f-veil));stroke-width:7;stroke-linejoin:round;paint-order:stroke}
+.fi-ring circle{fill:none;stroke:var(--f-gold);stroke-width:5;stroke-dasharray:3 13;stroke-linecap:round}
+.fi-cross{--x:clamp(116px,22vh,190px);left:calc(50% - var(--x)/2);top:calc(50% - var(--x)/2);width:var(--x);height:var(--x)}
+.fi-cross :is(circle,path){fill:none;stroke:var(--f-gold);stroke-width:4;stroke-linecap:round;
+  filter:drop-shadow(0 0 2px rgb(var(--f-veil)))}
+.fi[data-screen=line] .fi-cross{opacity:1}
+/* Two things in the middle at once would be one too many, even fading. */
+.fi[data-screen=line] .fi-arrow{transition:none}
+/* Looking around: a small mark for "the middle", which is what gets named. */
+.fi[data-stage=looking] .fi-cross{opacity:.6;--x:110px}
+.fi[data-stage=looking] .fi-cross path{display:none}
+/* The sky is what was asked for; the way to something else stands back. */
+.fi[data-screen=look] .fi-foot .fi-go.fi-go{min-height:50px;font-size:21px;background:var(--f-card);color:var(--f-text)}
+.fi[data-stage=looking] .fi-hint{min-height:2.56em}
+.fi[data-stage=paused] .fi-cross{opacity:0}
+
+/* ————— buttons ————— */
+.fi button{font-family:var(--serif);font-weight:700;font-size:20px;line-height:1.1;color:var(--f-text);background:none;
+  border:1px solid transparent;border-radius:999px;cursor:pointer;min-height:48px;min-width:48px;padding:6px 14px;
+  touch-action:manipulation}
+.fi button:focus-visible{outline:3px solid var(--f-focus);outline-offset:2px}
+.fi .fi-plain{color:var(--f-soft);white-space:nowrap}
+.fi .fi-quiet{border-color:var(--f-gold);background:var(--f-card);color:var(--f-text)}
+.fi .fi-go{font-size:24px;min-height:60px;color:var(--f-go-ink);background:var(--f-go);border-color:var(--f-go)}
+.fi.red .fi-go{border-color:var(--f-text)}
+/* On is a filled mark and a drawn edge, never a colour alone. */
+.fi-toggle::before{content:"";display:inline-block;width:11px;height:11px;margin-right:8px;
+  border:2px solid currentColor;border-radius:50%}
+.fi .fi-toggle[aria-pressed=true]{border-color:currentColor;color:var(--f-text)}
+.fi-toggle[aria-pressed=true]::before{background:currentColor}
+
+/* ————— the words ————— */
+.fi-top{grid-row:1;grid-column:1;position:relative;z-index:2;padding:max(8px,env(safe-area-inset-top)) 20px var(--fade);
+  /* Full strength to the last line of words; it fades only below them. */
+  background:linear-gradient(rgba(var(--f-veil),var(--dim)) calc(100% - var(--fade)),rgba(var(--f-veil),0))}
+/* A bright picture behind pale words needs a darker veil. */
+.fi.cam{--dim:.93}
+.fi-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.fi-title{font-size:26px;line-height:1.12;font-weight:700;color:var(--f-gold);outline:none;text-wrap:balance}
+.fi-head button{margin-right:-10px}
+.fi-words{font-size:clamp(38px,11.4vw,62px);line-height:1.04;letter-spacing:-.01em}
+.fi-hint{font-size:20px;color:var(--f-soft);margin-top:4px!important;text-wrap:pretty}
+.fi-raise{display:none;flex:none;width:34px;height:40px;fill:none;stroke:var(--f-gold);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.fi.low .fi-hint{display:flex;gap:12px;align-items:center}
+.fi.low .fi-raise{display:block}
+.fi[data-stage=found] .fi-words{text-decoration:underline;text-decoration-thickness:4px;text-underline-offset:8px;padding-bottom:10px}
+/* What replaces the arrow is a sentence, not a command. */
+.fi:is([data-stage=starting],[data-stage=denied],[data-stage=unsupported],[data-stage=silent],[data-stage=paused]) .fi-words{font-size:clamp(30px,8.6vw,46px)}
+
+.fi-steps li{counter-increment:step;display:flex;gap:12px;font-size:clamp(22px,6.4vw,30px);line-height:1.15;margin-top:4px}
+.fi-steps li::before{content:counter(step);flex:none;width:1.5em;height:1.5em;margin-top:-.16em;border:2px solid var(--f-gold);border-radius:50%;
+  display:grid;place-items:center;font-size:.86em;color:var(--f-gold)}
+.fi[data-screen=line] .fi-words{font-size:24px;line-height:1.2;letter-spacing:0;color:var(--f-gold);margin-top:8px}
+
+/* ————— the way on ————— */
+.fi-foot{grid-row:3;grid-column:1;position:relative;z-index:2;display:flex;flex-direction:column;gap:8px;width:100%;
+  padding:22px 16px max(8px,env(safe-area-inset-bottom));
+  background:linear-gradient(rgba(var(--f-veil),0),rgba(var(--f-veil),.9) 24px)}
+.fi-foot>*{width:100%;max-width:560px;align-self:center}
+.fi-row{display:flex;justify-content:space-around;gap:2px}
+.fi .fi-row button{font-size:19px;padding:6px 8px}
+.fi-notice{background:var(--f-card);border:1px solid var(--f-line);border-radius:16px;padding:10px 14px;text-align:center}
+.fi-notice p{text-wrap:balance}
+.fi-answers{display:flex;justify-content:center;gap:8px;margin-top:8px}
+.fi-answers .fi-quiet{flex:1 1 auto}
+/* The one warning: an edge, a mark and words, whatever the light. */
+.fi-notice[data-id=sun]{border:3px solid var(--f-warn);color:var(--f-warn);font-size:23px;line-height:1.2}
+.fi-notice[data-id=sun] p::before{content:"!";display:inline-grid;place-items:center;width:1.3em;height:1.3em;margin-right:.4em;
+  border:2px solid currentColor;border-radius:50%;line-height:1}
+
+/* ————— the list, and the kind reasons ————— */
+.fi-body{grid-row:2;grid-column:1;position:relative;z-index:2;overflow:hidden auto;overscroll-behavior:contain;
+  padding:0 16px 32px;scrollbar-width:thin;scrollbar-color:var(--f-line) transparent;
+  /* It fades where it goes on, instead of being cut. */
+  -webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent)}
+.fi:is([data-screen=list],[data-screen=stop]) .fi-title{font-size:clamp(28px,8vw,42px);color:var(--f-text);font-weight:600;line-height:1.06}
+.fi:is([data-screen=list],[data-screen=stop]) .fi-top{--fade:14px;padding-top:max(16px,env(safe-area-inset-top))}
+.fi:is([data-screen=list],[data-screen=stop]) .fi-head{align-items:flex-start}
+.fi-body>*{max-width:620px;margin-left:auto!important;margin-right:auto!important}
+.fi-list li+li{margin-top:10px}
+.fi .fi-thing{display:grid;gap:3px;width:100%;text-align:left;border:1px solid var(--f-line);border-radius:18px;
+  background:var(--f-card);padding:12px 44px 14px 18px;position:relative;line-height:1.25}
+.fi-thing::after{content:"";position:absolute;right:20px;top:50%;width:12px;height:12px;margin-top:-7px;
+  border:solid var(--f-gold);border-width:3px 3px 0 0;transform:rotate(45deg)}
+.fi-name{font-size:30px;line-height:1.05}
+.fi-where{font-size:20px;color:var(--f-gold)}
+.fi-look{font-size:19px;color:var(--f-soft);font-weight:600}
+.fi-kind,.fi-seen{font-size:22px;padding-bottom:14px!important}
+.fi-kind{color:var(--f-soft)}
+.fi-seen{color:var(--f-gold)}
+.fi-guess{margin-top:20px;font-size:20px;color:var(--f-soft);text-align:center}
+.fi-guess p{text-wrap:balance}
+.fi-guess button{margin-top:10px}
+.fi-reason{padding-top:10px;font-size:24px}
+.fi-reason .fi-go{display:block;width:100%;margin-top:24px}
+.fi-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;bottom:0;left:0}
+
+@media (max-width:379px){
+  .fi-top{padding-left:14px;padding-right:14px}
+  .fi-foot{padding-left:10px;padding-right:10px;gap:6px}
+  .fi .fi-row button{padding:6px 5px}
+  .fi-title{font-size:24px}
+  .fi-notice{padding:8px 10px}
+}
+@media (min-width:700px) and (min-height:700px){
+  .fi-top{--fade:34px;padding:16px 36px var(--fade)}
+  .fi-title{font-size:40px}
+  .fi-words{font-size:76px}
+  .fi-hint,.fi-notice{font-size:28px}
+  .fi-steps li{font-size:36px;margin-top:10px}
+  .fi button{font-size:24px;min-height:56px}
+  .fi .fi-go{font-size:30px;min-height:72px}
+  .fi .fi-row button{font-size:24px;padding:8px 18px}
+  .fi-name{font-size:36px}
+  .fi[data-screen=line] .fi-top .fi-words{font-size:34px}
+  .fi-notice[data-id=sun]{font-size:30px}
+  .fi-where,.fi-look,.fi-guess{font-size:24px}
+}
+/* On its side a phone has width to give and no height: the words stand to the
+   left, the ways on to the right, and the middle is left to the sky. */
+@media (max-height:520px) and (min-width:640px){
+  .fi:is([data-screen=find],[data-screen=line]) .fi-top{grid-row:1/-1;width:calc(33% + 24px);padding-right:28px;pointer-events:none;
+    background:linear-gradient(90deg,rgba(var(--f-veil),var(--dim)) calc(100% - 26px),rgba(var(--f-veil),0))}
+  .fi:is([data-screen=find],[data-screen=line]) .fi-head{display:block}
+  .fi:is([data-screen=find],[data-screen=line]) .fi-title{padding-top:9px}
+  .fi:is([data-screen=find],[data-screen=line]) .fi-head button{position:fixed;z-index:3;right:max(12px,env(safe-area-inset-right));top:4px;margin:0;pointer-events:auto;
+    background:rgba(var(--f-veil),.7)}
+  .fi-top{padding:max(4px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 12px max(20px,env(safe-area-inset-left))}
+  .fi .fi-top .fi-words{font-size:36px}
+  .fi[data-screen=line] .fi-top .fi-words{font-size:23px}
+  .fi:is([data-stage=starting],[data-stage=denied],[data-stage=unsupported],[data-stage=silent],[data-stage=paused]) .fi-top .fi-words{font-size:30px}
+  .fi-steps li{font-size:22px}
+  .fi-hint{font-size:19px;line-height:1.22}
+  .fi-foot{display:grid;grid-template-columns:minmax(0,1fr) 31%;align-items:center;gap:6px 12px;background:none;pointer-events:none;
+    padding:0 max(14px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+  .fi-foot::before{content:"";position:absolute;z-index:-1;left:0;right:0;bottom:0;height:84px;max-width:none;
+    background:linear-gradient(rgba(var(--f-veil),0),rgba(var(--f-veil),.9) 24px)}
+  .fi-foot>*{max-width:none;pointer-events:auto}
+  .fi-notice,#fi-other,.fi-go.fi-go{grid-column:2}
+  .fi-notice{grid-row:1;padding:8px 10px;font-size:19px;line-height:1.2}
+  .fi-answers{flex-wrap:wrap;gap:4px;margin-top:6px}
+  #fi-other{grid-row:2}
+  .fi-row{grid-column:1;grid-row:3;justify-content:flex-start}
+  .fi-go.fi-go{grid-row:3;min-height:54px;padding:6px 8px}
+}
+@media (prefers-reduced-motion:reduce){
+  .fi-arrow{transition:none}
+}

@@ -420,6 +420,50 @@ describe("the darkened hours in words (DEC-073)", () => {
   });
 });
 
+describe("whether a door to Find it is honest (DEC-074)", () => {
+  const ask = (t: number, chart: string | null, more: Partial<SceneRequest> = {}): PlinthInput => ({
+    frame: frame(t, NYC.lat, NYC.lon),
+    request: { displayedUnixMillis: t, nowUnixMillis: t, station: NYC, lit: null, chart, ...more },
+  });
+  const planetsAt = (i: PlinthInput): string[] => scenePlanets(i).filter((p) => p.findable).map((p) => p.name);
+
+  it("opens for a planet only when it is well up in a dark sky", () => {
+    let open = 0, low = 0, day = 0;
+    for (let h = 0; h < 24 * 40; h += 29) {
+      const i = ask(NIGHT + h * 3_600_000, null);
+      const dark = i.frame.sun.altitudeDeg < -6;
+      for (const p of scenePlanets(i)) {
+        const alt = Number(/^(\d+)° up/.exec(p.where)?.[1] ?? -1);
+        if (p.findable) {
+          open++;
+          expect(dark && p.up && alt >= 8, `${p.name} at ${h}`).toBe(true);
+          expect(p.visibility).toMatch(/^Up now/);
+        } else if (dark && p.up) {
+          low++;
+          expect(alt).toBeLessThanOrEqual(8);
+          expect(p.visibility).toMatch(/clear horizon/);
+        } else if (p.up) day++;
+      }
+    }
+    expect(Math.min(open, low, day)).toBeGreaterThan(2);
+  });
+
+  it("opens for the chosen pattern under the same rule", () => {
+    expect(sceneConstellation(ask(NIGHT, "Cassiopeia"))?.findable).toBe(true);
+    expect(sceneConstellation(ask(NOON, "Cassiopeia"))?.findable).toBe(false);
+    expect(sceneConstellation(ask(NIGHT, "Crux"))?.findable).toBe(false);
+  });
+
+  it("stays shut when the sky shown is not the one overhead", () => {
+    const now = NIGHT;
+    expect(planetsAt(ask(now, null)).length).toBeGreaterThan(0);
+    for (const other of [{ nowUnixMillis: now - 3_600_000 }, { overhead: false }]) {
+      expect(planetsAt(ask(now, null, other))).toEqual([]);
+      expect(sceneConstellation(ask(now, "Cassiopeia", other))?.findable).toBe(false);
+    }
+  });
+});
+
 describe("scenePlanets (REQ-014)", () => {
   it("always carries all five, in ring order, each with a colour and final strings", () => {
     const out = scenePlanets(input(NIGHT, null));

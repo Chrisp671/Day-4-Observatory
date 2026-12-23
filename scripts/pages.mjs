@@ -186,8 +186,11 @@ try {
         assert(await p.locator("#scope").evaluate((d) => d.open), `${from}: Telescope did not open`);
         await p.locator("#sc-close").tap();
         assert.equal(await here(), from, "closing the telescope lost the page under it");
-        assert.equal(await p.evaluate(() => document.activeElement.dataset.go), "scope", "focus did not come back");
       }
+      // By keyboard; Safari gives a tapped button no focus to come back to.
+      await p.locator("#bar [data-go=scope]").press("Enter");
+      await p.locator("#sc-close").press("Enter");
+      assert.equal(await p.evaluate(() => document.activeElement.dataset.go), "scope", "focus did not come back");
       await go(p, "day4");
       const before = await text(p, "#station");
       await p.evaluate(() => document.querySelector("#earth-open").click());

@@ -23,9 +23,8 @@ export interface PagesHost {
   guessed(): boolean;
   choosePlace(): void;
   readonly findIt: FindIt;
-  full(which: "constellations" | "planets"): void;
+  full(which: "day4" | "constellations" | "planets"): void;
   keepsake(): void;
-  telescope(): void;
 }
 export interface Pages {
   show(which: PageName): void;
@@ -161,7 +160,7 @@ export function mountPages(doc: Document, host: PagesHost): Pages {
     const acts = make("div", "pg-acts");
     acts.append(
       button("pg-invite", "pg-more pg-gold", "Invite someone to look up", () => { void invite(win).then((w) => { said.textContent = w; }); }), said,
-      button("pg-scope", "pg-more", "Set up my telescope", () => host.telescope()),
+      button("pg-clock", "pg-more", "See the sky clock", () => host.full("day4")),
       button("pg-keepsake", "pg-more", "Make a picture of a special night", () => host.keepsake()),
       button("pg-place", "pg-more", "Change my place", () => host.choosePlace()));
     const nights = loadNights();

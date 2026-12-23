@@ -518,7 +518,7 @@ for (const engine of ["chromium", "webkit"]) {
       await page.locator("#exp-help").click();
       // Eyes are on the sky now, so the way there is what gets read out.
       await page.waitForFunction((n) => window.__voice.said.length > n, until);
-      await wait(page, 400);
+      await page.waitForTimeout(400);
       const guided = await voice(page), line = await text(page, ".fi-status");
       assert.equal(guided.said.slice(-guided.queue).join(" "), line, "the voice and the finder do not say the same");
       await page.locator("#fi-close").click();

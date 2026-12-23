@@ -174,6 +174,10 @@ Preserve the three seams. Views never call an astronomy API; the shell and
 painters know no astronomy, no milliseconds and no caching. A new UI painter is a
 pure function of a Scene slice — if it needs data the Scene does not carry,
 extend the contract as a reviewed change, not by reaching around it.
+Two painters move by themselves and so are given the time: `ui/skyview.ts`
+(SEAM-005, DEC-074) and `ui/window.ts` (DEC-080). What `skyview` needs from its
+last frame it is handed as a `SkyMemory`, owned by the screen and new at each
+opening. `window` keeps only one constant sprite, which no frame can change.
 
 **The architecture bar** (DEC-037, the owner's standing rule, not a preference):
 

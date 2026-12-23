@@ -169,20 +169,25 @@ interface Kept {
   readonly stars: readonly Vec3[];
   readonly figures: readonly (readonly (readonly Vec3[])[])[];
 }
-const KEPT = new WeakMap<SkyMoment, Kept>();
-function keptFor(moment: SkyMoment): Kept {
-  let kept = KEPT.get(moment);
+function keptFor(moment: SkyMoment, mem: SkyMemory): Kept {
+  let kept = mem.kept.get(moment);
   if (!kept) {
     kept = {
       stars: moment.stars.map((s) => vecOf(s.direction)),
       figures: moment.figures.map((f) => f.lines.map((line) => line.map(vecOf))),
     };
-    KEPT.set(moment, kept);
+    mem.kept.set(moment, kept);
   }
   return kept;
 }
 
-interface Memory {
+/**
+ * What one sitting's frames hand on to the next. Its caller owns it and starts
+ * a new one each time the view opens, so the painter itself remembers nothing:
+ * the same picture, moment and memory always draw the same frame.
+ */
+export interface SkyMemory {
+  readonly kept: WeakMap<SkyMoment, Kept>;
   /** One unit-sized glow per colour, placed by the transform. */
   readonly glows: Map<string, CanvasGradient>;
   readonly skies: Map<string, CanvasGradient>;
@@ -191,15 +196,8 @@ interface Memory {
   foundAt: number | null;
   foundWhat: string;
 }
-const MEMORY = new WeakMap<CanvasRenderingContext2D, Memory>();
-function memoryOf(ctx: CanvasRenderingContext2D): Memory {
-  let m = MEMORY.get(ctx);
-  if (!m) {
-    m = { glows: new Map(), skies: new Map(), labels: new Map(), foundAt: null, foundWhat: "" };
-    MEMORY.set(ctx, m);
-  }
-  return m;
-}
+export const newSkyMemory = (): SkyMemory =>
+  ({ kept: new WeakMap(), glows: new Map(), skies: new Map(), labels: new Map(), foundAt: null, foundWhat: "" });
 
 /* ————— labels ————— */
 
@@ -284,13 +282,13 @@ export function paintSky(
   ctx: CanvasRenderingContext2D, picture: SkyPicture, dpr: number, nowMs: number, reducedMotion: boolean,
   moonLook?: { readonly illuminatedFraction: number; readonly brightLimbRad: number },
   room: Room = OPEN,
+  mem: SkyMemory = newSkyMemory(),
 ): void {
   const { view, lens, moment, target, overCamera } = picture;
   const { width: w, height: h } = lens;
   if (!(w > 0 && h > 0)) return;
   const ink = picture.red ? RED : NIGHT;
   const tone = picture.red ? "red" : "night";
-  const mem = memoryOf(ctx);
   const f = focalOf(lens);
   const cx = w / 2, cy = h / 2;
   // Looking round names things even when north is unsure, and the screen says
@@ -380,7 +378,7 @@ export function paintSky(
   const inView = (p: ScreenPoint, pad: number): boolean => p.x > -pad && p.x < w + pad && p.y > -pad && p.y < h + pad;
 
   if (shown > 0.004) {
-    const kept = keptFor(moment);
+    const kept = keptFor(moment, mem);
 
     // Segments, clipped to what is in front, trimmed short of the stars they join.
     const strokeFigure = (lines: readonly (readonly Vec3[])[], trim: number, note = false): Rect | null => {

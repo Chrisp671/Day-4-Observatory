@@ -149,6 +149,13 @@ describe("read aloud", () => {
     expect(spoken(steps[2]!, plan("dark"), true, "Boston", false))
       .toEqual(["Saturn", "One.", "Two.", "Three.", verse.text, "Psalm 19:1.", "English Standard Version."]);
   });
+  it("says the night is kept once it is, and no longer to go and look", () => {
+    const p = plan("dark"), last = walk(p).at(-1)!, kept = ["This night is kept.", "Two nights so far.", "Tonight: Saturn."];
+    const said = spoken(last, p, true, "Boston", false, kept);
+    expect(said.slice(0, 3)).toEqual(kept);
+    expect(said.join(" ")).not.toContain("Take someone with you.");
+    expect(spoken(last, p, true, "Boston", false)).toContain("Take someone with you.");
+  });
   it("says every word of every verse", () => {
     for (const v of VERSES) {
       const p = plan("dark", [{ ...stop("Mars"), verse: v }]);

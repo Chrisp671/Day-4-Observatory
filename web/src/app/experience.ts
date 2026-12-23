@@ -169,8 +169,9 @@ export function deviceVoice<V extends Pick<SpeechSynthesisVoice, "lang" | "local
 }
 
 /** What "Read aloud" says for a step: the words on the screen, in order, in
- * short pieces (some browsers drop an utterance that runs past 15 seconds). */
-export function spoken(step: Step, plan: TonightPlan, live: boolean, place: string, guessed: boolean): readonly string[] {
+ * short pieces (some browsers drop an utterance that runs past 15 seconds).
+ * `kept` is what the last screen says once this night has been kept. */
+export function spoken(step: Step, plan: TonightPlan, live: boolean, place: string, guessed: boolean, kept: readonly string[] = []): readonly string[] {
   const all = ((): string[] => {
     switch (step.kind) {
       case "threshold":
@@ -184,6 +185,7 @@ export function spoken(step: Step, plan: TonightPlan, live: boolean, place: stri
       case "story":
         return [step.stop.title, step.stop.story, ...verseAloud(step.stop.verse)];
       case "closing": {
+        if (kept.length > 0) return [...kept, ...verseAloud(CLOSING_VERSE)];
         const c = closingWords(plan, live);
         return [c.title, live && plan.state === "dark" ? "Take someone with you." : "", c.line, ...verseAloud(CLOSING_VERSE)];
       }
@@ -527,7 +529,12 @@ export const mountExperience = (doc: Document, host: ExperienceHost, findIt: Fin
     }
   }
   const known = (): boolean => placeKnown(host.placeName(), host.guessed());
-  const sayStep = (): void => say([...(why === "" ? [] : [why]), ...spoken(step(), plan, host.live(), host.placeName(), host.guessed())]);
+  const seenNames = (): string[] => plan.stops.map((x) => x.title.replace(/^The /, "the "));
+  /** The last screen once the night is kept, shown and read aloud alike. */
+  const keptWords = (): readonly [string, string, string, string] =>
+    ["This night is kept.", countWords(loadNights().length), `Tonight: ${listWords(seenNames())}.`, tomorrowWords(host.at(), host.station())];
+  const sayStep = (): void => say([...(why === "" ? [] : [why]),
+    ...spoken(step(), plan, host.live(), host.placeName(), host.guessed(), kept ? keptWords() : [])]);
   function nameAloud(hasVoice: boolean): void {
     aloud.textContent = hasVoice ? "Read aloud" : "No voice here";
     if (hasVoice) aloud.removeAttribute("aria-label");
@@ -770,12 +777,12 @@ export const mountExperience = (doc: Document, host: ExperienceHost, findIt: Fin
       void invite(win).then((w) => { passed = w; if (dialog.open && step().kind === "closing") { draw(true); status.textContent = w; } });
     });
     if (kept) {
-      const names = plan.stops.map((x) => x.title.replace(/^The /, "the "));
+      const [title, count, tonight, tomorrow] = keptWords();
       return show("exp-closing exp-kept", [
-        heading("exp-headline", "This night is kept."),
-        ...maybe("exp-line", countWords(loadNights().length)),
-        el("p", "exp-note", `Tonight: ${listWords(names)}.`),
-        ...maybe("exp-note", tomorrowWords(host.at(), host.station())),
+        heading("exp-headline", title),
+        ...maybe("exp-line", count),
+        el("p", "exp-note", tonight),
+        ...maybe("exp-note", tomorrow),
         verseBlock(CLOSING_VERSE),
         pass("exp-quiet exp-help"), ...maybe("exp-note", passed),
       ], [close()], inPlace);
@@ -784,7 +791,7 @@ export const mountExperience = (doc: Document, host: ExperienceHost, findIt: Fin
     if (live && plan.state === "dark") {
       return show("exp-closing", [heading("exp-headline", c.title), el("p", "exp-line", "Take someone with you."), el("p", "exp-note", c.line), verseBlock(CLOSING_VERSE)],
         [back(), button("exp-saw", "exp-go", "We saw it", () => {
-          keepNight(host.at(), plan.stops.map((x) => x.title.replace(/^The /, "the ")));
+          keepNight(host.at(), seenNames());
           kept = true;
           render();
         })], inPlace);

@@ -12,6 +12,7 @@ import { guide } from "../app/pointing";
 import {
   closenessFor, defaultLens, edgeArrow, LABEL_MIN_PX, paintSky, project, SKY_LONG_FOV_DEG, VIDEO_LONG_FOV_DEG,
 } from "./skyview";
+import { VIEW_NIGHT } from "./theme";
 
 const RAD = Math.PI / 180;
 const LENS: Lens = { width: 390, height: 844, longFovDeg: 68 };
@@ -361,6 +362,20 @@ describe("the picture", () => {
     }
   });
 
+  it("looking round, still names what is there when north is unsure (DEC-081)", () => {
+    expect(painted(picture({ trust: "unsure", survey: true, target: null, found: false })).names).not.toEqual([]);
+  });
+
+  it("fills the glass with ground when the phone points at the feet", () => {
+    for (const alt of [-60, -89, -90]) {
+      const r = recorder();
+      paintSky(r.ctx, picture({ view: viewAt(180, alt), target: null, found: false, moment: { ...MOMENT, stars: [], figures: [], things: [] } }), 1, 0, true);
+      const ys = r.points.map((p) => p.y);
+      expect(Math.min(...ys), `${alt}`).toBeLessThanOrEqual(0);
+      expect(Math.max(...ys), `${alt}`).toBeGreaterThanOrEqual(LENS.height);
+    }
+  });
+
   it("writes the compass on the ground, and only there", () => {
     const low = painted(picture({ view: viewAt(180, 8) }));
     expect(low.names).toContain("S");
@@ -384,7 +399,7 @@ describe("the picture", () => {
     const over = painted(picture({ overCamera: true }));
     expect(over.calls.clear).toBe(2);
     expect(painted(picture()).calls.clear).toBe(0);
-    expect(over.colors.has("#040916")).toBe(false);
+    expect(over.colors.has(VIEW_NIGHT.zenith)).toBe(false);
   });
 
   it("in red, every colour is red on black", () => {

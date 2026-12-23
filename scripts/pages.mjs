@@ -119,6 +119,20 @@ try {
       assert.equal(await p.evaluate(() => document.activeElement.getAttribute("aria-label") ?? document.activeElement.textContent), name);
       await p.context().close();
     })(),
+    (async () => { // a minute passing leaves the sky where a hand turned it
+      const p = await visit(browser, [390, 780], NIGHT);
+      const box = await p.locator("#home-sky").boundingBox(), y = box.y + 300;
+      await p.mouse.move(300, y);
+      await p.mouse.down();
+      await p.mouse.move(120, y, { steps: 6 });
+      await p.mouse.up();
+      const looking = () => p.evaluate(() => document.getElementById("home").classList.contains("looking"));
+      assert.equal(await looking(), true);
+      await p.evaluate(() => { globalThis.__later = 2 * 60_000; document.dispatchEvent(new Event("visibilitychange")); });
+      assert.equal(await looking(), true, "a minute passed, and the sky swung back");
+      await p.mouse.click(120, y - 200);
+      await p.context().close();
+    })(),
     (async () => { // the picture a shared link shows
       const html = await (await fetch(url)).text();
       assert.match(html, /property="og:image" content="https:\/\/[^"]+\/share\.jpg"/);

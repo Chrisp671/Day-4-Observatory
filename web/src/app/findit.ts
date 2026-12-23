@@ -671,6 +671,9 @@ export const mountFindIt: MountFindIt = (doc, host) => {
       backdrop.stop();
       win.cancelAnimationFrame(frame);
       frame = 0;
+      // Nothing of the last hunt stays behind a list or a refusal.
+      arrow.style.opacity = ring.style.opacity = "0";
+      canvas.width = canvas.height = 0;
     }
     body.scrollTop = 0;
   }
@@ -1304,7 +1307,8 @@ export const mountFindIt: MountFindIt = (doc, host) => {
         pageTheme = themeTag.content;
         themeTag.content = "#000000";
       }
-      paused = lost = wasLined = near = maybe = low = back = false;
+      // "Not now" was said of the last visit, whose line-up is gone with it.
+      paused = lost = wasLined = near = maybe = low = back = declined = false;
       anchor = null;
       seenIt = news = "";
       setRed(options.red ?? false);

@@ -70,6 +70,13 @@ describe("the planets, said plainly", () => {
     const order = lines.map((l) => ["up", "later", "away"].indexOf(l.state));
     expect(order).toEqual([...order].sort());
   });
+  it("counts a planet that is up but still behind the roofs as coming, not as missed", () => {
+    useZone("America/Chicago");
+    // Jupiter rises at about 9:45 pm and needs most of an hour to clear them.
+    const at = civilInstant(2026, 11, 22, 22, 5);
+    const jupiter = planetLines(skyTime(at, FORT_WORTH), FORT_WORTH).find((l) => l.name === "Jupiter")!;
+    expect(jupiter).toMatchObject({ state: "later", words: expect.stringMatching(/^Still low\. Look east from about 10:\d\d pm\.$/) });
+  });
   it("promises nothing where it does not get dark", () => {
     useZone("Europe/Oslo");
     const now = civilInstant(2026, 5, 21, 22);

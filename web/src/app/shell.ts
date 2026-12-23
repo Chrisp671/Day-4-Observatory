@@ -205,7 +205,12 @@ export const IDS = {
 } as const;
 
 /** What the shell can tell the app about. */
+/** Where the bar at the foot of every screen leads (DEC-080). */
+export type BarPlace = "home" | "day4" | "stars" | "planets" | "more";
+
 export interface ShellHandlers {
+  /** A place in the bar was pressed. */
+  readonly onGo: (to: BarPlace) => void;
   /** Rotate the time scale and its pointer coordinates together. */
   readonly onOrientation: (midnight: boolean) => void;
   readonly onOrbits: (open: boolean) => void;
@@ -326,6 +331,8 @@ export interface Shell {
   clearJumpNotes(): void;
   /** Show one view and mark its tab; the others are hidden, not removed. */
   showMode(mode: Mode): void;
+  /** Mark where the viewer is in the bar. */
+  showPlace(at: BarPlace): void;
   /** A one-line note under the chart's words ("loading chart…"); "" clears it. */
   chartStatus(text: string): void;
   /** The first-visit hint (DEC-055): shown until a planet has been lit or
@@ -1043,6 +1050,14 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
       tabs.set(mode, tab);
     }
   }
+  const bar = [...doc.querySelectorAll<HTMLButtonElement>("#bar [data-go]")];
+  for (const b of bar) b.addEventListener("click", () => handlers.onGo(b.dataset["go"] as BarPlace));
+  const showPlace = (at: BarPlace): void => {
+    for (const b of bar) {
+      if (b.dataset["go"] === at) b.setAttribute("aria-current", "page");
+      else b.removeAttribute("aria-current");
+    }
+  };
   const showMode = (mode: Mode): void => {
     for (const { mode: m } of MODES) {
       const view = views[m];
@@ -1779,7 +1794,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
   return {
     // Only for a search still open: a late list may not write over what came next.
     searchAgain: () => { if (bay?.classList.contains("open") && cityIn !== null && cityIn.value.trim() !== "") searchCities(); },
-    fit, paint, isFoldOpen, showPreview, showStation, stationStatus, showGuess, guessStatus, chooseLocation, isChoosing, showInvitation, setLocating, jumpNote, clearJumpNotes, showMode, showFrozen, showTrouble, showReport, reportCopied, chartStatus, showHint };
+    fit, paint, isFoldOpen, showPreview, showStation, stationStatus, showGuess, guessStatus, chooseLocation, isChoosing, showInvitation, setLocating, jumpNote, clearJumpNotes, showMode, showPlace, showFrozen, showTrouble, showReport, reportCopied, chartStatus, showHint };
 }
 
 /* ————— the darkened arc: where a tap asks about it (DEC-073) ————— */

@@ -18,7 +18,7 @@ import "./styles/pages.css";
 import { readView, shareFragment } from "./app/share";
 import { midnightUp } from "./app/playback";
 import { scene, type Scene } from "./app/scene";
-import { bind, type CityOption, type Shell, type Stage } from "./app/shell";
+import { bind, type BarPlace, type CityOption, type Shell, type Stage } from "./app/shell";
 import { loadStation, saveStation, type Station } from "./app/location";
 import {
   deviceZone, guessStation, guessWords, locateFailure, LOCATING_WORDS, placed, planKey, refineGuess, UNPLACED_NAME,
@@ -323,6 +323,27 @@ function locateMe(): void {
   );
 }
 
+function toNow(): void {
+  // "Return to the present" includes releasing a held clock. Clearing the offset
+  // alone left NOW armed and inert while frozen — the offset is unused then — so
+  // the button promised a present it could not reach.
+  const next = returnToPresent();
+  const wasFrozen = frozenAt !== null;
+  offsetMillis = next.offsetMillis;
+  frozenAt = next.frozenAt;
+  if (wasFrozen) shell.showFrozen(false);
+  tick();
+}
+function showView(next: Mode): void {
+  mode = next;
+  if (!shared) saveMode(mode);
+  shell.showMode(mode);
+  // Day 4's stage may have just come back into the layout: refit before painting.
+  stage = shell.fit();
+  openChart();
+  tick();
+}
+
 /* ————— the shell ————— */
 let showOrbits = false;
 const shell = bind(document, {
@@ -366,17 +387,6 @@ const shell = bind(document, {
     frozenAt = next.frozenAt;
     tick();
   },
-  onNow: () => {
-    // "Return to the present" includes releasing a held clock. Clearing the offset
-    // alone left NOW armed and inert while frozen — the offset is unused then — so
-    // the button promised a present it could not reach.
-    const next = returnToPresent();
-    const wasFrozen = frozenAt !== null;
-    offsetMillis = next.offsetMillis;
-    frozenAt = next.frozenAt;
-    if (wasFrozen) shell.showFrozen(false);
-    tick();
-  },
   onFreeze: () => {
     // Freeze at whatever is on the dial right now, so the button holds the
     // instant the viewer is already looking at; release returns to live.
@@ -403,6 +413,9 @@ const shell = bind(document, {
   sharedArea: shared ? (shared.station ? "approximate" : "own") : invalidLink ? "invalid" : null,
   onBegin: () => experience.open(),
   onKeepsake: () => keepsake.open(),
+  onNow: toNow,
+  onMode: showView,
+  onGo: (to) => goTo(to),
   onFind: (target, back) => findIt.open({
     ...(target === null ? {} : { target }),
     // Once its screen has gone: nothing under an open one can take the focus.
@@ -474,15 +487,6 @@ const shell = bind(document, {
     firmamentKey = "";
     tick();
   },
-  onMode: (next: Mode) => {
-    mode = next;
-    if (!shared) saveMode(mode);
-    shell.showMode(mode);
-    // Day 4's stage may have just come back into the layout: refit before painting.
-    stage = shell.fit();
-    openChart();
-    tick();
-  },
   onChart: (name: string) => {
     chartPicked = true;
     chooseChart(name);
@@ -546,49 +550,38 @@ const pages = mountPages(document, {
   keepsake: () => keepsake.open(),
   telescope: () => scope.open(),
 });
-const bar = [...document.querySelectorAll<HTMLButtonElement>("#bar [data-go]")];
-const markBar = (at: string): void => {
-  for (const b of bar) {
-    if (b.dataset["go"] === at) b.setAttribute("aria-current", "page");
-    else b.removeAttribute("aria-current");
-  }
-};
 /** The new screens are about the present: a clock moved in the instrument is let go. */
 function toPresent(): void {
-  if (!host.live()) document.getElementById("now")?.click();
+  if (!host.live()) toNow();
 }
 function goHome(): void {
   toPresent();
   pages.hide();
   home.show();
-  markBar("home");
+  shell.showPlace("home");
   window.scrollTo(0, 0);
 }
 function goPage(to: PageName): void {
   toPresent();
   home.hide();
   pages.show(to);
-  markBar(to);
+  shell.showPlace(to);
 }
-const TAB: Readonly<Record<Mode, string>> = { day4: "day4", constellations: "stars", planets: "planets" };
+const TAB: Readonly<Record<Mode, BarPlace>> = { day4: "day4", constellations: "stars", planets: "planets" };
 function leaveHome(to: Mode): void {
   home.hide();
   pages.hide();
-  document.getElementById(`tab-${to}`)?.click();
-  // The stage had no size while the front door stood over it.
-  stage = shell.fit();
+  // The stage had no size while the front door stood over it; the view refits it.
   firmamentKey = "";
+  showView(to);
   tick();
-  markBar(TAB[to]);
+  shell.showPlace(TAB[to]);
   window.scrollTo(0, 0);
 }
-for (const b of bar) {
-  b.addEventListener("click", () => {
-    const to = b.dataset["go"];
-    if (to === "home") goHome();
-    else if (to === "day4") leaveHome("day4");
-    else goPage(to as PageName);
-  });
+function goTo(to: BarPlace): void {
+  if (to === "home") goHome();
+  else if (to === "day4") leaveHome("day4");
+  else goPage(to);
 }
 
 /** A place for the keepsake, "Fort Worth, Texas, US" with its ZIP code if that is how it was found. */
@@ -750,7 +743,7 @@ if (mode === "constellations" && shared?.target) {
 openChart();
 tick();
 // A shared link was sent to show one thing, so it opens on that thing.
-if (shared) markBar(TAB[mode]); else goHome();
+if (shared) shell.showPlace(TAB[mode]); else goHome();
 void loadCities().then((list) => {
   // No list: the file did not arrive (the app was opened, then the network
   // went) or did not pass its check. Coordinates still name the station and

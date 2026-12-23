@@ -23,6 +23,7 @@ import { fmt12 } from "./clock12";
 import { altAz, CONSTELLATIONS, DARK_ENOUGH_ALTITUDE_DEG, skyEntry, type Constellation } from "./constellations";
 import type { Station } from "./location";
 import { dailySign, heightWords, WEEKDAYS, windWord } from "./signs";
+import { spot } from "./spots";
 import { PATTERNS, verseFor, wordsFor, type TargetWords } from "./stories";
 import type { Verse } from "./verse";
 import type { SkyDirection, SkyTarget, TargetLocator, TonightPlan, TonightPlanner, TonightStop } from "./tonight-contract";
@@ -38,6 +39,12 @@ const THIN_MOON = 0.06;
 const MAX_STOPS = 3;
 /** Above this sun altitude only the brighter stars have come out. */
 const FULLY_DARK_DEG = -12;
+
+/** Told by one bright star, so out at first dark. A shape waits for its fainter
+ * stars, and nobody should be sent to look for the Dipper before it is there. */
+const FIRST_OUT: ReadonlySet<string> = new Set([
+  "Canis Major", "Lyra", "Aquila", "Boötes", "Auriga", "Centaurus", "Carina", "Eridanus",
+]);
 
 export { heightWords };
 
@@ -68,7 +75,11 @@ const wanderer = (target: SkyTarget): Wanderer | null => {
 export const locate: TargetLocator = (target, at, station) => {
   try {
     let place: Place;
-    if (target.kind === "constellation") {
+    if (target.kind === "spot") {
+      const s = spot(target.name);
+      if (s === null) return NOWHERE;
+      place = altAz(s.raHours, s.decDeg, localSidereal(at, station.lon), station.lat);
+    } else if (target.kind === "constellation") {
       const c = pattern(target.name);
       if (c === undefined) return NOWHERE;
       place = altAz(c.raHours, c.decDeg, localSidereal(at, station.lon), station.lat);
@@ -136,8 +147,10 @@ function candidates(viewAt: number, station: Station, moonFraction: number, dusk
   if (moonFraction >= THIN_MOON) offer(moon, moonAt, 30, () => setWithinDay("Moon", viewAt, lat, lon));
 
   for (const name of ["Venus", "Jupiter", "Mars", "Saturn", "Mercury"] as const) {
-    const ease = planetEase(name, magnitude(name, viewAt));
-    if (ease === null) continue;
+    const mag = magnitude(name, viewAt), easy = planetEase(name, mag);
+    if (easy === null) continue;
+    // A dim Mars comes out after the bright stars do.
+    const ease = easy - (duskOnly && mag > 0.2 ? 8 : 0);
     const target: SkyTarget = { kind: "planet", name };
     offer(target, locate(target, viewAt, station), ease, () => setWithinDay(name, viewAt, lat, lon));
   }
@@ -153,7 +166,8 @@ function candidates(viewAt: number, station: Station, moonFraction: number, dusk
     const inGlare = moonlit && separationDeg(direction, moonAt) < GLARE_DEG;
     if (drowned(name, duskOnly, inGlare)) continue;
     const washed = words.faint && (duskOnly || moonlit) ? 3 : 0;
-    offer(target, direction, words.ease - washed - (inGlare ? 4 : 0), () => {
+    const early = duskOnly && !FIRST_OUT.has(name) ? 6 : 0;
+    offer(target, direction, words.ease - washed - early - (inGlare ? 4 : 0), () => {
       const wait = skyEntry(c, lst, lat).untilMillis;
       return wait === null ? null : viewAt + wait;
     });
@@ -182,11 +196,12 @@ function lasting(c: Pick<Candidate, "setsAt">, viewAt: number, night: Night): st
 }
 
 function headline(c: Candidate, viewAt: number, night: Night, waiting: boolean): string {
-  const verb = waiting ? "will be up" : c.words.plural === true ? "are up" : "is up";
-  const d = c.direction;
-  const place = d.altitudeDeg > COMFORT_HIGH_DEG ? "nearly overhead"
-    : `in the ${windWord(d.azimuthDeg)}`;
-  return `${c.words.title} ${verb} ${place} ${lasting(c, viewAt, night)}.`;
+  // An invitation, not a report; and "in the east until daybreak" was untrue of
+  // a thing that crosses the whole sky by then.
+  const d = c.direction, name = c.words.title.replace(/^The /, "the ");
+  const place = d.altitudeDeg > COMFORT_HIGH_DEG ? "nearly straight up" : windWord(d.azimuthDeg);
+  return waiting ? `After dark, look ${place} for ${name}.`
+    : `Look ${place} for ${name}. ${c.words.plural === true ? "They are" : "It is"} up ${lasting(c, viewAt, night)}.`;
 }
 
 interface Moment {

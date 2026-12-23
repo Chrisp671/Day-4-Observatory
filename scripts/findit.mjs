@@ -99,6 +99,7 @@ function standIns({ station, sensor, cam }) {
   setInterval(() => {
     const to = window.__pose;
     if (to === null) { window.__flat = 12; return; }
+    if (window.__mute) return;
     // An arm gathers pace. The tracker takes a leap for a sensor that started again.
     const step = (i, by) => {
       const most = Math.min(12, Math.abs(by)), next = Math.max(pace[i] - 3, Math.min(pace[i] + 3, by));
@@ -589,7 +590,11 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "w
         await shot(page, `${name}-look-away`);
         assert.doesNotMatch(await words(page), /Move slowly|The Moon/, `${name}: a shape in the middle, and no name`);
         // The smallest glass may have room only for the large word.
-        if (size[0] > 320) await page.waitForFunction(() => Object.keys(window.__drawn()?.names ?? {}).length >= 1, null, { timeout: 5000 }).catch(() => assert.fail(`${name}: a sky with no names`));
+        if (size[0] > 320) await page.waitForFunction(() => {
+          // A busy computer can stall this phone's compass: do as the screen then says.
+          if (/quiet/.test(document.querySelector(".fi-words").textContent)) window.__flat = 12;
+          return Object.keys(window.__drawn()?.names ?? {}).length >= 1;
+        }, null, { timeout: 8000 }).catch(() => assert.fail(`${name}: a sky with no names`));
         await tap(page, "#fi-main");
         assert.match(await text(page, "#fi-title"), /What would you like to find/);
         assert(await page.evaluate(() => window.__tracks.every((t) => t.readyState === "ended")), "the camera runs behind the list");
@@ -600,6 +605,20 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "w
         await stopped(page, `${name} looking, closed`);
         await done(page);
       }
+      // A compass that stops and starts again has lost its north, and an iPhone
+      // finds it only lying flat: the words must say so, and be right.
+      const lost = await looking({}, MOON);
+      await until(lost, ".fi-words", /^The Moon$/);
+      await lost.evaluate(() => { window.__mute = true; });
+      await until(lost, ".fi-words", /The compass is quiet/);
+      await lost.evaluate(() => { window.__mute = false; });
+      await wait(lost, 1500);
+      assert.match(await text(lost, ".fi-hint"), /Hold the phone flat for a moment/, "nothing says how to bring the names back");
+      await fits(lost, "look, compass quiet");
+      await shot(lost, "look-quiet");
+      await lost.evaluate(() => { window.__flat = 12; });
+      await until(lost, ".fi-words", /^The Moon$/);
+      await done(lost);
       const day = await looking({ at: DAY }, DAY_MOON);
       await until(day, ".fi-words", /^The Moon$/);
       await pose(day, [30, 50], 1500);

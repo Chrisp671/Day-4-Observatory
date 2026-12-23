@@ -3,21 +3,17 @@
  * tonight, said in sentences, each with a picture and a way to find it. The
  * full lists and their figures are one tap on, for whoever wants every one.
  */
-import { nightAround, riseWithinDay, setWithinDay, type Wanderer } from "../engine/nightsky";
-import { aimAtWanderer } from "../engine/telescope";
-import { frame } from "../engine/frame";
 import { PLANET_PHOTOS } from "../ui/photos";
 import { THEME, WINDOW } from "../ui/theme";
 import { fmt12, unbroken } from "./clock12";
-import { DARK_ENOUGH_ALTITUDE_DEG } from "./constellations";
 import { drawMoon } from "./experience";
 import type { FindIt, SkyFigure } from "./findit-contract";
 import { findSky } from "./findsky";
 import { invite } from "./invite";
 import type { Station } from "./location";
+import { planetLines } from "./planetlines";
 import { countWords, dayWords, forgetNights, listWords, loadNights } from "./nights";
-import { skyTime, whereLine, type SkyTime } from "./telescope";
-import { windWord } from "./signs";
+import { skyTime, type SkyTime } from "./telescope";
 import type { SkyTarget } from "./tonight-contract";
 
 export type PageName = "stars" | "planets" | "more";
@@ -39,39 +35,6 @@ export interface Pages {
 
 const MINUTE = 60_000;
 const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
-const UP_DEG = 8;
-
-export interface PlanetLine {
-  readonly name: Wanderer;
-  readonly state: "up" | "later" | "away";
-  readonly words: string;
-}
-/** Every bright wanderer, and the plain truth about it tonight. */
-export function planetLines(sky: SkyTime, { lat, lon }: Station): readonly PlanetLine[] {
-  const night = sky.state === "none" ? null : nightAround(sky.viewAt, lat, lon, DARK_ENOUGH_ALTITUDE_DEG);
-  const end = night?.until ?? sky.viewAt + 24 * 60 * MINUTE;
-  const lines = (["Moon", "Venus", "Jupiter", "Saturn", "Mars", "Mercury"] as const).map((name): PlanetLine => {
-    if (night === null) return { name, state: "away", words: "It does not get dark tonight." };
-    const now = aimAtWanderer(name, sky.viewAt, lat, lon);
-    if (now.altitudeDeg >= UP_DEG) {
-      const set = setWithinDay(name, sky.viewAt, lat, lon);
-      return { name, state: "up", words: `${whereLine(now)}. ${set === null || set >= end ? "Up all night." : `Goes down at ${fmt12(set)}.`}` };
-    }
-    // When it climbs clear of the roofs, whether it has risen already or not.
-    let clear = sky.viewAt;
-    let then = now;
-    while (clear < end && then.altitudeDeg < UP_DEG) then = aimAtWanderer(name, clear += 10 * MINUTE, lat, lon);
-    if (clear < end) {
-      const wind = windWord(then.azimuthDeg);
-      const rise = now.altitudeDeg > 0 ? null : riseWithinDay(name, sky.viewAt, lat, lon);
-      return { name, state: "later", words: rise === null || rise > clear
-        ? `Still low. Look ${wind} from about ${fmt12(clear)}.` : `Comes up in the ${wind} at ${fmt12(rise)}.` };
-    }
-    return { name, state: "away", words: "Not up in the dark tonight." };
-  });
-  const rank = { up: 0, later: 1, away: 2 } as const;
-  return lines.sort((a, b) => rank[a.state] - rank[b.state]);
-}
 
 /** A figure as it will hang in the sky, to fit a small square. */
 function drawFigure(canvas: HTMLCanvasElement, f: SkyFigure, dpr: number): void {
@@ -174,8 +137,7 @@ export function mountPages(doc: Document, host: PagesHost): Pages {
       let pic: Node;
       if (p.name === "Moon") {
         const c = square(), ctx = c.getContext("2d");
-        const phase = frame(t.viewAt, s.lat, s.lon).moon;
-        if (ctx !== null) drawMoon(ctx, c.width / 2, c.width / 2, c.width * 0.42, THEME.moonlight, phase);
+        if (ctx !== null) drawMoon(ctx, c.width / 2, c.width / 2, c.width * 0.42, THEME.moonlight, sky.light(t.viewAt, s).moon);
         pic = c;
       } else {
         const photo = PLANET_PHOTOS.get(p.name)!, img = make("img", "pg-pic");

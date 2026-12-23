@@ -9,12 +9,11 @@
  * Always about the present: by day it shows the sky as it will stand at first
  * dark, and says so. A travelled clock belongs to the instrument.
  */
-import { frame } from "../engine/frame";
 import { THEME } from "../ui/theme";
 import { gazeAt, MAX_PITCH, paintWindow, place, REST_PITCH, scaleOf, type Gaze, type Pane, type WindowPicture } from "../ui/window";
 import { fmt12, unbroken } from "./clock12";
 import { drawMoon } from "./experience";
-import type { FindIt, SkyFigure, SkyMoment, SkyThing } from "./findit-contract";
+import type { FindIt, SkyFigure, SkyLight, SkyMoment, SkyThing } from "./findit-contract";
 import { findSky } from "./findsky";
 import type { Station } from "./location";
 import { countWords, loadNights } from "./nights";
@@ -97,7 +96,7 @@ export function mountHome(doc: Document, host: HomeHost): Home {
   let dpr = 1;
   let plan: TonightPlan | null = null;
   let moment: SkyMoment | null = null;
-  let light: ReturnType<typeof frame> | null = null;
+  let light: SkyLight | null = null;
   let picked: SkyThing | null = null;
   let figure: SkyFigure | null = null;
   let figureAt = 0;
@@ -136,7 +135,6 @@ export function mountHome(doc: Document, host: HomeHost): Home {
     go.textContent = showing ? "Show me where" : plan.state === "waiting" ? "See the plan" : "Begin tonight";
     if (showing) go.setAttribute("aria-label", `Show me where ${picked!.title.replace(/^The /, "the ")} is`);
     else go.removeAttribute("aria-label");
-    quiet(picked !== null);
     for (const b of chips.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset["name"] === picked?.target.name));
   }
 
@@ -152,6 +150,7 @@ export function mountHome(doc: Document, host: HomeHost): Home {
     picked = t;
     figure = figureOf(t);
     figureAt = performance.now();
+    quiet(t !== null);
     say();
     if (t !== null) face(gazeAt(t.direction, pane, clearOf(false)));
     else faceFirst();
@@ -174,10 +173,13 @@ export function mountHome(doc: Document, host: HomeHost): Home {
     madeFor = key;
     plan = tonightPlan(now, s);
     moment = sky.moment(plan.viewAt, s);
-    light = frame(plan.viewAt, s.lat, s.lon);
+    light = sky.light(plan.viewAt, s);
     const list = offers(plan, moment);
     const kept = picked;
     picked = kept === null || moved ? null : list.find((t) => t.target.name === kept.target.name) ?? null;
+    // A minute passing takes nobody's eyes off what they turned to; only a new
+    // place, or the chosen thing gone down, brings the first view back.
+    if (moved || (kept !== null && picked === null)) quiet(false);
     // The lines turn with their stars; ones that have only now arrived are drawn in.
     const drawn = figure !== null;
     figure = figureOf(picked);
@@ -334,6 +336,7 @@ export function mountHome(doc: Document, host: HomeHost): Home {
       shown = true;
       root.hidden = false;
       doc.documentElement.dataset["home"] = "";
+      quiet(picked !== null);
       fit();
       refresh();
       say();

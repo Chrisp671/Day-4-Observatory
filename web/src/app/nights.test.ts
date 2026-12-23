@@ -3,7 +3,7 @@ import { civilInstant, useZone } from "../engine/civil";
 import { unbroken } from "./clock12";
 import { bareLink, INVITE_WORDS, invite } from "./invite";
 import { countWords, dayWords, listWords, nightOf, readNights, withNight } from "./nights";
-import { planetLines } from "./pages";
+import { planetLines } from "./planetlines";
 import { skyTime } from "./telescope";
 
 const FORT_WORTH = { lat: 32.65, lon: -97.38, tz: "America/Chicago" };

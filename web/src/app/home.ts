@@ -10,6 +10,7 @@
  * dark, and says so. A travelled clock belongs to the instrument.
  */
 import { frame } from "../engine/frame";
+import { THEME } from "../ui/theme";
 import { gazeAt, MAX_PITCH, paintWindow, place, REST_PITCH, scaleOf, type Gaze, type Pane, type WindowPicture } from "../ui/window";
 import { fmt12, unbroken } from "./clock12";
 import { drawMoon } from "./experience";
@@ -244,7 +245,7 @@ export function mountHome(doc: Document, host: HomeHost): Home {
       sun: light.sun,
       chosen: picked?.direction ?? plan?.stops[0]?.direction ?? null,
       seconds: still.matches ? 0 : now / 1000,
-      drawMoon: (c, x, y, r) => drawMoon(c, x, y, r, "#F2EDE0", phase),
+      drawMoon: (c, x, y, r) => drawMoon(c, x, y, r, THEME.moonlight, phase),
     }, dpr);
     if (busy) raf = win.requestAnimationFrame(draw);
     else if (!still.matches) timer = win.setTimeout(() => { raf = win.requestAnimationFrame(draw); }, doc.querySelector("dialog[open]") ? 600 : IDLE_MS);

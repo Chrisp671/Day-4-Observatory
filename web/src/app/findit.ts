@@ -1017,7 +1017,7 @@ export const mountFindIt: MountFindIt = (doc, host) => {
         // A poor compass is said in words, above; a blank glass would say less.
         trust,
         closeness: 1, found: false, red, overCamera: camState === "on",
-      }, dpr(), t, calm.matches, moonLook(), roomLeft(w, h), memory);
+      }, dpr(), t, calm.matches, memory, moonLook(), roomLeft(w, h));
     }
     if (t >= quietUntil) tell(heard(t, name ?? ""));
     if (!calm.matches) wake();
@@ -1110,7 +1110,7 @@ export const mountFindIt: MountFindIt = (doc, host) => {
       paintSky(ctx, {
         view, lens, moment: pictured(m), target: lining ? null : goal, trust, closeness: shownClose,
         found: !lining && stage === "found", red, overCamera: camState === "on",
-      }, dpr(), t, calm.matches, moonLook(), room, memory);
+      }, dpr(), t, calm.matches, memory, moonLook(), room);
     };
     if (lining) {
       paint();

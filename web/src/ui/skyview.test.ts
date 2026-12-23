@@ -208,10 +208,11 @@ interface Word { text: string; x: number; y: number; px: number; w: number }
 
 /** One canvas is one sitting here, so frames follow one another as they do on the screen. */
 const sittings = new WeakMap<CanvasRenderingContext2D, SkyMemory>();
-const paintSky = (...a: Parameters<typeof paintWith>): void => {
-  const mem = sittings.get(a[0]) ?? newSkyMemory();
-  sittings.set(a[0], mem);
-  paintWith(a[0], a[1], a[2], a[3], a[4], a[5], a[6], mem);
+type Paint = Parameters<typeof paintWith>;
+const paintSky = (ctx: Paint[0], p: Paint[1], dpr: number, ms: number, still: boolean, moon?: Paint[6], room?: Paint[7]): void => {
+  const mem = sittings.get(ctx) ?? newSkyMemory();
+  sittings.set(ctx, mem);
+  paintWith(ctx, p, dpr, ms, still, mem, moon, room);
 };
 
 function recorder() {
@@ -461,7 +462,11 @@ describe("the picture", () => {
     const r = recorder();
     const drawn = (): string => {
       r.wipe();
-      paintWith(r.ctx, picture({ found: false }), 1, 9000, false);
+      // The first frame of a sitting, then the one with its names faded in.
+      const mem = newSkyMemory();
+      paintWith(r.ctx, picture({ found: false }), 1, 4000, false, mem);
+      r.wipe();
+      paintWith(r.ctx, picture({ found: false }), 1, 9000, false, mem);
       return JSON.stringify([r.words, r.arcs]);
     };
     const first = drawn();

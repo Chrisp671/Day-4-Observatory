@@ -111,6 +111,8 @@ export async function verifyPrint(url, output) {
       });
       const response = await page.goto(target.href, { waitUntil: 'networkidle' });
       assert(response?.ok(), 'Preview page did not load');
+      // The instrument is under Clock (DEC-080); it is what gets printed.
+      await page.locator('#bar [data-go=day4]').click();
       await page.locator('#tonight-list .lrow').nth(1).waitFor({ state: 'visible' });
       await settle(page);
 
@@ -141,6 +143,7 @@ export async function verifyPrint(url, output) {
           editorHidden: hidden('#stationbar'),
           railHidden: hidden('.rail'),
           modesHidden: hidden('.modes'),
+          barHidden: hidden('#bar'),
           stationHidden: hidden('.station-toggle'),
           // DEC-014's scrims, read back from print media. They are what carry the
           // masthead's small type — `inkMid` is 4.07:1 on the raw sky and 8.7:1
@@ -189,6 +192,7 @@ export async function verifyPrint(url, output) {
     assert.equal(facts.bodyOverflow, 'visible', `${where}: the page is still viewport-locked`);
     assert.equal(facts.firmamentPosition, 'absolute', `${where}: the firmament is fixed and would repeat per sheet`);
     assert.equal(facts.railHidden, true, `${where}: an unusable stepper is being printed`);
+    assert.equal(facts.barHidden, true, `${where}: the navigation bar is printed over every sheet`);
     assert.equal(facts.stationHidden, true, `${where}: an unusable station entry is being printed`);
     assert.ok(facts.baysVisible >= 3, `${where}: the readouts did not survive print`);
     assert.ok(facts.ledgerVisible >= 1, `${where}: the programme did not survive print`);

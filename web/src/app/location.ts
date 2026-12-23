@@ -19,8 +19,6 @@ export interface Station {
   readonly city?: string;
 }
 
-export const DEFAULT_STATION: Station = { lat: 40.0, lon: -74.0 };
-
 const RANGE = { lat: 90, lon: 180 } as const;
 
 /** Parse one coordinate; locale-tolerant; null = invalid (caller shows error). */
@@ -53,13 +51,14 @@ export function readStation(parsed: unknown): Station | null {
     Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon, ...cityPart(parsed) } : null;
 }
 
-export function loadStation(): Station {
+/** The station this viewer chose on some visit, or null when they never have:
+ * then the page shows a labelled guess (app/firstsky.ts, DEC-073). */
+export function loadStation(): Station | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw === null) return DEFAULT_STATION;
-    return readStation(JSON.parse(raw)) ?? DEFAULT_STATION;
+    return raw === null ? null : readStation(JSON.parse(raw));
   } catch {
-    return DEFAULT_STATION;
+    return null;
   }
 }
 

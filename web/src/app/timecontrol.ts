@@ -117,17 +117,24 @@ export function jumpNoteStale(noted: JumpContext | null, now: JumpContext): bool
     || noted.offsetMillis !== now.offsetMillis || noted.frozenAt !== now.frozenAt);
 }
 
-/** Display order and labels for the control strip, finest first. The second
+/** What the one stepper opens on (DEC-073). */
+export const DEFAULT_STEP_UNIT: StepUnit = "hour";
+
+/** A unit picker's value is a string from the page: a known unit, or the hour. */
+export function parseStepUnit(value: string): StepUnit {
+  return STEP_UNITS.find((u) => u.unit === value)?.unit ?? DEFAULT_STEP_UNIT;
+}
+
+/** The stepper's units and the words its picker shows, finest first. The second
  * and the minute are on the rail because Parker asked for them there
  * (REQ-017): "I still need to be able to move the time by the minutes and
  * possibly seconds in the area with the back and forward buttons." */
 export const STEP_UNITS: readonly { readonly unit: StepUnit; readonly label: string }[] = [
-  { unit: "second", label: "SEC" },
-  { unit: "minute", label: "MIN" },
-  { unit: "hour", label: "HOUR" },
-  { unit: "day", label: "DAY" },
-  { unit: "phase", label: "PHASE" },
-  { unit: "month", label: "MONTH" },
-  { unit: "year", label: "YEAR" },
-  { unit: "century", label: "CENT" },
+  { unit: "second", label: "Second" },
+  { unit: "minute", label: "Minute" },
+  { unit: "hour", label: "Hour" },
+  { unit: "day", label: "Day" },
+  { unit: "phase", label: "Moon phase" },
+  { unit: "month", label: "Month" },
+  { unit: "year", label: "Year" },
 ] as const;

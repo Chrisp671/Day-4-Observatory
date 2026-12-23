@@ -47,6 +47,11 @@ describe("a picked city survives a reload (DEC-060)", () => {
       // A typed spot stores no zone and loads with none.
       saveStation({ lat: 40, lon: -74 });
       expect(loadStation()).toEqual({ lat: 40, lon: -74 });
+      // Nothing stored, or nonsense, is no station: the page guesses and says so.
+      store.set("day4-observatory.station", "{");
+      expect(loadStation()).toBeNull();
+      store.clear();
+      expect(loadStation()).toBeNull();
     } finally {
       Object.defineProperty(globalThis, "localStorage", { value: real, configurable: true });
     }

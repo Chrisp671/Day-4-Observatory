@@ -15,7 +15,7 @@
  * readouts, an empty ledger, or an empty transcript — the painters draw
  * nothing for it and the page stays up.
  */
-import type { FrameState } from "../engine/frame";
+import { frame, type FrameState } from "../engine/frame";
 import { planetBoard, planetDays, sunDay, type PlanetDay, type PlanetTimes } from "../engine/planets";
 import { planetSeason } from "../engine/season";
 import { activeZone, civil, civilDayKey } from "../engine/civil";
@@ -25,7 +25,9 @@ import { twilight } from "../engine/twilight";
 import { fmt12, fmt12c } from "./clock12";
 import { stationClock } from "./clockzone";
 import { coordinateName } from "./cities";
-import { altAz, CONSTELLATIONS, isDarkEnough, skyEntry, tonightBoard, type SkyEntry } from "./constellations";
+import {
+  altAz, CONSTELLATIONS, isDarkEnough, openingConstellation, skyEntry, tonightBoard, type SkyEntry,
+} from "./constellations";
 import { eventAt, formatCountdown, nextSunEvent, whenLine } from "./hero";
 import { passionHours } from "./hours";
 import { GLANCE_ROWS, MOVEMENTS } from "./scene-consts";
@@ -410,9 +412,11 @@ function planetPhrase(p: PlanetTimes, r: SceneRequest): string {
   return parts.join(" · ");
 }
 
-/** "up all night" / "sets in 3h 40m" / "rises in 2h 14m". */
+/** "up all night" / "sets in 3h 40m" / "rises in 2h 14m"; "setting now", never
+ * "sets in 0m" (DEC-073). */
 function skyPhrase(entry: SkyEntry): string {
   if (entry.status === "circumpolar") return "up all night";
+  if ((entry.untilMillis ?? 0) < 60_000) return entry.status === "up" ? "setting now" : "rising now";
   const countdown = formatCountdown(entry.untilMillis ?? 0);
   return entry.status === "up" ? `sets in ${countdown}` : `rises in ${countdown}`;
 }
@@ -459,7 +463,7 @@ export function sceneTonight(input: PlinthInput): SceneTonight {
     const { frame: s, request: r } = input;
     const lst = s.siderealHours + r.station.lon / 15;
 
-    // A constellation that never rises from this station is not news; drop it.
+    // A constellation that never rises from this location is not news; drop it.
     // The glance board holds three headliners; the full sky lives behind the
     // TONIGHT fold (DEC-028's pattern: the label is the control).
     const notable = tonightBoard(lst, r.station.lat, CONSTELLATIONS.filter((c) => c.notable === true))
@@ -537,7 +541,7 @@ function visibilityLine(p: PlanetTimes, r: SceneRequest, sunAltitudeDeg: number,
     }
     return `Up now in daylight, ${alt}° up in the ${dir}; visible after dark.`;
   }
-  if (p.riseUnixMillis === null) return "Below the horizon, and it does not rise from this station on this date.";
+  if (p.riseUnixMillis === null) return "Below the horizon, and it does not rise from this location on this date.";
   const season = seasonNote(p.name, r);
   const when = `Below the horizon; rises in ${formatCountdown(p.riseUnixMillis - t)}, at ${fmt12(p.riseUnixMillis)}.`;
   return season === "" ? when : `${when} Evening ${season}.`;
@@ -548,8 +552,8 @@ function arcNoteFor(p: PlanetTimes, day: PlanetDay | undefined, r: SceneRequest)
   if (day !== undefined && day.riseUnixMillis !== null && day.setUnixMillis !== null) return "";
   if (p.riseUnixMillis === null && p.setUnixMillis === null) {
     return p.upNow
-      ? "No ring today: from this station it stays above the horizon all day and night, so there is no rise or set to draw."
-      : "No ring today: from this station it stays below the horizon, so there is no rise or set to draw.";
+      ? "No ring today: from this location it stays above the horizon all day and night, so there is no rise or set to draw."
+      : "No ring today: from this location it stays below the horizon, so there is no rise or set to draw.";
   }
   if (day === undefined || day.riseUnixMillis === null) {
     return p.riseUnixMillis === null
@@ -597,6 +601,15 @@ export function scenePlanets(input: PlinthInput): readonly ScenePlanet[] {
 
 /* ————————————————————————————— the chosen constellation ————————————————————————————— */
 
+/** The name the Constellations view opens on: high, well known and staying
+ * (app/constellations.ts, DEC-073). Null when nothing is up; never throws. */
+export function openingChart(unixMillis: number, station: { readonly lat: number; readonly lon: number }): string | null {
+  return safely(() => {
+    const lst = frame(unixMillis, station.lat, station.lon).siderealHours + station.lon / 15;
+    return openingConstellation(lst, station.lat)?.name ?? null;
+  }, null);
+}
+
 /**
  * The chosen constellation for the Constellations view (REQ-015): its
  * standing in the sky at the shared place and time, tracked by its
@@ -620,7 +633,8 @@ export function sceneConstellation(input: PlinthInput): SceneConstellation | nul
 
     const status =
       e.status === "circumpolar" ? "Up all night"
-      : e.status === "never" ? "Never rises from this station"
+      : e.status === "never" ? "Never rises from this location"
+      : (e.untilMillis ?? 0) < 60_000 ? (up ? "Setting now" : "Rising now")
       : e.status === "up" ? `Up now · sets in ${formatCountdown(e.untilMillis ?? 0)}`
       : `Rises in ${formatCountdown(e.untilMillis ?? 0)}`;
 
@@ -653,6 +667,46 @@ export function sceneConstellation(input: PlinthInput): SceneConstellation | nul
       starred: c.mazzaroth === true,
     };
   }, null);
+}
+
+/* ————————————————————————————— the darkened hours ————————————————————————————— */
+
+/** An hour of the dial as the clock says it: 11.8 → "11:48 am". */
+function dialClock(hours: number): string {
+  const minutes = ((Math.round(hours * 60) % 1440) + 1440) % 1440;
+  const h = Math.floor(minutes / 60);
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(minutes % 60).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
+}
+
+/** Once the sun has set, the band shows the daylight to come: the next day's. */
+export function darkenedNextDay(at: number, lat: number, lon: number): boolean {
+  return safely(() => {
+    const { sun } = frame(at, lat, lon);
+    const span = passionHours(sun.dayRiseUnixMillis, sun.daySetUnixMillis);
+    return span !== null && span.fromUnixMillis > at && civilDayKey(span.fromUnixMillis) !== civilDayKey(at);
+  }, false);
+}
+
+/**
+ * The sixth hour to the ninth in this place's own time, for the dialog that
+ * explains them (DEC-073). From the same span the band darkens, so the words
+ * and the dial agree; null is polar day or night, where there is no sunrise
+ * to count from.
+ */
+export function darkenedWords(
+  passion: { readonly fromHours: number; readonly toHours: number } | null,
+  place: string,
+  travelled: boolean,
+  nextDay = false,
+): string {
+  const next = nextDay && passion !== null;
+  const day = travelled ? `On the ${next ? "day after the " : ""}date shown` : next ? "Tomorrow" : "Today";
+  if (passion === null) {
+    return `${day} in ${place} the sun does not both rise and set, so there is no sunrise to count the hours from.`;
+  }
+  const span = ((passion.toHours - passion.fromHours) % 24 + 24) % 24;
+  return `${day} in ${place} the sixth hour comes at ${dialClock(passion.fromHours)} and the ninth at ` +
+    `${dialClock(passion.toHours)}. Each of these hours lasts ${Math.round(span * 20)} minutes.`;
 }
 
 /* ————————————————————————————— spoken ————————————————————————————— */

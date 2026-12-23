@@ -9,7 +9,7 @@
  * and everything the page shows arrives as a Scene already worded.
  *
  * The shell does three things and no more:
- *   1. bind(): find the elements once, wire input (steppers, NOW, HOLD,
+ *   1. bind(): find the elements once, wire input (the stepper, NOW, HOLD,
  *      the date-and-time entry, station entry, the TONIGHT fold, the tappable
  *      ledger rows, the ring key, sun drag and the ring tap) to the handlers
  *      it is given.
@@ -30,8 +30,8 @@ import { screenAction, toggleScreen } from "./fullscreen";
 import { openSites, type SiteBook } from "./sites";
 import { awake } from "./awake";
 import { orientedPoint, playback, playbackUnit } from "./playback";
-import { STEP_UNITS, type JumpBody, type JumpKind, type StepUnit } from "./timecontrol";
-import { beginDrag, hitSun, moveDrag, type DragState } from "./scrub";
+import { DEFAULT_STEP_UNIT, parseStepUnit, STEP_UNITS, type JumpBody, type JumpKind, type StepUnit } from "./timecontrol";
+import { beginDrag, hitSun, moveDrag, pointToDialHours, type DragState } from "./scrub";
 import { ENTRY_MAX, ENTRY_MIN } from "./timeentry";
 import { isTap, ringAt } from "./ringtap";
 import { RING_HINT } from "./hint";
@@ -53,6 +53,22 @@ export const IDS = {
   heroValue: "hero-v",
   heroAt: "hero-at",
   zoneNote: "zone-note",
+  /* The first sky is a labelled guess, and the one invitation (DEC-073). */
+  guess: "guess",
+  guessWords: "guess-words",
+  guessYes: "guess-yes",
+  guessLocate: "guess-locate",
+  guessCity: "guess-city",
+  guessStatus: "guess-status",
+  invite: "invite",
+  tonightLine: "tonight-line",
+  tonightSign: "tonight-sign",
+  tonightBegin: "tonight-begin",
+  keepsakeOpen: "keepsake-open",
+  darkenedOpen: "darkened-open",
+  darkenedDialog: "darkened-dialog",
+  darkenedClose: "darkened-close",
+  darkenedTimes: "darkened-times",
   passion: "passion",
   observing: "observing",
   observingToggle: "observing-toggle",
@@ -191,6 +207,11 @@ export interface ShellHandlers {
   readonly onOrientation: (midnight: boolean) => void;
   readonly onOrbits: (open: boolean) => void;
   readonly onStep: (unit: StepUnit, dir: 1 | -1) => boolean;
+  /** "Begin tonight" and "Sky on a special day" (DEC-073): another screen opens. */
+  readonly onBegin: () => void;
+  readonly onKeepsake: () => void;
+  /** The darkened hours at the displayed place and date, worded (DEC-073). */
+  readonly darkened: () => string;
   /** A jump (DEC-057, amended 2026-12-04): the viewer pressed the sun bay's
    * sunrise or sunset, or an open planet row's RISE, PEAK or SET, and asks
    * for that body's next event of that kind after the displayed instant. */
@@ -211,6 +232,10 @@ export interface ShellHandlers {
   readonly onFinishPreview: (keep: boolean) => void;
   readonly onStation: (station: Station) => void;
   readonly onLocate: () => void;
+  /** "Showing Chicago. Is that you?" — "Yes": the guess becomes the choice. */
+  readonly onGuessYes: () => void;
+  /** The station editor was closed with nothing chosen in it. */
+  readonly onChoosingLeft: () => void;
   /** Cities for what was typed in the station's search (DEC-060), best first;
    * [] when nothing matches; null when the list is not in (its file failed
    * to load), which is not the same as no match. */
@@ -274,6 +299,18 @@ export interface Shell {
   showStation(station: Station): void;
   /** Show a one-line status under the station entry; "" clears it. */
   stationStatus(text: string): void;
+  /** "Showing Chicago. Is that you?" with its three answers (DEC-073); null once
+   * the viewer has chosen. `asks` is false when no town can be named: then
+   * there is nothing to say yes to, and only the two ways to choose are left. */
+  showGuess(words: string | null, asks?: boolean): void;
+  /** What came of asking for a location, said beside the question. */
+  guessStatus(text: string): void;
+  /** Open the station editor from anywhere, on the view that holds it. */
+  chooseLocation(): void;
+  /** True while the station editor is open. */
+  isChoosing(): boolean;
+  /** The invitation above the dial: tonight's headline, and the day's sign. */
+  showInvitation(headline: string, sign: string): void;
   setLocating(pending: boolean): void;
   /** A jump that found nothing to go to: its words under the planet's times,
    * where it was pressed; "" clears it. The sun always finds its event. */
@@ -299,10 +336,6 @@ export interface CityOption {
   readonly name: string;
   readonly detail: string;
 }
-
-/** The units the rail carries, finest first: the second and the minute are
- * there because Parker asked for them beside the others (REQ-017). */
-const SHOWN_UNITS: ReadonlySet<StepUnit> = new Set(["second", "minute", "hour", "day", "month", "phase"]);
 
 /** How many glance rows the ledger shows; the rest live behind the fold. */
 const GLANCE_SLOTS = GLANCE_ROWS;
@@ -383,7 +416,9 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
 
   const setText = (role: Role, text: string): void => {
     const e = els[role];
-    if (e !== undefined) e.textContent = text;
+    // Only when it changes: replacing the words under a finger that is halfway
+    // through a press makes the browser drop the click.
+    if (e !== undefined && e.textContent !== text) e.textContent = text;
   };
   /** A readout line with glyphs and separators (DEC-053): rendered as parts
    * that wrap only at a separator, each glyph carrying its spoken word. The
@@ -697,6 +732,61 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
   };
   els.orbitBack?.addEventListener("click", () => stepOrbit(-1));
   els.orbitForward?.addEventListener("click", () => stepOrbit(1));
+
+  /* ————— begin tonight, the special day, the darkened hours (DEC-073) ————— */
+  els.tonightBegin?.addEventListener("click", () => handlers.onBegin());
+  els.keepsakeOpen?.addEventListener("click", () => handlers.onKeepsake());
+  const darkened = els.darkenedDialog as HTMLDialogElement | undefined;
+  const openDarkened = (): void => {
+    if (darkened === undefined || darkened.open) return;
+    setText("darkenedTimes", handlers.darkened());
+    darkened.showModal();
+  };
+  els.darkenedOpen?.addEventListener("click", openDarkened);
+  els.darkenedClose?.addEventListener("click", () => darkened?.close());
+  let invited = false;
+  const showInvitation = (headline: string, sign: string): void => {
+    invited = headline !== "";
+    setText("tonightLine", headline);
+    setText("tonightSign", sign);
+    if (els.invite) els.invite.hidden = !invited || views.day4?.hidden === true;
+  };
+  /** The view's own tab, or the invitation: somewhere sensible for focus to land. */
+  const focusTop = (): void => {
+    const begin = els.invite?.hidden === false ? els.tonightBegin : undefined;
+    (begin ?? [...tabs.values()].find((t) => t.tabIndex === 0))?.focus({ preventScroll: true });
+  };
+  const guessStatus = (text: string): void => setText("guessStatus", text);
+  const showGuess = (words: string | null, asks = true): void => {
+    const box = els.guess;
+    if (box === undefined) return;
+    // Hiding the button that was pressed must not drop focus on the floor.
+    const held = box.contains(doc.activeElement);
+    box.hidden = words === null;
+    if (els.guessYes) els.guessYes.hidden = !asks;
+    if (words !== null) setText("guessWords", words);
+    else {
+      guessStatus("");
+      if (held) focusTop();
+    }
+  };
+  /** Set while the editor was opened from the top of the page, so a choice
+   * brings the viewer back up to the sky it changed. */
+  let returnToTop = false;
+  const chooseLocation = (): void => {
+    if (views.day4?.hidden) handlers.onMode("day4");
+    returnToTop = true;
+    setBayOpen(true);
+  };
+  els.guessYes?.addEventListener("click", () => {
+    // Safari does not focus a button that is tapped; the question is about to
+    // go, and focus must be on it to be carried on to the invitation.
+    els.guessYes?.focus({ preventScroll: true });
+    handlers.onGuessYes();
+  });
+  els.guessLocate?.addEventListener("click", () => handlers.onLocate());
+  els.guessCity?.addEventListener("click", chooseLocation);
+
   const paintOrbits = (scene: Scene): void => {
     if (!orrery?.open || !els.orbitList) return;
     const ctx = asCanvas(els.orbitChart)?.getContext("2d");
@@ -748,7 +838,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
       ? [...tabs.values()].find(tab => tab.tabIndex === 0)
       : els.station;
     target?.focus();
-    setText("previewNotice", keep ? "Using the previewed station." : "Station and clock restored.");
+    setText("previewNotice", keep ? "Using the previewed location." : "Location and clock restored.");
   };
   els.previewKeep?.addEventListener("click", () => finishPreview(true));
   els.previewRevert?.addEventListener("click", () => finishPreview(false));
@@ -809,7 +899,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     if (els.station !== undefined && els.station.title !== r.stationLabel) {
       els.station.title = r.stationLabel;
       // The name stays the visible words; the rest is the description (DEC-060).
-      els.station.setAttribute("aria-description", `${r.stationLabel}. Change station`);
+      els.station.setAttribute("aria-description", `${r.stationLabel}. Change location`);
     }
     setText("clock", r.clock);
     setText("zone", r.zone);
@@ -922,10 +1012,14 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
       }
     }
     if (els.focusContext !== undefined) els.focusContext.hidden = mode === "day4";
+    if (els.invite) els.invite.hidden = !invited || mode !== "day4";
     // The dial is shared by Day 4 and Planets; Constellations has its own view.
     if (els.stage !== undefined) els.stage.hidden = mode === "constellations";
     // The page's own layout rules may differ by view (the Constellations lists scroll).
     doc.documentElement.dataset["mode"] = mode;
+    // The masthead is a line outside Stargazer (DEC-073), so the page above the
+    // tabs changes height. Keep the tab that was pressed on the screen.
+    if ((els.modes?.getBoundingClientRect().top ?? 0) < 0) els.modes?.scrollIntoView({ block: "start" });
   };
   const showHint = (show: boolean): void => {
     const hint = els.ringHint;
@@ -954,7 +1048,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     setText("sharedDescription", handlers.sharedArea === "invalid"
       ? "This sky link is invalid. Your usual view is open."
       : handlers.sharedArea === "own"
-      ? "Shared view · opened on hold at your station."
+      ? "Shared view · opened on hold at your location."
       : "Shared view · opened on hold at an approximate location.");
   }
   els.exitShared?.addEventListener("click", () => win.location.replace(win.location.pathname));
@@ -1121,22 +1215,38 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
   if (els.prevYear) motion.arrow(els.prevYear, () => handlers.onStep("year", -1));
   if (els.nextYear) motion.arrow(els.nextYear, () => handlers.onStep("year", 1));
   if (els.steppers !== undefined) {
-    for (const { unit, label } of STEP_UNITS.filter((u) => SHOWN_UNITS.has(u.unit))) {
-      const cell = doc.createElement("div");
-      cell.className = "cell";
-      const back = doc.createElement("button");
-      back.textContent = "‹";
-      back.setAttribute("aria-label", `Back one ${unit}`);
-      motion.arrow(back, () => handlers.onStep(unit, -1));
-      const name = doc.createElement("span");
-      name.textContent = label;
-      const fwd = doc.createElement("button");
-      fwd.textContent = "›";
-      fwd.setAttribute("aria-label", `Forward one ${unit}`);
-      motion.arrow(fwd, () => handlers.onStep(unit, 1));
-      cell.append(back, name, fwd);
-      els.steppers.appendChild(cell);
+    // One stepper with a unit picker (DEC-073): the picker is the browser's
+    // own, and the arrows' names say the unit they will move by.
+    const arrow = (glyph: string, dir: 1 | -1): HTMLButtonElement => {
+      const b = doc.createElement("button");
+      b.type = "button";
+      b.textContent = glyph;
+      motion.arrow(b, () => handlers.onStep(parseStepUnit(pick.value), dir));
+      return b;
+    };
+    const wrap = doc.createElement("label");
+    const caption = doc.createElement("span");
+    caption.textContent = "Move time by";
+    const pick = doc.createElement("select");
+    pick.id = "step-unit";
+    for (const { unit, label } of STEP_UNITS) {
+      const option = doc.createElement("option");
+      option.value = unit;
+      option.textContent = label;
+      pick.append(option);
     }
+    pick.value = DEFAULT_STEP_UNIT;
+    wrap.append(caption, pick);
+    const back = arrow("‹", -1);
+    const fwd = arrow("›", 1);
+    const nameArrows = (): void => {
+      const unit = parseStepUnit(pick.value);
+      back.setAttribute("aria-label", `Back one ${unit}`);
+      fwd.setAttribute("aria-label", `Forward one ${unit}`);
+    };
+    pick.addEventListener("change", nameArrows);
+    nameArrows();
+    els.steppers.append(back, wrap, fwd);
   }
   els.now?.addEventListener("click", () => handlers.onNow());
   // Both bays show the displayed day's events. For example, sunrise
@@ -1242,8 +1352,12 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
       // A search left in the field is answered with what is known by now.
       if (cityIn !== null && cityIn.value.trim() !== "") searchCities();
       bay?.scrollIntoView?.({ block: "start", behavior: "instant" });
-    } else closeCities();
+    } else {
+      closeCities();
+      returnToTop = false;
+    }
   };
+  const isChoosing = (): boolean => bay?.classList.contains("open") ?? false;
   /** The station as it was last shown, so SET on untouched fields keeps a
    * picked city's clock rather than quietly dropping it. */
   let shownStation: Station | null = null;
@@ -1349,6 +1463,10 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
   /** Fills the entry and closes the bay: a station that took is no longer being entered. */
   const showStation = (station: Station): void => {
     setLocating(false);
+    if (returnToTop && isChoosing()) {
+      win.scrollTo({ top: 0, behavior: "instant" });
+      focusTop();
+    }
     shownStation = station;
     if (latIn !== null) latIn.value = String(Number(station.lat.toFixed(4)));
     if (lonIn !== null) lonIn.value = String(Number(station.lon.toFixed(4)));
@@ -1412,7 +1530,9 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     if (e.key === "Enter" && !e.isComposing) saveCurrent();
   });
   els.station?.addEventListener("click", () => {
-    setBayOpen(!(bay?.classList.contains("open") ?? false));
+    const closing = isChoosing();
+    setBayOpen(!closing);
+    if (closing) handlers.onChoosingLeft();
   });
   const applyStation = (): void => {
     if (latIn === null || lonIn === null) return;
@@ -1456,9 +1576,14 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     /** The sun drag in progress (app/scrub.ts), and the hours already reported. */
     let drag: DragState | null = null;
     let reportedHours = 0;
-    const overEarth = (p: { x: number; y: number }): boolean =>
-      els.viewDay4?.hidden === false && Math.hypot(p.x, p.y) < R * FACE.earth;
-    let pressedEarth = false;
+    /** What a tap here would open, once the sun and the rings have been asked:
+     * the Earth map, or the words behind the darkened hours (DEC-073). */
+    const opener = (p: { x: number; y: number }): (() => void) | null => {
+      if (els.viewDay4?.hidden !== false) return null;
+      if (Math.hypot(p.x, p.y) < R * FACE.earth) return openEarth;
+      return onDarkenedArc(p.x, p.y, R, lastScene?.band.passion ?? null) ? openDarkened : null;
+    };
+    let pressedOpen: (() => void) | null = null;
     let pressedRing: string | null = null;
     let pressedAt = { x: 0, y: 0 };
     const point = (e: { clientX: number; clientY: number }): { x: number; y: number } => {
@@ -1507,7 +1632,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     };
     const end = (): void => {
       owner = null;
-      pressedEarth = false;
+      pressedOpen = null;
       drag = null;
       pressedRing = null;
       dial.style.cursor = "default";
@@ -1527,14 +1652,15 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
         e.preventDefault();
         return;
       }
-      if (overEarth(p)) {
+      const name = overRing(p);
+      const open = name === null ? opener(p) : null;
+      if (open !== null) {
         owner = e.pointerId;
-        pressedEarth = true;
+        pressedOpen = open;
         pressedAt = p;
         capture(e.pointerId);
         return;
       }
-      const name = overRing(p);
       if (name === null) return;
       owner = e.pointerId;
       pressedRing = name;
@@ -1549,14 +1675,14 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
         return;
       }
       const p = point(e);
-      if (pressedEarth) {
-        if (!isTap(p.x - pressedAt.x, p.y - pressedAt.y, DPR)) pressedEarth = false;
+      if (pressedOpen !== null) {
+        if (!isTap(p.x - pressedAt.x, p.y - pressedAt.y, DPR)) pressedOpen = null;
       } else if (pressedRing !== null) {
         // Once a press has travelled past the slop it is a drag for good:
         // coming back to where it started does not make it a tap again.
         if (!isTap(p.x - pressedAt.x, p.y - pressedAt.y, DPR)) pressedRing = null;
       } else {
-        dial.style.cursor = overSun(p) ? "grab" : (overEarth(p) || overRing(p) !== null) ? "pointer" : "default";
+        dial.style.cursor = overSun(p) ? "grab" : (overRing(p) !== null || opener(p) !== null) ? "pointer" : "default";
       }
     });
     dial.addEventListener("pointerup", (e) => {
@@ -1565,13 +1691,14 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
       // may fold the final move into the release, and the drag would then stop
       // a step short of the finger.
       advance([e]);
-      if (pressedEarth) {
+      if (pressedOpen !== null) {
         const p = point(e);
+        const open = pressedOpen;
         // Open on the completed click. Opening on pointerup lets the same
-        // finger's synthetic click land on the map in the new dialog.
+        // finger's synthetic click land on something in the new dialog.
         if (isTap(p.x - pressedAt.x, p.y - pressedAt.y, DPR)) {
-          dial.addEventListener("click", openEarth, { once: true });
-          dial.addEventListener("pointerdown", () => dial.removeEventListener("click", openEarth), { once: true });
+          dial.addEventListener("click", open, { once: true });
+          dial.addEventListener("pointerdown", () => dial.removeEventListener("click", open), { once: true });
         }
       }
       if (pressedRing !== null && lastScene !== null) {
@@ -1609,7 +1736,27 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
 
   return {
     // Only for a search still open: a late list may not write over what came next.
-    searchAgain: () => { if (bay?.classList.contains("open") && cityIn !== null && cityIn.value.trim() !== "") searchCities(); }, fit, paint, isFoldOpen, showPreview, showStation, stationStatus, setLocating, jumpNote, clearJumpNotes, showMode, showFrozen, showTrouble, showReport, reportCopied, chartStatus, showHint };
+    searchAgain: () => { if (bay?.classList.contains("open") && cityIn !== null && cityIn.value.trim() !== "") searchCities(); },
+    fit, paint, isFoldOpen, showPreview, showStation, stationStatus, showGuess, guessStatus, chooseLocation, isChoosing, showInvitation, setLocating, jumpNote, clearJumpNotes, showMode, showFrozen, showTrouble, showReport, reportCopied, chartStatus, showHint };
+}
+
+/* ————— the darkened arc: where a tap asks about it (DEC-073) ————— */
+
+/** From just inside the band to just past the small cross that stands over
+ * it: about 45 CSS px deep on a 390px phone, where the band alone is 15. */
+const DARKENED_REACH = [0.78, 1.12] as const;
+
+/** True when a dial point is on the hours from the sixth to the ninth. The
+ * shell asks the sun and the rings first, so neither ever loses a tap to it. */
+export function onDarkenedArc(
+  x: number, y: number, R: number,
+  passion: { readonly fromHours: number; readonly toHours: number } | null,
+): boolean {
+  if (passion === null || !(R > 0)) return false;
+  const rho = Math.hypot(x, y) / R;
+  if (rho < DARKENED_REACH[0] || rho > DARKENED_REACH[1]) return false;
+  const from = (hours: number): number => ((hours - passion.fromHours) % 24 + 24) % 24;
+  return from(pointToDialHours(x, y)) <= from(passion.toHours);
 }
 
 /* ————— element lookup and row builders ————— */
@@ -1673,9 +1820,14 @@ function lineFragment(doc: Document, line: string, spoken: boolean): DocumentFra
     // A part holding a time glyph ("↑6:12a") stays whole; a worded part ("no
     // moonrise today") may wrap at its spaces, or it spills past a narrow bay.
     span.className = part.some((t) => t.kind !== "text") ? "part" : "part prose";
+    let day = "";
     for (const t of part) {
       if (t.kind === "text") {
-        span.append(doc.createTextNode(t.text));
+        // "↓5:54 am Tue" may let its weekday go to a second line, and never
+        // breaks inside the time: a 320px phone's bay has no room for both.
+        const dated = part.length > 1 ? /^(.*[ap]m) ([A-Z][a-z]{2})$/.exec(t.text) : null;
+        span.append(doc.createTextNode(dated?.[1] ?? t.text));
+        day = dated?.[2] ?? "";
         continue;
       }
       const g = doc.createElement("span");
@@ -1690,6 +1842,12 @@ function lineFragment(doc: Document, line: string, spoken: boolean): DocumentFra
       span.append(g);
     }
     frag.append(span);
+    if (day !== "") {
+      const last = doc.createElement("span");
+      last.className = "part";
+      last.textContent = day;
+      frag.append(doc.createTextNode(" "), last);
+    }
   });
   return frag;
 }

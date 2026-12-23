@@ -199,23 +199,28 @@ export const mountKeepsake: MountKeepsake = (doc: Document, host: KeepsakeHost) 
       return el("li", {}, [b]);
     }));
   };
+  const search = (): void => {
+    const query = place.value.trim();
+    if (query === "") {
+      showHits([here()]);
+      placeSaid.textContent = "Type a city or ZIP code, or choose the place shown here.";
+      return;
+    }
+    const answer = query.length < 2 ? [] : host.searchCities(query);
+    const found = typeof answer === "string" ? [] : answer.slice(0, 6);
+    showHits(found);
+    placeSaid.textContent = typeof answer === "string" ? answer
+      : query.length < 2 ? "Type a little more of the name."
+      : found.length === 0 ? "No city found by that name yet. Check the spelling, or try a larger town nearby."
+        : "Choose the place from this list.";
+  };
   place.addEventListener("input", () => {
     // What is typed is not a place until one is picked, so an old choice
     // never stands silently behind new words.
     chosen = null;
     own = false;
     placeError.textContent = "";
-    const query = place.value.trim();
-    if (query === "") {
-      showHits([here()]);
-      placeSaid.textContent = "Type a city, or choose the place shown here.";
-      return;
-    }
-    const found = query.length < 2 ? [] : host.searchCities(query).slice(0, 6);
-    showHits(found);
-    placeSaid.textContent = query.length < 2 ? "Type a little more of the name."
-      : found.length === 0 ? "No city found by that name yet. Check the spelling, or try a larger town nearby."
-        : "Choose the place from this list.";
+    search();
   });
   place.addEventListener("keydown", (e) => {
     if (hits.hidden) return;
@@ -373,13 +378,17 @@ export const mountKeepsake: MountKeepsake = (doc: Document, host: KeepsakeHost) 
   close.addEventListener("click", () => { dialog.close(); });
   dialog.addEventListener("close", () => { turn++; said.textContent = ""; showHits([]); });
 
+  // Only for words still waiting on a place: a choice made is left alone.
+  const searchAgain = (): void => { if (dialog.open && chosen === null && place.value.trim() !== "") search(); };
   return {
     open: () => {
       if (dialog.open) return;
       if (own) choose(here(), true); // follow the page's station until told otherwise
       dialog.showModal();
+      searchAgain(); // a list may have arrived while this was closed
       heading.focus();
       dialog.scrollTop = 0;
     },
+    searchAgain,
   };
 };

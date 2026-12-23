@@ -3,7 +3,7 @@
  * app never specified (and JS Date silently gets wrong via overflow).
  */
 import { describe, expect, it } from "vitest";
-import { STEP_UNITS, jumpNoteStale, jumpTime, noJumpWords, stepTime, type JumpContext } from "./timecontrol";
+import { DEFAULT_STEP_UNIT, STEP_UNITS, parseStepUnit, jumpNoteStale, jumpTime, noJumpWords, stepTime, type JumpContext } from "./timecontrol";
 import { nextEventOf } from "../engine/events";
 import { quarterMoon } from "../engine/quarters";
 
@@ -44,10 +44,15 @@ describe("the fine steps Parker asked for (REQ-017)", () => {
     // 11 pm plus an hour is the next calendar day: a fine step carries the date.
     expect(new Date(t).getDate()).toBe(15);
   });
-  it("lists the units finest first, the second and the minute leading", () => {
-    expect(STEP_UNITS.map((u) => u.unit).slice(0, 3)).toEqual(["second", "minute", "hour"]);
-    expect(STEP_UNITS.find((u) => u.unit === "second")?.label).toBe("SEC");
-    expect(STEP_UNITS.find((u) => u.unit === "minute")?.label).toBe("MIN");
+  it("lists the units finest first, in whole words (DEC-073)", () => {
+    expect(STEP_UNITS.map((u) => u.unit)).toEqual(["second", "minute", "hour", "day", "phase", "month", "year"]);
+    for (const { label } of STEP_UNITS) expect(label).toMatch(/^[A-Z][a-z]+( [a-z]+)?$/);
+  });
+  it("opens on the hour, and reads the picker's value without trusting it", () => {
+    expect(DEFAULT_STEP_UNIT).toBe("hour");
+    for (const { unit } of STEP_UNITS) expect(parseStepUnit(unit)).toBe(unit);
+    expect(parseStepUnit("century")).toBe("hour");
+    expect(parseStepUnit("")).toBe("hour");
   });
 });
 

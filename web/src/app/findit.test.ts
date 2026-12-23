@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { contrastRatio } from "../ui/contrast";
-import {
+import { lookTrouble, teller,
   clearSky, facingWords, underMiddle,
   aimOf, anchorsFor, atTheGround, blocked, cameraNews, CAMERA_WORDS, finderTrouble, inline, LINED_UP, lineUpWords, listLine, LOST_WORDS, moveWords,
   doubtDeg, nearestTurn, noticeFor, offDeg, offered, stageAt, steady, sunNear, SUN_MAYBE_WORDS, SUN_WORDS, thingBlocked, TOO_LOW_WORDS, trustKeeper, UNSURE_WORDS, vecOf, wordDeg,
@@ -345,5 +345,18 @@ describe("looking around", () => {
   it("says which way", () => {
     expect(facingWords(held(359, 20))).toBe("north");
     expect(facingWords(held(224, 20))).toBe("southwest");
+  });
+});
+
+describe("what is told while Find it is open", () => {
+  it("passes each line on once, and the stop as well", () => {
+    const said: string[] = [], tell = teller((t) => said.push(t));
+    for (const line of ["", "Turn right.", "Turn right.", "Raise it.", "", "", "Raise it."]) tell(line);
+    expect(said).toEqual(["Turn right.", "Raise it.", "", "Raise it."]);
+  });
+  it("says how to bring the names back when the compass goes quiet", () => {
+    expect(lookTrouble("silent")).toMatch(/^Hold the phone flat for a moment, then raise it/);
+    expect(lookTrouble("starting")).toBe(finderTrouble("starting")!.line);
+    for (const s of ["denied", "unsupported"] as const) expect(lookTrouble(s)).toMatch(/Tap “Find something”/);
   });
 });

@@ -107,6 +107,14 @@ export function carryOn(old: readonly Step[], at: number, plan: TonightPlan, mov
   };
 }
 
+/** The names of what this walk has shown so far, each once. The plan keeps up
+ * with the clock while a screen stands open; what somebody saw does not. */
+export function walkedNames(before: readonly string[], step: Step): readonly string[] {
+  if (step.kind !== "find" && step.kind !== "story") return before;
+  const name = step.stop.title.replace(/^The /, "the ");
+  return before.includes(name) ? before : [...before, name];
+}
+
 /** Why Find it is not on offer, or "" when it is. It points at the sky as
  * it is now, so it needs the present and the dark, and a place to stand. */
 export function finderBar(plan: TonightPlan, live: boolean, known = true): string {
@@ -529,10 +537,10 @@ export const mountExperience = (doc: Document, host: ExperienceHost, findIt: Fin
     }
   }
   const known = (): boolean => placeKnown(host.placeName(), host.guessed());
-  const seenNames = (): string[] => plan.stops.map((x) => x.title.replace(/^The /, "the "));
+  let walked: readonly string[] = [];
   /** The last screen once the night is kept, shown and read aloud alike. */
   const keptWords = (): readonly [string, string, string, string] =>
-    ["This night is kept.", countWords(loadNights().length), `Tonight: ${listWords(seenNames())}.`, tomorrowWords(host.at(), host.station())];
+    ["This night is kept.", countWords(loadNights().length), `Tonight: ${listWords(walked)}.`, tomorrowWords(host.at(), host.station())];
   const sayStep = (): void => say([...(why === "" ? [] : [why]),
     ...spoken(step(), plan, host.live(), host.placeName(), host.guessed(), kept ? keptWords() : [])]);
   function nameAloud(hasVoice: boolean): void {
@@ -791,7 +799,7 @@ export const mountExperience = (doc: Document, host: ExperienceHost, findIt: Fin
     if (live && plan.state === "dark") {
       return show("exp-closing", [heading("exp-headline", c.title), el("p", "exp-line", "Take someone with you."), el("p", "exp-note", c.line), verseBlock(CLOSING_VERSE)],
         [back(), button("exp-saw", "exp-go", "We saw it", () => {
-          keepNight(host.at(), seenNames());
+          keepNight(host.at(), walked);
           kept = true;
           render();
         })], inPlace);
@@ -801,6 +809,7 @@ export const mountExperience = (doc: Document, host: ExperienceHost, findIt: Fin
 
   /** Every arrival is the same: draw, focus, then speak. */
   function render(): void {
+    walked = walkedNames(walked, step());
     status.textContent = "";
     draw(false);
     if ((step().kind === "closing") !== starry) paint();
@@ -839,6 +848,7 @@ export const mountExperience = (doc: Document, host: ExperienceHost, findIt: Fin
     steps = next.steps;
     at = next.at;
     if (next.why !== "") why = next.why;
+    if (moved && at === 0) walked = []; // another sky, and a walk begun again
     return { moved, back: next.why !== "" };
   }
 
@@ -932,6 +942,7 @@ export const mountExperience = (doc: Document, host: ExperienceHost, findIt: Fin
     steps = walk(plan);
     at = 0;
     kept = false;
+    walked = [];
     passed = "";
     why = "";
     render();

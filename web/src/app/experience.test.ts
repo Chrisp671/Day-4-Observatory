@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { civilInstant, useZone } from "../engine/civil";
 import { parseChart, type Chart } from "./charts";
 import { contrastRatio } from "../ui/contrast";
-import {
+import { walkedNames,
   basisOf, captionFor, carryOn, CLOSING_VERSE, closingWords, deviceVoice, drawMoon, figureFor, finderBar, outOfDate, placeKnown, placeLine, RED_LIGHT, spoken,
   targetLight, tomorrowWords, walk, whenLine,
 } from "./experience";
@@ -341,5 +341,15 @@ describe("what tomorrow offers, at the walk's end (DEC-083)", () => {
   it("offers nothing where it does not get dark", () => {
     useZone("Europe/Oslo");
     expect(tomorrowWords(Date.UTC(2027, 5, 20, 20), TROMSO)).toBe("");
+  });
+});
+
+describe("the night that is kept", () => {
+  it("holds what the walk showed, each once, whatever the plan says since", () => {
+    let names: readonly string[] = [];
+    for (const step of walk(plan("dark", [stop("Mars"), stop("The Moon")]))) names = walkedNames(names, step);
+    expect(names).toEqual(["Mars", "the Moon"]);
+    const later = walk(plan("dark", [stop("Venus")]));
+    expect(walkedNames(names, later.at(-1)!)).toEqual(["Mars", "the Moon"]);
   });
 });

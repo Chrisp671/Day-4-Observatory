@@ -356,6 +356,24 @@ export function finderTrouble(state: FinderState): { readonly title: string; rea
   }
 }
 
+/** The same, while looking around: how to bring the names back. */
+export function lookTrouble(state: FinderState): string {
+  return state === "starting" ? finderTrouble(state)!.line
+    : state === "silent" ? "Hold the phone flat for a moment, then raise it, and the names will come back. If not, tap “Find something”."
+      : "Names need to know where the phone points. Tap “Find something” and we will tell you where to look.";
+}
+
+/** Passes each line on once, when it changes. "" is passed on too: it means
+ * stop, and a voice in the middle of a line has to hear it. */
+export function teller(pass: (text: string) => void): (text: string) => void {
+  let told = "";
+  return (text) => {
+    if (text === told) return;
+    told = text;
+    pass(text);
+  };
+}
+
 /* ————— the screen ————— */
 
 const NS = "http://www.w3.org/2000/svg";
@@ -482,8 +500,6 @@ export const mountFindIt: MountFindIt = (doc, host) => {
 
   /* — what a visit remembers — */
   let session: { readonly onDone: FindItOptions["onDone"]; readonly say: FindItOptions["say"]; found: boolean } | null = null;
-  /** The last line told, to a screen reader and to the caller's voice. */
-  let told = "";
   /** "stop" is a kind reason and nothing else: no sensors run behind it. */
   let screen: "list" | "find" | "line" | "look" | "stop" = "list";
   /** What lining up, or a pause, goes back to. */
@@ -568,12 +584,11 @@ export const mountFindIt: MountFindIt = (doc, host) => {
   const known = (): boolean => !host.guessed() || host.placeName() !== "";
   const now = (): number => win.performance.now();
   const aiming = (): boolean => screen === "find" || screen === "line" || screen === "look";
-  const tell = (text: string): void => {
-    if (told === text) return;
-    told = text;
+  /** To a screen reader, and to the caller's voice. */
+  const tell = teller((text) => {
     put(status, text);
     session?.say?.(text);
-  };
+  });
   function tellNews(text: string): void {
     news = text;
     newsUntil = now() + NEWS_MS;
@@ -996,9 +1011,7 @@ export const mountFindIt: MountFindIt = (doc, host) => {
       dialog.dataset["stage"] = sensor === "running" ? "starting" : sensor;
       if (trouble === null) return;
       put(words, trouble.title);
-      put(hintText, sensor === "starting" ? trouble.line
-        : sensor === "silent" ? "Hold the phone flat for a moment, then raise it, and the names will come back. If not, tap “Find something”."
-        : "Names need to know where the phone points. Tap “Find something” and we will tell you where to look.");
+      put(hintText, lookTrouble(sensor === "running" ? "starting" : sensor));
       if (t >= quietUntil) tell(`${trouble.title}. ${hintText.textContent ?? ""}`);
       return;
     }
@@ -1262,13 +1275,13 @@ export const mountFindIt: MountFindIt = (doc, host) => {
     clock = 0;
     backdrop.stop();
     stopSensors();
-    status.textContent = told = "";
     if (themeTag !== null && pageTheme !== null) themeTag.content = pageTheme;
     pageTheme = null;
   }
   function done(): void {
     const s = session;
     if (s === null) return;
+    tell(""); // while there is still a voice to stop
     session = null;
     halt();
     s.onDone?.({ found: s.found, red });

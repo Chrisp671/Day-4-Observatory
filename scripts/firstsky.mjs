@@ -206,7 +206,8 @@ for (const engine of ["chromium", "webkit"]) {
         const words = await dialog.innerText();
         assert.match(words, /“And when the sixth hour had come, there was darkness over the whole land until the ninth hour\.”/);
         assert.match(words, /Mark 15:33 · ESV/i);
-        assert.match(words, /Today in Chicago the sixth hour comes at 11:4\d am and the ninth at 2:0\d pm\. Each of these hours lasts 46 minutes\./);
+        assert.equal(/^Tomorrow in Chicago/m.test(words), at === NIGHT, "after sunset the hours are tomorrow's");
+        assert.match(words, /To(?:day|morrow) in Chicago the sixth hour comes at 11:4\d am and the ninth at 2:0\d pm\. Each of these hours lasts 46 minutes\./);
         const box = await dialog.evaluate((d) => { const r = d.getBoundingClientRect();
           return { in: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, wide: d.scrollWidth - d.clientWidth,
             close: document.querySelector("#darkened-close").getBoundingClientRect().height,

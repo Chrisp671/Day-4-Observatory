@@ -248,9 +248,18 @@ export function mountPages(doc: Document, host: PagesHost): Pages {
     const key = [which, s.lat, s.lon, host.placeName(), host.guessed(), which === "more" ? "" : Math.floor(now / (5 * MINUTE))].join("|");
     if (key === made) return;
     const fresh = !made.startsWith(`${which}|`);
+    // A finger that is down keeps its button; the next tick will do.
+    if (!fresh && inner.querySelector("button:active") !== null) return;
     made = key;
     const y = root.scrollTop;
+    const nameOf = (e: Element | null): string => e?.getAttribute("aria-label") ?? e?.textContent ?? "";
+    const held = !fresh && inner.contains(doc.activeElement) ? doc.activeElement : null;
     inner.replaceChildren(...(which === "stars" ? stars(now) : which === "planets" ? planets(now) : more()));
+    if (held !== null) {
+      // The keyboard stays on the same thing, or at the top if that has set.
+      const again = [...inner.querySelectorAll<HTMLElement>("button,a,[tabindex]")].find((e) => e.tagName === held.tagName && nameOf(e) === nameOf(held));
+      (again ?? doc.getElementById("pg-title"))?.focus({ preventScroll: true });
+    }
     root.scrollTop = fresh ? 0 : y;
   }
   void sky.load().then(() => { if (which !== null && which !== "more") { made = `${which}|`; refresh(); } });

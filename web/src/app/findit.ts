@@ -1005,13 +1005,16 @@ export const mountFindIt: MountFindIt = (doc, host) => {
     const said = low ? "Hold it up" : hit?.title ?? "Move slowly";
     put(words, calm.matches ? said : shown(t, said));
     const name = words.textContent;
+    // The names stay when north is unsure, so this stays with them, whatever
+    // card is showing and whatever was answered to it (DEC-081).
+    const hintWith = (line: string): void => put(hintText, trust === "unsure" ? `Names may be off. ${line}`.trim() : line);
     if (low) put(hintText, "Hold the phone up, like taking a picture.");
-    else if (hit === null || name !== hit.title) put(hintText, `You are facing ${facingWords(view)}. Names appear as you turn.`);
-    else if (hit.target === null) put(hintText, m.dark ? "A star, and a sun of its own." : DAYLIGHT_WORDS);
+    else if (hit === null || name !== hit.title) hintWith(`You are facing ${facingWords(view)}. Names appear as you turn.`);
+    else if (hit.target === null) hintWith(m.dark ? "A star, and a sun of its own." : DAYLIGHT_WORDS);
     else {
       const it = hit.target;
       const plain = it.kind === "moon" || m.things.some((x) => sameTarget(x.target, it)) || (m.dark && it.kind === "constellation");
-      put(hintText, plain ? sky.thing(it, host.at(), host.station())?.lookFor ?? "" : m.dark ? "It is there, but faint or low tonight." : DAYLIGHT_WORDS);
+      hintWith(plain ? sky.thing(it, host.at(), host.station())?.lookFor ?? "" : m.dark ? "It is there, but faint or low tonight." : DAYLIGHT_WORDS);
     }
     if (ctx !== null) {
       const lens = defaultLens(w, h, camState === "on", { width: video.videoWidth, height: video.videoHeight });

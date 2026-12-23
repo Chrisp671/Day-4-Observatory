@@ -13,7 +13,8 @@
 import type { Station } from "./location";
 import type { Verse } from "./verse";
 
-export type TargetKind = "moon" | "planet" | "constellation";
+/** "spot": one star or deep-sky place by name (app/spots.ts), for a telescope. */
+export type TargetKind = "moon" | "planet" | "constellation" | "spot";
 
 export interface SkyTarget {
   readonly kind: TargetKind;

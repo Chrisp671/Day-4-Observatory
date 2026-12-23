@@ -20,13 +20,13 @@ const dallas = (iso: string): TonightPlan => see(iso, 32.78, -96.8, "America/Chi
 const titles = (p: TonightPlan): string[] => p.stops.map((s) => s.title);
 
 describe("Dallas, 21 December 2026", () => {
-  it("at noon waits for first dark and words everything for it", () => {
+  it("at noon waits for first dark, brightest out first, and words everything for it", () => {
     const p = dallas("2026-12-21T18:00");
     expect(p.state).toBe("waiting");
     expect(p.viewAt).toBe(utc("2026-12-21T23:56"));
     expect(p.line).toBe("Dark enough from 5:56 pm.");
-    expect(p.headline).toBe("The Moon will be up in the east until 6:00 am.");
-    expect(titles(p)).toEqual(["The Moon", "Saturn", "Vega"]);
+    expect(p.headline).toBe("After dark, look east for the Moon.");
+    expect(titles(p)).toEqual(["The Moon", "Vega", "Saturn"]);
     expect(p.sign.title).toBe("Winter solstice");
   });
   it("at 8 pm says go look", () => {
@@ -54,12 +54,14 @@ describe("Dallas, 21 December 2026", () => {
 describe("other skies", () => {
   it("Sydney before dawn: hurry, and up until daybreak", () => {
     const p = see("2026-12-21T18:00", -33.87, 151.2, "Australia/Sydney");
-    expect(p.headline).toBe("Venus is up in the east until daybreak.");
+    expect(p.headline).toBe("Look east for Venus. It is up until daybreak.");
     expect(p.line).toBe("Go soon. Daylight is on its way.");
   });
-  it("Sydney's evening finds Orion in the east", () => {
-    const p = see("2026-12-22T10:00", -33.87, 151.2, "Australia/Sydney");
-    expect(p.stops.find((s) => s.title === "Orion")?.where).toMatch(/^Look east/);
+  it("Sydney's evening waits for Orion, then finds it in the east", () => {
+    // At first dusk Canopus is out and Orion's belt is not; two hours on it is.
+    expect(titles(see("2026-12-22T09:00", -33.87, 151.2, "Australia/Sydney"))[0]).not.toBe("Orion");
+    const p = see("2026-12-22T10:30", -33.87, 151.2, "Australia/Sydney");
+    expect(p.stops.find((s) => s.title === "Orion")?.where).toMatch(/^Look (north)?east/);
   });
   it("Sydney in late October: no Orion while Betelgeuse, which the words name, is still down", () => {
     const p = see("2026-10-28T11:17", -33.87, 151.2, "Australia/Sydney");
@@ -115,7 +117,7 @@ it("keeps its promises across a year and the globe", () => {
       if (p.state === "none") continue;
       expect(isDarkEnough(frame(p.viewAt, lat, lon).sun.altitudeDeg), where).toBe(true);
       expect(p.viewAt === at, where).toBe(p.state === "dark");
-      expect(p.headline.startsWith(p.stops[0]!.title)).toBe(true);
+      expect(p.headline).toContain(p.stops[0]!.title.replace(/^The /, "the "));
       expect(new Set(titles(p)).size).toBe(p.stops.length);
       for (const s of p.stops) {
         expect(s.direction.altitudeDeg, where).toBeGreaterThanOrEqual(10);

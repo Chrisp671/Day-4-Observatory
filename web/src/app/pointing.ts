@@ -22,8 +22,11 @@
  *
  * So `trueNorth` is always false. No magnetic model is bundled and the finder is
  * given no place, so declination is stated, not guessed at.
+ *
+ * The poses, the compass rule and the sensor session below are shared with
+ * app/tracker.ts, so the two cannot disagree about how a phone is held.
  */
-import type { FinderStarter, Guide, Heading } from "./tonight-contract";
+import type { FinderStarter, FinderState, Guide, Heading } from "./tonight-contract";
 
 export interface OrientationReading {
   readonly alpha: number | null;
@@ -39,24 +42,24 @@ const RAD = Math.PI / 180;
 const NEAR_DEG = 15;
 const SILENT_MS = 3000;
 /** A longer gap means the sensors stopped, and a new start may have a new zero. */
-const GAP_MS = 1000;
+export const GAP_MS = 1000;
 /** Compass poses: screen up, and top edge clear of vertical, both by 15 degrees. */
 const CLEAR = Math.sin(15 * RAD);
 
-const turn360 = (deg: number): number => ((deg % 360) + 360) % 360;
+export const turn360 = (deg: number): number => ((deg % 360) + 360) % 360;
 /** (-180, 180] */
-const turn180 = (deg: number): number => 180 - turn360(180 - deg);
-const finite = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
-const bearing = (east: number, north: number): number => turn360(Math.atan2(east, north) / RAD);
+export const turn180 = (deg: number): number => 180 - turn360(180 - deg);
+export const finite = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
+export const bearing = (east: number, north: number): number => turn360(Math.atan2(east, north) / RAD);
 
-type Vec = readonly [east: number, north: number, up: number];
-interface Pose {
+export type Vec = readonly [east: number, north: number, up: number];
+export interface Pose {
   readonly right: Vec;
   readonly top: Vec;
   readonly camera: Vec;
 }
 
-function poseOf(e: OrientationReading): Pose | null {
+export function poseOf(e: OrientationReading): Pose | null {
   if (!finite(e.alpha) || !finite(e.beta) || !finite(e.gamma)) return null;
   const [ca, sa] = [Math.cos(e.alpha * RAD), Math.sin(e.alpha * RAD)];
   const [cb, sb] = [Math.cos(e.beta * RAD), Math.sin(e.beta * RAD)];
@@ -91,7 +94,7 @@ const hasCompass = (e: OrientationReading): boolean =>
   finite(e.webkitCompassHeading) && !(finite(e.webkitCompassAccuracy) && e.webkitCompassAccuracy < 0);
 
 /** Degrees to add to the pose's bearings, or null where the compass is ambiguous. */
-function compassYaw(e: OrientationReading, pose: Pose): number | null {
+export function compassYaw(e: OrientationReading, pose: Pose): number | null {
   if (!hasCompass(e)) return null;
   const [east, north] = pose.top;
   if (pose.camera[2] > -CLEAR || Math.hypot(east, north) < CLEAR) return null;
@@ -100,6 +103,37 @@ function compassYaw(e: OrientationReading, pose: Pose): number | null {
 
 const compassError = (e: OrientationReading): number | null =>
   finite(e.webkitCompassAccuracy) && e.webkitCompassAccuracy >= 0 ? e.webkitCompassAccuracy : null;
+
+/** iPhone yaw as an averaged vector, so 359 and 1 average to 0. */
+export interface North {
+  readonly x: number;
+  readonly y: number;
+  readonly n: number;
+  readonly accuracyDeg: number | null;
+}
+
+/** North after one more event; unchanged where its compass is not to be believed. */
+export function learnNorth(
+  north: North | undefined, e: OrientationReading, pose: Pose, seconds: number,
+): North | undefined {
+  const found = compassYaw(e, pose);
+  if (found === null) return north;
+  const n = (north?.n ?? 0) + 1;
+  const gain = Math.max(1 / n, seconds / (1 + seconds));
+  const x = north?.x ?? 0, y = north?.y ?? 0;
+  return {
+    x: x + (Math.cos(found * RAD) - x) * gain,
+    y: y + (Math.sin(found * RAD) - y) * gain,
+    n,
+    accuracyDeg: compassError(e),
+  };
+}
+
+export const northYaw = (north: North): number => bearing(north.y, north.x);
+
+/** How far the browser has turned the page from the phone's own top edge. */
+export const screenAngle = (win: Window): number =>
+  win.screen?.orientation?.angle ?? (win as { orientation?: number }).orientation ?? 0;
 
 /**
  * One reading on its own. Null when it holds no north: missing angles, a
@@ -147,18 +181,29 @@ const catchUp = (errorDeg: number, seconds: number): number =>
 
 type Askable = { requestPermission?: (absolute?: boolean) => Promise<string> };
 
-export const startFinder: FinderStarter = (win, onHeading, onState) => {
+/** The asking, the listening and the noticing of silence, apart from any reading. */
+export interface Sensors {
+  readonly stopped: boolean;
+  readonly running: boolean;
+  /** Whether an event held any north: a device that never does is unsupported. */
+  north(found: boolean): void;
+  /** A good reading is about to be given. False if the caller stopped meanwhile. */
+  heard(): boolean;
+  /** Readings are over for now, and the caller already knows it. */
+  quiet(): void;
+  stop(): void;
+}
+
+/** MUST be called directly from a tap. `read` is never called inside this call. */
+export function openSensors(
+  win: Window, onState: (s: FinderState) => void, read: (event: Event) => void,
+): Sensors {
   let stopped = false;
   let running = false;
   let timer: number | undefined;
   /** Something answered, but with no north in it: this device has no compass to give. */
   let northless = false;
   let compassSeen = false;
-  let absoluteStream = false;
-  let last: number | undefined;
-  /** iPhone yaw as an averaged vector, so 359 and 1 average to 0. */
-  let yaw: { x: number; y: number; n: number; accuracyDeg: number | null } | undefined;
-  let shown: { azimuthDeg: number; altitudeDeg: number } | undefined;
 
   const watch = (): void => {
     win.clearTimeout(timer);
@@ -171,8 +216,83 @@ export const startFinder: FinderStarter = (win, onHeading, onState) => {
     }, SILENT_MS);
   };
 
-  const read = (event: Event): void => {
+  const listener = (event: Event): void => { if (!stopped) read(event); };
+
+  const listen = (): void => {
     if (stopped) return;
+    win.addEventListener("deviceorientationabsolute", listener);
+    win.addEventListener("deviceorientation", listener);
+    watch();
+  };
+
+  const refuse = (error?: unknown): void => {
+    if (stopped) return;
+    const name = (error as { name?: string } | undefined)?.name;
+    onState(error === undefined || name === "NotAllowedError" ? "denied" : "unsupported");
+  };
+
+  const sensors: Sensors = {
+    get stopped() { return stopped; },
+    get running() { return running; },
+    north(found) {
+      if (found) compassSeen = true;
+      else northless = true;
+    },
+    heard() {
+      watch();
+      if (!running) {
+        running = true;
+        onState("running");
+      }
+      return !stopped;
+    },
+    quiet() {
+      if (stopped || !running) return;
+      running = false;
+      win.clearTimeout(timer);
+      onState("silent");
+    },
+    stop() {
+      if (stopped) return;
+      stopped = true;
+      running = false;
+      win.clearTimeout(timer);
+      win.removeEventListener("deviceorientationabsolute", listener);
+      win.removeEventListener("deviceorientation", listener);
+    },
+  };
+
+  const sensor = (win as unknown as { DeviceOrientationEvent?: Askable }).DeviceOrientationEvent;
+  onState("starting");
+  if (!sensor) {
+    onState("unsupported");
+    return sensors;
+  }
+  // Chrome has this method too since 151, so it says nothing about which phone
+  // this is. `true` asks for the compass as well; Safari ignores the argument.
+  if (typeof sensor.requestPermission !== "function") {
+    listen();
+    return sensors;
+  }
+  try {
+    // No await before this line: the tap's permission to ask does not survive one.
+    sensor.requestPermission(true).then(
+      (answer) => (answer === "granted" ? listen() : refuse()),
+      (error: unknown) => refuse(error ?? new Error()),
+    );
+  } catch (error) {
+    refuse(error ?? new Error());
+  }
+  return sensors;
+}
+
+export const startFinder: FinderStarter = (win, onHeading, onState) => {
+  let absoluteStream = false;
+  let last: number | undefined;
+  let north: North | undefined;
+  let shown: { azimuthDeg: number; altitudeDeg: number } | undefined;
+
+  const sensors = openSensors(win, onState, (event) => {
     const e = event as Event & OrientationReading;
     // One stream only: a browser's two events need not share a zero.
     if (event.type === "deviceorientationabsolute") {
@@ -181,39 +301,22 @@ export const startFinder: FinderStarter = (win, onHeading, onState) => {
 
     const pose = poseOf(e);
     const absolute = e.absolute === true;
-    if (!pose || (!absolute && !finite(e.webkitCompassHeading))) {
-      northless = true;
-      return;
-    }
-    compassSeen = true;
+    if (!pose || (!absolute && !finite(e.webkitCompassHeading))) return sensors.north(false);
+    sensors.north(true);
 
     const gap = last === undefined ? 0 : event.timeStamp - last;
     last = event.timeStamp;
-    if (gap > GAP_MS) yaw = shown = undefined;
+    if (gap > GAP_MS) north = shown = undefined;
     const seconds = Math.max(0, gap) / 1000;
 
-    let offset = 0;
-    let accuracyDeg: number | null = null;
     if (!absolute) {
-      const found = compassYaw(e, pose);
-      if (found !== null) {
-        const n = (yaw?.n ?? 0) + 1;
-        const gain = Math.max(1 / n, seconds / (1 + seconds));
-        const x = yaw?.x ?? 0, y = yaw?.y ?? 0;
-        yaw = {
-          x: x + (Math.cos(found * RAD) - x) * gain,
-          y: y + (Math.sin(found * RAD) - y) * gain,
-          n,
-          accuracyDeg: compassError(e),
-        };
-      }
-      if (!yaw) return; // Raised before north was ever known: say nothing, guess nothing.
-      offset = bearing(yaw.y, yaw.x);
-      accuracyDeg = yaw.accuracyDeg;
+      north = learnNorth(north, e, pose, seconds);
+      if (!north) return; // Raised before north was ever known: say nothing, guess nothing.
     }
+    const offset = !absolute && north ? northYaw(north) : 0;
+    const accuracyDeg = !absolute && north ? north.accuracyDeg : null;
 
-    const angle = win.screen?.orientation?.angle ?? (win as { orientation?: number }).orientation ?? 0;
-    const now = aim(pose, angle);
+    const now = aim(pose, screenAngle(win));
     const azimuthDeg = turn360(now.azimuthDeg + offset);
     if (shown) {
       const turn = turn180(azimuthDeg - shown.azimuthDeg);
@@ -226,58 +329,7 @@ export const startFinder: FinderStarter = (win, onHeading, onState) => {
       shown = { azimuthDeg, altitudeDeg: now.altitudeDeg };
     }
     const heading: Heading = { ...shown, accuracyDeg, trueNorth: false };
-
-    watch();
-    if (!running) {
-      running = true;
-      onState("running");
-      if (stopped) return;
-    }
-    onHeading(heading);
-  };
-
-  const stop = (): void => {
-    if (stopped) return;
-    stopped = true;
-    win.clearTimeout(timer);
-    win.removeEventListener("deviceorientationabsolute", read);
-    win.removeEventListener("deviceorientation", read);
-  };
-
-  const listen = (): void => {
-    if (stopped) return;
-    win.addEventListener("deviceorientationabsolute", read);
-    win.addEventListener("deviceorientation", read);
-    watch();
-  };
-
-  const refuse = (error?: unknown): void => {
-    if (stopped) return;
-    const name = (error as { name?: string } | undefined)?.name;
-    onState(error === undefined || name === "NotAllowedError" ? "denied" : "unsupported");
-  };
-
-  const sensor = (win as unknown as { DeviceOrientationEvent?: Askable }).DeviceOrientationEvent;
-  onState("starting");
-  if (stopped) return stop;
-  if (!sensor) {
-    onState("unsupported");
-    return stop;
-  }
-  // Chrome has this method too since 151, so it says nothing about which phone
-  // this is. `true` asks for the compass as well; Safari ignores the argument.
-  if (typeof sensor.requestPermission !== "function") {
-    listen();
-    return stop;
-  }
-  try {
-    // No await before this line: the tap's permission to ask does not survive one.
-    sensor.requestPermission(true).then(
-      (answer) => (answer === "granted" ? listen() : refuse()),
-      (error: unknown) => refuse(error ?? new Error()),
-    );
-  } catch (error) {
-    refuse(error ?? new Error());
-  }
-  return stop;
+    if (sensors.heard()) onHeading(heading);
+  });
+  return () => sensors.stop();
 };

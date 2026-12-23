@@ -628,6 +628,18 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "w
       await tap(android, "#fi-main");
       await until(android, ".fi-words", /^The Moon$/);
       await done(android);
+      // Told "Not now", the names stay, and so does the word that they may be off.
+      const unsure = await visit({ front: true });
+      await unsure.evaluate(() => { window.__android = true; });
+      await unsure.evaluate(watchCanvas, 0);
+      await tap(unsure, "#home-camera");
+      await pose(unsure, MOON, 1800);
+      await tap(unsure, "#fi-no");
+      await wait(unsure, 500);
+      assert.match(await text(unsure, ".fi-hint"), /^Names may be off\. /, "names from an unsure compass, and nothing says so");
+      await fits(unsure, "look, unsure and answered");
+      await shot(unsure, "look-unsure");
+      await done(unsure);
 
       for (const cam of ["denied", "missing"]) {
         const page = await visit({ cam, front: true });

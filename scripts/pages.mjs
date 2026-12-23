@@ -20,8 +20,8 @@ async function visit(browser, [width, height], iso, station = HOME) {
   await p.addInitScript(([from, s]) => {
     const by = from - Date.now(), Real = Date;
     globalThis.Date = class extends Real {
-      constructor(...a) { if (a.length === 0) super(Real.now() + by); else super(...a); }
-      static now() { return Real.now() + by; }
+      constructor(...a) { if (a.length === 0) super(Real.now() + by + (globalThis.__later ?? 0)); else super(...a); }
+      static now() { return Real.now() + by + (globalThis.__later ?? 0); }
     };
     if (s && !localStorage.getItem("day4-observatory.station")) localStorage.setItem("day4-observatory.station", JSON.stringify(s));
     globalThis.__sent = [];
@@ -103,6 +103,20 @@ try {
       await p.locator("#pl-list button").first().tap();
       await p.waitForFunction(() => !document.getElementById("place").open);
       assert.equal(await text(p, "#home-place-name"), "Fort Worth");
+      await p.context().close();
+    })(),
+    (async () => { // a page brought up to date keeps the keyboard's place
+      const p = await visit(browser, [390, 780], NIGHT);
+      await go(p, "stars");
+      const name = await p.evaluate(() => {
+        const b = [...document.querySelectorAll("#page button")].at(-1);
+        b.dataset.old = "";
+        b.focus();
+        globalThis.__later = 6 * 60_000;
+        return b.getAttribute("aria-label") ?? b.textContent;
+      });
+      await p.waitForFunction(() => document.querySelector("#page [data-old]") === null, null, { timeout: 70_000 });
+      assert.equal(await p.evaluate(() => document.activeElement.getAttribute("aria-label") ?? document.activeElement.textContent), name);
       await p.context().close();
     })(),
     (async () => { // the picture a shared link shows

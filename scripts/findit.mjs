@@ -968,6 +968,11 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "w
         await redToo(page, `sensor ${sensor}`);
         await tap(page, "#fi-main");
         assert.match(await text(page, ".fi-seen"), /You found/);
+        // The caller's voice hears what the status line hears, the stop as well.
+        await page.waitForFunction(() => /You found/.test(document.querySelector(".fi-status").textContent));
+        await page.evaluate(() => window.__hidden(true));
+        assert.equal(await page.locator(".fi-status").textContent(), "", "a hidden list goes on being read out");
+        await page.evaluate(() => window.__hidden(false));
         await done(page);
       }
     }

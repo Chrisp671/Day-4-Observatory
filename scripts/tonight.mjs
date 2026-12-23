@@ -754,7 +754,10 @@ for (const engine of ["chromium", "webkit"]) {
         const now = await text(moved, "#exp-title");
         assert.notEqual(now, guess, "the walk still reads the guess's sky");
         await moved.locator("#exp-close").click();
-        assert.match(await text(moved, "#tonight-line"), new RegExp(now.replace(/[.]/g, "\\.")), "the walk and the page disagree");
+        // Under the front door the instrument is left alone (DEC-085); opened, it agrees.
+        await onClock(moved);
+        await moved.waitForFunction((w) => document.getElementById("tonight-line").textContent.includes(w), now, { timeout: 3000 })
+          .catch(() => assert.fail("the walk and the page disagree"));
         await done(moved);
       }
       say("the walk keeps up with the hour and the place, and stirs nothing when nothing changed");

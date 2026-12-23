@@ -177,7 +177,7 @@ for (const viewport of VIEWPORTS) {
       return real.call(this, id);
     };
   });
-  await bootPage.goto(target.href, { waitUntil: "domcontentloaded" }); await onClock(bootPage);
+  await bootPage.goto(target.href, { waitUntil: "domcontentloaded" });
   await bootPage.waitForTimeout(1200);
   assert.deepEqual(
     bootErrors.map((e) => e.split("\n")[0]),

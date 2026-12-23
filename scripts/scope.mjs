@@ -26,7 +26,7 @@ async function visit(browser, [width, height], iso, station = HOME) {
     };
   }, Date.parse(iso));
   await p.goto(url, { waitUntil: "networkidle" });
-  await p.locator("#home-scope").tap();
+  await p.locator("#bar [data-go=scope]").tap();
   return p;
 }
 
@@ -84,7 +84,7 @@ for (const [name, engine] of ENGINES) {
       assert.equal(await p.locator("#scope").evaluate((d) => d.classList.contains("red")), true, "opens red in the dark");
       assert.deepEqual(await walk(p, `${tag}-computer`, "computer", true), ["Type these in", "Aim the mount north", "Pick two stars", "Look at these first"]);
       // It remembers, and going back past the first step asks again.
-      await p.locator("#home-scope").tap();
+      await p.locator("#bar [data-go=scope]").tap();
       assert.equal(await p.locator("#sc-title").innerText(), "Type these in");
       await p.locator("#sc-red").tap();
       await p.locator("#sc-back").tap();
@@ -119,7 +119,7 @@ for (const [name, engine] of ENGINES) {
     const d = await visit(browser, [390, 780], DAY);
     assert.equal(await d.locator("#scope").evaluate((x) => x.classList.contains("red")), false);
     await walk(d, `${name}-day`, "hand", false);
-    await d.locator("#home-scope").tap();
+    await d.locator("#bar [data-go=scope]").tap();
     assert.match(await d.locator(".sc-sun").innerText(), /Never point a telescope/);
     await d.locator("#sc-next").tap();
     assert.match(await d.locator(".sc-when").innerText(), /when it gets dark/);

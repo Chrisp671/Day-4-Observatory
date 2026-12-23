@@ -289,6 +289,12 @@ function painted(p: SkyPicture, still = true) {
 }
 
 describe("the picture", () => {
+  it("names the star it is leading to once", () => {
+    const at = dir(180, 45);
+    const vega = thing("constellation", "Lyra", at, "Vega");
+    const { names } = painted(picture({ target: vega, moment: { ...MOMENT, things: [vega], figures: [], stars: [{ direction: at, mag: 0.03, name: "Vega" }] } }));
+    expect(names.filter((n) => n === "Vega")).toHaveLength(1);
+  });
   it("names the target, the Moon, planets and best known stars, and no other figure", () => {
     const { names, words } = painted(picture());
     for (const n of ["Orion", "The Moon", "Jupiter", "Betelgeuse", "Rigel"]) expect(names).toContain(n);

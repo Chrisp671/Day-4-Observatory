@@ -477,7 +477,8 @@ export function paintSky(
       ctx.globalAlpha = light;
       disc(x, y, r);
       if (star.mag < 2.3) lamps.push(x, y, r + 1);
-      if (star.name !== "" && star.mag < 2.1) {
+      // The thing sought is named once, by its ring.
+      if (star.name !== "" && star.mag < 2.1 && star.name !== target?.title) {
         asks.push({ text: star.name, px: STAR_PX, color: ink.soft, x, y, halfW: r + 4, halfH: r + 3 });
       }
     }

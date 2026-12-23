@@ -196,12 +196,22 @@ try {
       assert.equal(await p.evaluate(() => document.activeElement.dataset.go), "scope", "focus did not come back");
       await go(p, "day4");
       const before = await text(p, "#station");
+      await p.evaluate(() => document.querySelector("#freeze").click());
+      assert.equal(await p.locator("#freeze").getAttribute("aria-pressed"), "true");
       await p.evaluate(() => document.querySelector("#earth-open").click());
       await p.locator("#earth-lat").press("End");
       await p.locator("#earth-preview").tap();
       assert.notEqual(await text(p, "#station"), before);
       await go(p, "scope");
+      // Find it, from there, points at the sky as it is: a held clock would refuse it.
+      await p.locator("#sc-computer").tap();
+      await p.locator("#sc-flat").tap();
+      while (!(await p.locator("#sc-show-0").count())) await p.locator("#sc-next").tap();
+      await p.locator("#sc-show-0").tap();
+      assert.doesNotMatch(await text(p, "#findit"), /another time/, "Telescope could not point: the clock was still held");
+      await p.locator("#fi-close").tap();
       await p.locator("#sc-close").tap();
+      assert.equal(await p.locator("#freeze").getAttribute("aria-pressed"), "false");
       assert.equal(await text(p, "#station"), before, "telescope numbers were for a place only tried on the map");
       await p.context().close();
     }),

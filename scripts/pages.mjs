@@ -143,6 +143,26 @@ try {
       await p.mouse.click(120, y - 200);
       await p.context().close();
     })(),
+    (async () => { // a device that will not save the night does not say it is kept
+      const p = await visit(browser, [320, 568], NIGHT);
+      await p.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException("full", "QuotaExceededError"); }; });
+      await p.locator("#home-go").tap();
+      for (let i = 0; i < 9 && !(await p.locator("#exp-saw").count()); i++) await p.locator("#exp-next").tap();
+      await p.locator("#exp-saw").tap();
+      assert.equal(await text(p, "#exp-title"), "You looked up tonight.");
+      assert.match(await text(p, ".exp-kept .exp-line"), /could not save it/);
+      await sound(p, "#experience", `${engine}-320-unsaved`);
+      await p.context().close();
+    })(),
+    (async () => { // what is typed into the place sheet asks no font maker for its alphabet
+      const p = await visit(browser, [390, 780], NIGHT);
+      await p.locator("#home-place").tap();
+      const asked = [];
+      p.on("request", (r) => { if (!r.url().startsWith(url)) asked.push(r.url()); });
+      for (const typed of ["Łódź", "Đà Nẵng", "Москва"]) { await p.locator("#pl-in").fill(typed); await p.waitForTimeout(400); }
+      assert.deepEqual(asked, [], "typing a place told somebody else what alphabet it was in");
+      await p.context().close();
+    })(),
     (async () => { // the picture a shared link shows
       const html = await (await fetch(url)).text();
       assert.match(html, /property="og:image" content="https:\/\/[^"]+\/share\.jpg"/);

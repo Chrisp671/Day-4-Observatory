@@ -481,7 +481,9 @@ export const mountFindIt: MountFindIt = (doc, host) => {
   const calm = win.matchMedia("(prefers-reduced-motion: reduce)");
 
   /* — what a visit remembers — */
-  let session: { readonly onDone: FindItOptions["onDone"]; found: boolean } | null = null;
+  let session: { readonly onDone: FindItOptions["onDone"]; readonly say: FindItOptions["say"]; found: boolean } | null = null;
+  /** The last line told, to a screen reader and to the caller's voice. */
+  let told = "";
   /** "stop" is a kind reason and nothing else: no sensors run behind it. */
   let screen: "list" | "find" | "line" | "look" | "stop" = "list";
   /** What lining up, or a pause, goes back to. */
@@ -567,7 +569,10 @@ export const mountFindIt: MountFindIt = (doc, host) => {
   const now = (): number => win.performance.now();
   const aiming = (): boolean => screen === "find" || screen === "line" || screen === "look";
   const tell = (text: string): void => {
+    if (told === text) return;
+    told = text;
     put(status, text);
+    session?.say?.(text);
   };
   function tellNews(text: string): void {
     news = text;
@@ -1257,7 +1262,7 @@ export const mountFindIt: MountFindIt = (doc, host) => {
     clock = 0;
     backdrop.stop();
     stopSensors();
-    status.textContent = "";
+    status.textContent = told = "";
     if (themeTag !== null && pageTheme !== null) themeTag.content = pageTheme;
     pageTheme = null;
   }
@@ -1304,7 +1309,7 @@ export const mountFindIt: MountFindIt = (doc, host) => {
     open(options = {}) {
       if (dialog.open) return;
       done(); // an Escape whose event has not come yet
-      session = { onDone: options.onDone, found: false };
+      session = { onDone: options.onDone, say: options.say, found: false };
       memory = newSkyMemory();
       dialog.showModal();
       if (themeTag !== null) {

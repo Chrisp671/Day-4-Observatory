@@ -143,6 +143,7 @@ try {
     assert.equal(dialAfter, dialBefore, `dial size should be restored (${dialBefore} -> ${dialAfter})`);
 
     // 7. Travel a month on Day 4, then switch: the focused view shows the travelled clock.
+    await page.locator("#step-unit").selectOption("month");
     await page.getByRole("button", { name: "Forward one month", exact: true }).click();
     await page.waitForFunction(() => document.querySelector("#when")?.textContent?.includes("Oct "));
     const travelled = await day4Context(page);

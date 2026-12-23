@@ -270,6 +270,7 @@ try {
     await page.locator("#set-station").click();
     await page.waitForFunction(() => document.getElementById("station")?.textContent?.startsWith("85.0°N"));
     // Midsummer at 85°N: the sun and some planets never set.
+    await page.locator("#step-unit").selectOption("month");
     for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Back one month", exact: true }).click();
     await page.waitForFunction(() => document.querySelector("#when")?.textContent?.includes("Jun "));
     await page.getByRole("tab", { name: "Planets", exact: true }).click();

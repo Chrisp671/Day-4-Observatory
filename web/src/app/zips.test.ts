@@ -61,6 +61,16 @@ describe("a file that is not what it should be", () => {
       expect(await loadZips("z", get)).toBeNull();
     }
   });
+  it("stops reading a body that never ends, though it declared no length", async () => {
+    let sent = 0, stopped = false;
+    const endless = new ReadableStream<Uint8Array<ArrayBuffer>>({
+      pull(c) { sent++; c.enqueue(new Uint8Array(500_000).fill(48)); },
+      cancel() { stopped = true; },
+    });
+    expect(await loadZips("z", async () => new Response(endless))).toBeNull();
+    expect(stopped).toBe(true);
+    expect(sent).toBeLessThan(12);
+  });
   it("is never unpacked in the page: WebKit crashes doing it", () => {
     const source = readFileSync(new URL("./zips.ts", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     expect(source).not.toMatch(/DecompressionStream/);

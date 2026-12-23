@@ -33,7 +33,7 @@ All from `web/`, Node 22:
 
 ```shell
 npm ci
-npm test                # vitest run — 589 tests (2026-11-17)
+npm test                # vitest run — 1035 tests (2026-12-21)
 npx tsc --noEmit        # strict
 npm run build           # tsc --noEmit && vite build
 npm run dev
@@ -113,8 +113,12 @@ evidence run id and attempt, so re-running it alone is a silent no-op.
 Browser drivers for layout, keyboard and rendering work, after
 `npx vite preview --port 4173 --strictPort --host 127.0.0.1`:
 `node scripts/modes.mjs|planets.mjs|constellations.mjs|freeze.mjs|trouble.mjs|timecontrols.mjs <url>`
-(`timecontrols.mjs` drives the steppers, the SET TIME entry and the sun drag with real
+(`timecontrols.mjs` drives the stepper and its unit picker, the SET TIME entry and the sun drag with real
 touch points, a resting second finger included — REQ-017).
+Begin tonight (DEC-073) has `tonight.mjs` (the guided walk, the finder, red light,
+read aloud), `keepsake.mjs` (the sky on a special day: picture, share, print) and
+`firstsky.mjs` (the guessed first sky, a refused location, the darkened hours).
+A driver that is not about the first visit seeds a station, or it gets a guess.
 The words on the dial have `dial-words.mjs`, which checks the painted ink against
 the boxes in `ui/labels.ts`, with the web font and without it (DEC-075).
 Phone touch behaviour has three more: `touch.mjs` (44 px hit boxes, rapid

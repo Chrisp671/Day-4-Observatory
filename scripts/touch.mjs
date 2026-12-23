@@ -8,22 +8,22 @@
 //     the documented floor where the plinth has no room for 44, and no control's
 //     hit box steals from a neighbour's visible box;
 //   - five quick taps on a step button advance exactly five steps — none
-//     swallowed, none doubled — including taps on the label's half of the cell;
-//   - every rail label (HOUR, DAY, PHASE, MONTH) sits clear of both its arrows:
-//     at 390px the MONTH cell's forward arrow once stood on the H;
+//     swallowed, none doubled — including taps at the button's inner edge;
+//   - the one stepper (DEC-073) keeps its unit picker clear of both arrows,
+//     whichever unit is chosen, and the arrows are named by that unit;
 //   - the slop above the view tabs covers nothing interactive: it reaches up
 //     over the hero and verse text, which are not controls.
 // And the legibility floors of DEC-053 ("do what is best for someone who is
 // 60"), in every view and at 320, 360, 390, 430 and 820 wide:
-//   - no visible text is computed under 11px, and no readout or content text
-//     (times, names, rows, detail text) under 12px;
+//   - no visible text is computed under 14px, and no readout or content text
+//     (times, names, rows, detail text) under 16px (raised by DEC-073);
 //   - no visible text is clipped or cut off with an ellipsis — the text's own
 //     ink box is measured against its element, every clipping ancestor and
 //     the viewport, so "40.0°N 74…" and an "H" where HOLD stood both fail;
 //   - the constellation rows, the TONIGHT toggle and the station fields reach
 //     the floors named in FLOORS, with the reason each cannot reach 44;
 //   - the ring key's five buttons (DEC-055) are full 44px targets in
-//     Stargazer, and its names, echo and hint are content at 12px or more;
+//     Stargazer, and its names are labels and its echo and hint content;
 //   - the moon's phase, with each of its four longest names showing, stays
 //     inside its bay at 320, 360 and 390: it wraps at its space (DEC-059).
 // The hit box is measured, not read from CSS: `elementFromPoint` is probed
@@ -68,23 +68,20 @@ const VIEWPORTS = [
 ];
 /** Apple's minimum for a thumb, in CSS px. */
 const THUMB = 44;
-/** DEC-053's floors: no visible text under 11px; readouts and content under
- *  12px (the selectors in ui/legibility.ts, repeated here because a driver
+/** DEC-053's floors as DEC-073 raised them: no visible text under 14px;
+ *  readouts and content under 16px (the selectors in ui/legibility.ts, repeated here because a driver
  *  cannot import TypeScript); the shared dial never under 320px on a tablet. */
-const TEXT_FLOOR = 11;
-const CONTENT_FLOOR = 12;
-const CONTENT = ".bay .v,.bay .s,#station-bay .v,.stationbar input,.city-opt .n,.city-opt .d,#station-status,.citycredit,.lrow .n,.lrow .d,.crow .n,.crow .d," +
+const TEXT_FLOOR = 14;
+const CONTENT_FLOOR = 16;
+const CONTENT = ".bay .v,.bay .s,#station-bay .v,.stationbar input,.city-opt .n,.city-opt .d,#station-status,.lrow .n,.lrow .d,.crow .n,.crow .d," +
   ".prow .pbtn .n,.ptimes,.pwhere,.pcap,.chart-sub,.chart-where,.focus-context,#trouble-text," +
-  ".kbtn .kn,.ringecho,.ringhint,.when,.hero i,.bay .k .phase,.timeentry input,.timeentry-note";
+  ".ringecho,.ringhint,.when,.hero i,.bay .k .phase,.timeentry input,.timeentry-note," +
+  "#guess-words,.guess button,#guess-status,#tonight-line,#tonight-sign,#tonight-begin,#darkened-open,.stepper label span,.stepper select";
 const DIAL_FLOOR = 320;
-/** The narrowest a stepper's half of a cell may get, in CSS px: the hit box
- *  PR #39 gave the arrows. Six units stand three to a row on a phone (REQ-017),
- *  so a half there is 48px or more; one row of six on a tablet keeps them near
- *  44. This is the floor under both. */
-const STEPPER = 28;
-/** How far a rail label's ink must sit from each of its arrows, in CSS px: the
- *  glyph's padding on a phone, which is all the 390px rail can afford. */
-const CLEARANCE = 2;
+/** How far the unit picker must stand from each arrow, in CSS px (DEC-073):
+ *  room for a thumb to miss one without pressing the other. */
+const CLEARANCE = 8;
+const UNITS = ["second", "minute", "hour", "day", "phase", "month", "year"];
 /** Every control the page must show, at every viewport (the page is the same
  *  stack on a phone and a tablet), by the label `measure` reports: aria-label,
  *  else id. A missing one fails by name, and so does one not listed here, so a
@@ -100,7 +97,8 @@ const EXPECTED = [
   // legible-spec.mjs holds to the 24px floor; its results are options, which
   // citysearch.mjs holds to 44px.
   "Search for a city, US ZIP code or major airport code",
-  ...["second", "minute", "hour", "day", "phase", "month"].flatMap((unit) => [`Back one ${unit}`, `Forward one ${unit}`]),
+  // One stepper and its unit picker, the invitation, the darkened hours and the keepsake (DEC-073).
+  "Back one hour", "Forward one hour", "step-unit", "tonight-begin", "darkened-open", "keepsake-open",
   "Return to the present", "Hold the clock where it is",
   // The sun bay's sunrise and sunset, each its jump (DEC-057, amended 2026-12-04).
   "rise", "set", "moon-rise", "moon-set",
@@ -120,14 +118,12 @@ const isKey = (c) => c.classes.includes("kbtn");
 /** An open planet's RISE, PEAK or SET: a jump that is not the sun bay's (DEC-057, amended 2026-12-04). */
 const isPlanetJump = (c) => c.classes.includes("jump") && !c.id;
 const FLOORS = [
-  { match: (c) => c.cell !== null, width: (c) => Math.max(STEPPER, Math.floor(c.cell / 2) - 1), height: THUMB,
-    why: `a stepper owns its half of a cell, never under ${STEPPER}px, and the rail has no width to spare on a phone` },
   { match: (c) => c.id === "tonight-toggle", width: THUMB, height: 28,
     why: "the rail's buttons fill their cells above and the planets' own rows are directly below; the slop takes the ledger's padding and no more" },
   { match: (c) => ["lat-in", "lon-in", "set-station", "locate"].includes(c.id), width: THUMB, height: THUMB,
     why: "the expanded station editor gives each coordinate and action a full thumb target" },
-  { match: (c) => ["rise", "set", "moon-rise", "moon-set"].includes(c.id), width: THUMB, height: 32,
-    why: "the Sun and Moon jumps share their bays (DEC-062); 44px each would grow the plinth on every phone" },
+  { match: (c) => ["rise", "set", "moon-rise", "moon-set"].includes(c.id), width: THUMB, height: THUMB,
+    why: "the Sun and Moon jumps are full thumb targets (DEC-073)" },
   { match: (c) => c.id === "time-input", width: THUMB, height: THUMB,
     why: "the date-and-time field is a full thumb target (DEC-057)" },
   { match: (c) => c.id === "city-in", width: THUMB, height: THUMB,
@@ -194,14 +190,12 @@ const measure = (page) => page.evaluate((STEP) => {
   for (const el of document.querySelectorAll("button, [role=button], [role=tab], input, summary, select")) {
     const r = el.getBoundingClientRect();
     if (r.width === 0 || r.height === 0 || el.disabled || el.closest(".trouble") !== null) continue;
-    const cell = el.closest(".cell");
     // The whole wrapping label toggles each checkbox.
     const m = probe(el.matches("#midnight,#awake,#share-area") ? el.closest("label") : el);
     controls.push({
       id: el.id, tag: el.tagName.toLowerCase(), classes: [...el.classList],
       label: el.getAttribute("aria-label") ?? (el.id || el.textContent.trim().slice(0, 16)),
       touchAction: getComputedStyle(el).touchAction,
-      cell: cell === null ? null : cell.getBoundingClientRect().width,
       // Boxes in page coordinates, so controls probed at different scroll
       // positions can be compared for overlap.
       box: m === null ? null : {
@@ -214,7 +208,7 @@ const measure = (page) => page.evaluate((STEP) => {
   window.scrollTo(0, 0);
   document.body.scrollTop = 0;
   const containers = {};
-  for (const sel of [".rail", ".cell", ".modes", ".stationbar", ".ledger-h"]) {
+  for (const sel of [".rail", ".stepper", ".modes", ".stationbar", ".ledger-h"]) {
     const el = document.querySelector(sel);
     if (el !== null) containers[sel] = getComputedStyle(el).touchAction;
   }
@@ -222,13 +216,16 @@ const measure = (page) => page.evaluate((STEP) => {
   // whether its ink spills past its own box, past an ancestor that clips, or
   // past the viewport. Measured from a Range over the contents, which is the
   // text's real extent even where `overflow:hidden` would paint less of it.
-  const CONTENT_SEL = ".bay .v,.bay .s,#station-bay .v,.stationbar input,.city-opt .n,.city-opt .d,#station-status,.citycredit,.lrow .n,.lrow .d,.crow .n,.crow .d," +
+  const CONTENT_SEL = ".bay .v,.bay .s,#station-bay .v,.stationbar input,.city-opt .n,.city-opt .d,#station-status,.lrow .n,.lrow .d,.crow .n,.crow .d," +
     ".prow .pbtn .n,.ptimes,.pwhere,.pcap,.chart-sub,.chart-where,.focus-context,#trouble-text," +
-    ".kbtn .kn,.ringecho,.ringhint,.when,.hero i,.bay .k .phase,.timeentry input,.timeentry-note";
+    ".ringecho,.ringhint,.when,.hero i,.bay .k .phase,.timeentry input,.timeentry-note," +
+  "#guess-words,.guess button,#guess-status,#tonight-line,#tonight-sign,#tonight-begin,#darkened-open,.stepper label span,.stepper select";
   const texts = [];
   for (const el of document.querySelectorAll("body *")) {
     if (["CANVAS", "SCRIPT", "STYLE", "IMG"].includes(el.tagName)) continue;
     if (el.closest("[hidden]") !== null || el.closest(".sr-only") !== null || el.closest(".trouble") !== null) continue;
+    // A checkbox holds the value "on" and shows no words.
+    if (el.type === "checkbox") continue;
     const field = el.tagName === "INPUT" || el.tagName === "TEXTAREA";
     // The element's OWN words: its text nodes, not its children's. A row's
     // line is measured through the spans that hold its words, each against
@@ -266,8 +263,8 @@ const measure = (page) => page.evaluate((STEP) => {
       name, text: own.trim().replace(/\s+/g, " ").slice(0, 28),
       px: parseFloat(cs.fontSize),
       // The Mazzaroth star beside a name is a mark, and RISE / PEAK / SET are
-      // keys like SUN and MOON, not readouts: the text floor, not the content one.
-      content: (el.matches(CONTENT_SEL) || el.closest(CONTENT_SEL) !== null) && el.closest(".mz, .ptimes em") === null,
+      // keys like SUN and MOON, and EST a tag on a time: the text floor, not the content one.
+      content: (el.matches(CONTENT_SEL) || el.closest(CONTENT_SEL) !== null) && el.closest(".mz, .ptimes em, .zone") === null,
       ellipsis: cs.textOverflow === "ellipsis" && cs.overflowX !== "visible" && el.scrollWidth > el.clientWidth + 1,
       // How far the ink runs past the tightest of: the box that lays it out,
       // the nearest clipping ancestor, the viewport. Positive is a cut-off reader.
@@ -276,20 +273,19 @@ const measure = (page) => page.evaluate((STEP) => {
     });
   }
   const pageWidth = document.documentElement.scrollWidth;
-  // The ink, not the element: a label's text box and each arrow's glyph box,
-  // from a Range over the text, so an overflowing word is caught where it
-  // overflows and not where its span happens to end.
-  const ink = (el) => {
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    const r = range.getBoundingClientRect();
-    return { left: r.left, right: r.right };
-  };
-  const rail = [...document.querySelectorAll(".cell")].map((cell) => {
-    const [back, label, fwd] = cell.children;
-    return { label: label.textContent, cell: cell.getBoundingClientRect().width,
-      back: ink(back), text: ink(label), fwd: ink(fwd) };
+  // The stepper with each unit chosen in turn, as a viewer would choose it.
+  const pick = document.getElementById("step-unit");
+  const chosen = pick.value;
+  const choose = (value) => { pick.value = value; pick.dispatchEvent(new Event("change", { bubbles: true })); };
+  const rail = [...pick.options].map(({ value }) => {
+    choose(value);
+    const [back, label, fwd] = [...document.getElementById("steppers").children].map((el) => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left, right: r.right, name: el.getAttribute("aria-label") };
+    });
+    return { label: value, back, text: label, fwd };
   });
+  choose(chosen);
   // Everything under the tabs' slop, top to bottom, at a grid of points over
   // the slop's own box (the ::after above each tab, 8px either side).
   const CONTROL = "button, [role=button], [role=tab], input, a";
@@ -398,12 +394,14 @@ const check = (vp, measured, width) => {
   }
 
 
-  // Each rail label sits clear of both its arrows.
-  console.log(`touch: ${vp} — rail labels, ink to arrow (CSS px)`);
-  assert.deepEqual(rail.map((r) => r.label), ["SEC", "MIN", "HOUR", "DAY", "PHASE", "MONTH"], `${vp}: the rail's cells`);
+  // The unit picker sits clear of both arrows, and the arrows say its unit.
+  console.log(`touch: ${vp} — unit picker to arrows (CSS px)`);
+  assert.deepEqual(rail.map((r) => r.label), UNITS, `${vp}: the picker's units`);
   for (const r of rail) {
     const before = r.text.left - r.back.right, after = r.fwd.left - r.text.right;
-    console.log(`  ${r.label.padEnd(6)} cell ${fmt(r.cell).padStart(5)}   ‹ ${fmt(before).padStart(5)} | ${fmt(after).padStart(5)} ›`);
+    assert.deepEqual([r.back.name, r.fwd.name], [`Back one ${r.label}`, `Forward one ${r.label}`],
+      `${vp}: the arrows are not named by the chosen unit`);
+    console.log(`  ${r.label.padEnd(6)} ‹ ${fmt(before).padStart(5)} | ${fmt(after).padStart(5)} ›`);
     assert(before + 0.05 >= CLEARANCE,
       `${vp}: "${r.label}" runs into its back arrow (${fmt(before)}px clear, needs ${CLEARANCE})`);
     assert(after + 0.05 >= CLEARANCE,
@@ -477,8 +475,9 @@ try {
     await page.locator("#station").click();
     await page.locator("#stationbar").waitFor({ state: "hidden" });
 
-    // Five quick taps are five steps. The taps land on the label's half of the
-    // cell — the part of the hit box that is new — not on the glyph itself.
+    // Five quick taps are five steps. The taps land just inside the button's
+    // edge nearest the picker, not on the glyph itself.
+    await page.locator("#step-unit").selectOption("day");
     const before = await when(page);
     const clockBefore = await clock(page);
     assert.equal(await moved(page), false, `${vp.name}: the page starts travelled`);
@@ -488,9 +487,8 @@ try {
       const point = await page.evaluate(([label, s]) => {
         const b = [...document.querySelectorAll("button")].find((el) => el.getAttribute("aria-label") === label);
         b.scrollIntoView({ block: "center" });
-        const cell = b.closest(".cell").getBoundingClientRect();
-        // 3px past the cell's midline, on the label: the half that is new.
-        return { x: cell.left + cell.width / 2 + 3 * s, y: cell.top + cell.height / 2 };
+        const r = b.getBoundingClientRect();
+        return { x: s > 0 ? r.left + 5 : r.right - 5, y: r.top + r.height / 2 };
       }, [name, side]);
       for (let i = 0; i < 5; i++) await page.touchscreen.tap(point.x, point.y);
     };

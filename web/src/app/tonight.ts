@@ -107,6 +107,14 @@ function planetEase(name: Wanderer, mag: number): number | null {
   return 13 - mag;
 }
 
+/** This near a bright Moon, faint stars are lost in its light. */
+const GLARE_DEG = 15;
+const isMoonlit = (moonFraction: number, moonAt: SkyDirection): boolean => moonFraction > 0.5 && moonAt.altitudeDeg > 0;
+
+/** Six faint stars do not survive dusk, nor any faint pattern a bright Moon close by. */
+const drowned = (name: string, duskOnly: boolean, inGlare: boolean): boolean =>
+  (name === "Pleiades" && duskOnly) || (inGlare && PATTERNS[name]?.faint === true);
+
 /** Every star the words send the eye to must be up, not only the one tracked. */
 const allUp = (words: (typeof PATTERNS)[string] | undefined, lstHours: number, latitudeDeg: number): boolean =>
   !(words?.also ?? []).some((s) => altAz(s.raHours, s.decDeg, lstHours, latitudeDeg).altitudeDeg < FLOOR_DEG);
@@ -135,17 +143,15 @@ function candidates(viewAt: number, station: Station, moonFraction: number, dusk
   }
 
   const lst = localSidereal(viewAt, lon);
-  const moonlit = moonFraction > 0.5 && moonAt.altitudeDeg > 0;
+  const moonlit = isMoonlit(moonFraction, moonAt);
   for (const [name, words] of Object.entries(PATTERNS)) {
     const c = pattern(name);
     if (c === undefined) continue;
     const target: SkyTarget = { kind: "constellation", name };
     const direction = locate(target, viewAt, station);
     if (!allUp(words, lst, lat)) continue;
-    // Six faint stars do not survive dusk or a bright Moon close by.
-    if (name === "Pleiades" && duskOnly) continue;
-    const inGlare = moonlit && separationDeg(direction, moonAt) < 15;
-    if (inGlare && words.faint) continue;
+    const inGlare = moonlit && separationDeg(direction, moonAt) < GLARE_DEG;
+    if (drowned(name, duskOnly, inGlare)) continue;
     const washed = words.faint && (duskOnly || moonlit) ? 3 : 0;
     offer(target, direction, words.ease - washed - (inGlare ? 4 : 0), () => {
       const wait = skyEntry(c, lst, lat).untilMillis;
@@ -221,14 +227,19 @@ export function stopAgain(old: Pick<TonightStop, "target" | "verse">, at: number
     const { lat, lon } = station;
     const night = nightAround(at, lat, lon, DARK_ENOUGH_ALTITUDE_DEG);
     const direction = locate(old.target, at, station);
-    const words = wordsFor(old.target, moonLight(at).fraction);
+    const { fraction } = moonLight(at);
+    const words = wordsFor(old.target, fraction);
+    const deep = nightAround(at, lat, lon, FULLY_DARK_DEG);
+    const duskOnly = deep === null || deep.from > at;
     if (night === null || night.from > at || direction.altitudeDeg <= 0 || words === null) return null;
     let setsAt: number | null;
     if (old.target.kind === "constellation") {
       const c = pattern(old.target.name);
       if (c === undefined) return null;
       const lst = localSidereal(at, lon);
-      if (!allUp(PATTERNS[old.target.name], lst, lat)) return null;
+      const moonAt = locate({ kind: "moon", name: "Moon" }, at, station);
+      const inGlare = isMoonlit(fraction, moonAt) && separationDeg(direction, moonAt) < GLARE_DEG;
+      if (!allUp(PATTERNS[old.target.name], lst, lat) || drowned(old.target.name, duskOnly, inGlare)) return null;
       const wait = skyEntry(c, lst, lat).untilMillis;
       setsAt = wait === null ? null : at + wait;
     } else {
@@ -236,8 +247,7 @@ export function stopAgain(old: Pick<TonightStop, "target" | "verse">, at: number
       if (body === null) return null;
       setsAt = setWithinDay(body, at, lat, lon);
     }
-    const deep = nightAround(at, lat, lon, FULLY_DARK_DEG);
-    const darkening = stillDarkening(deep === null || deep.from > at, at, night);
+    const darkening = stillDarkening(duskOnly, at, night);
     return stopOf({ target: old.target, words, direction, setsAt }, old.verse, { viewAt: at, night, darkening }, station);
   } catch {
     return null;

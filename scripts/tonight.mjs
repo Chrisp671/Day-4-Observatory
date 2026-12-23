@@ -514,8 +514,13 @@ for (const engine of ["chromium", "webkit"]) {
       }
       // Quiet while Find it is up, and the words again on the way back.
       while (await page.locator("#exp-help").count() === 0) await page.locator("#exp-back").click();
+      const until = (await voice(page)).said.length;
       await page.locator("#exp-help").click();
-      assert.equal((await voice(page)).queue, 0, "it talks over Find it");
+      // Eyes are on the sky now, so the way there is what gets read out.
+      await page.waitForFunction((n) => window.__voice.said.length > n, until);
+      await wait(page, 400);
+      const guided = await voice(page), line = await text(page, ".fi-status");
+      assert.equal(guided.said.slice(-guided.queue).join(" "), line, "the voice and the finder do not say the same");
       await page.locator("#fi-close").click();
       await page.waitForFunction(() => window.__voice.queue > 0);
       await page.evaluate(() => window.__hidden(true));

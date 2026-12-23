@@ -126,6 +126,15 @@ for (const [name, engine] of ENGINES) {
     assert.equal(await d.locator("#scope [id^=sc-show]").count(), 0, "nothing to point at by day");
     await d.context().close();
 
+    // Where the Sun never sets the mount is still set up, and no star is promised.
+    const n = await visit(browser, [390, 780], "2026-06-21T12:00:00Z", { lat: 69.65, lon: 18.96, tz: "Europe/Oslo", city: "Tromsø, Norway" });
+    await n.locator("#sc-hand").tap();
+    await n.locator("#sc-tilts").tap();
+    await n.locator("#sc-next").tap();
+    assert.match(await n.locator("#scope .fi-body").innerText(), /does not get dark here tonight, so Polaris will not show/);
+    assert.equal(await n.locator("#scope :is(.sc-pole, [id^=sc-show])").count(), 0, "no star diagram in the midnight sun");
+    await sound(n, `${name}-midnight-sun`);
+    await n.context().close();
     const g = await visit(browser, [390, 780], NIGHT, null);
     await g.locator("#sc-computer").tap();
     await g.locator("#sc-flat").tap();

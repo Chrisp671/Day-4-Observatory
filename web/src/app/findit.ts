@@ -11,7 +11,7 @@
  * on every way out and whenever the page is hidden.
  */
 import "../styles/findit.css";
-import { closenessFor, defaultLens, edgeArrow, paintSky, project, type Rect, type Room } from "../ui/skyview";
+import { closenessFor, defaultLens, edgeArrow, newSkyMemory, paintSky, project, type Rect, type Room } from "../ui/skyview";
 import { frame as skyFrame } from "../engine/frame";
 import { cameraBackdrop } from "./camera";
 import { findSky } from "./findsky";
@@ -516,6 +516,8 @@ export const mountFindIt: MountFindIt = (doc, host) => {
   let maybe = false;
   let low = false;
   let shownClose = 0;
+  /** What the painter carries from frame to frame, for this opening only. */
+  let memory = newSkyMemory();
   let angle = 0;
   /** How far back along its line the arrow stands, to be off another light. */
   let slid = 0;
@@ -1015,7 +1017,7 @@ export const mountFindIt: MountFindIt = (doc, host) => {
         // A poor compass is said in words, above; a blank glass would say less.
         trust,
         closeness: 1, found: false, red, overCamera: camState === "on",
-      }, dpr(), t, calm.matches, moonLook(), roomLeft(w, h));
+      }, dpr(), t, calm.matches, moonLook(), roomLeft(w, h), memory);
     }
     if (t >= quietUntil) tell(heard(t, name ?? ""));
     if (!calm.matches) wake();
@@ -1108,7 +1110,7 @@ export const mountFindIt: MountFindIt = (doc, host) => {
       paintSky(ctx, {
         view, lens, moment: pictured(m), target: lining ? null : goal, trust, closeness: shownClose,
         found: !lining && stage === "found", red, overCamera: camState === "on",
-      }, dpr(), t, calm.matches, moonLook(), room);
+      }, dpr(), t, calm.matches, moonLook(), room, memory);
     };
     if (lining) {
       paint();
@@ -1296,6 +1298,7 @@ export const mountFindIt: MountFindIt = (doc, host) => {
       if (dialog.open) return;
       done(); // an Escape whose event has not come yet
       session = { onDone: options.onDone, found: false };
+      memory = newSkyMemory();
       dialog.showModal();
       if (themeTag !== null) {
         pageTheme = themeTag.content;

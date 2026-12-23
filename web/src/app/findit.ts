@@ -1013,7 +1013,7 @@ export const mountFindIt: MountFindIt = (doc, host) => {
       paintSky(ctx, {
         view, lens, moment: all, target: null, survey: true,
         // A poor compass is said in words, above; a blank glass would say less.
-        trust: trust === "unsure" ? "compass" : trust,
+        trust,
         closeness: 1, found: false, red, overCamera: camState === "on",
       }, dpr(), t, calm.matches, moonLook(), roomLeft(w, h));
     }

@@ -79,3 +79,43 @@ export const WALK_RED = {
   text: "#F04A36", soft: "#DE4030", gold: "#F04A36", line: "#8E2217", go: "#3A0804", goInk: "#FF5440", quiet: "#0C0100", focus: "#FF5440",
   high: "#000000", mid: "#060000", low: "#150201", hill: "#000000", moon: "#FF6A52",
 } as const;
+
+/** Find it's sky (DEC-074), by night and under red light. Red covers every
+ * pixel: the brightness of a thing survives, its colour does not. */
+export const VIEW_NIGHT = {
+  zenith: THEME.keel, low: "#18345C", dayZenith: "#12335C", dayLow: "#4C7197",
+  ground: "#070B12", groundDeep: "#020408", rim: "#3A5474",
+  bright: THEME.starlight, middling: "#DDE8F6", dim: "#A9C0DA",
+  gold: THEME.goldSoft, goldText: WALK_NIGHT.focus, other: "#7E9CBD", text: THEME.parchment, soft: WALK_NIGHT.soft,
+  moon: THEME.moonlight, moonDark: "#1A2536", sun: "#FFE9A8", edge: WALK_NIGHT.high,
+} as const;
+export const VIEW_RED = {
+  zenith: WALK_RED.high, low: "#1C0301", dayZenith: "#1C0301", dayLow: WALK_RED.go,
+  ground: "#080100", groundDeep: WALK_RED.hill, rim: "#5E150D",
+  bright: WALK_RED.focus, middling: WALK_RED.soft, dim: "#A92C1F",
+  gold: WALK_RED.gold, goldText: WALK_RED.focus, other: WALK_RED.line, text: WALK_RED.text, soft: WALK_RED.soft,
+  moon: WALK_RED.text, moonDark: "#2A0603", sun: WALK_RED.focus, edge: WALK_RED.high,
+} as const;
+
+/** The front door's window (DEC-080): its lines and words, and the hill under it. */
+export const WINDOW = {
+  line: "#BFD3EC", chosen: WALK_NIGHT.focus, name: THEME.parchment, compass: "#E3EBF5", nameShade: "rgba(3,8,20,.9)",
+  star: "#FBFAFF", faint: "#DCE7F7", core: "#FFFDF6",
+  hill: "#0A1526", hillMid: "#070F1D", hillDeep: "#040913", people: "#050B16", moonlit: "#7F9CC4",
+} as const;
+/** The colours an eye really notices in the brightest stars. */
+export const STAR_TINT: Readonly<Record<string, string>> = {
+  Betelgeuse: "#FFC79A", Aldebaran: "#FFCB9C", Antares: "#FFB48C", Arcturus: "#FFD3A0", Pollux: "#FFE0B8",
+  Capella: "#FFF0CC", Rigel: "#D2E2FF", Sirius: "#E6EFFF", Vega: "#DCE8FF", Spica: "#D2E2FF", Regulus: "#DCE8FF",
+};
+
+export type Rgb = readonly [number, number, number];
+export interface Air { readonly sun: number; readonly top: Rgb; readonly mid: Rgb; readonly low: Rgb; readonly glow: Rgb; readonly glowing: number }
+/** The sky's own colours at each height of the Sun, darkest first. */
+export const AIR: readonly Air[] = [
+  { sun: -18, top: [7, 17, 43], mid: [15, 36, 76], low: [43, 78, 124], glow: [120, 120, 160], glowing: 0 },
+  { sun: -12, top: [8, 18, 46], mid: [22, 46, 92], low: [66, 98, 146], glow: [214, 138, 112], glowing: 0.4 },
+  { sun: -6, top: [20, 42, 88], mid: [54, 88, 142], low: [150, 150, 176], glow: [255, 164, 96], glowing: 0.85 },
+  { sun: 0, top: [44, 88, 146], mid: [110, 150, 192], low: [240, 206, 164], glow: [255, 190, 110], glowing: 1 },
+  { sun: 12, top: [34, 98, 172], mid: [92, 156, 214], low: [186, 218, 238], glow: [255, 240, 200], glowing: 0.5 },
+];

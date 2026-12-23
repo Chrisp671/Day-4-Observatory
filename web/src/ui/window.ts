@@ -14,7 +14,7 @@
  */
 import type { SkyFigure, SkyMoment } from "../app/findit-contract";
 import type { SkyDirection } from "../app/tonight-contract";
-import { PLANET_COLORS, THEME } from "./theme";
+import { AIR, PLANET_COLORS, STAR_TINT, THEME, WINDOW, type Air, type Rgb } from "./theme";
 
 const TAU = Math.PI * 2;
 const RAD = Math.PI / 180;
@@ -67,16 +67,6 @@ export function gazeAt(d: SkyDirection, pane: Pane, clearY = 0): Gaze {
 
 /* ————— the air ————— */
 
-type Rgb = readonly [number, number, number];
-interface Air { readonly sun: number; readonly top: Rgb; readonly mid: Rgb; readonly low: Rgb; readonly glow: Rgb; readonly glowing: number }
-/** The sky's own colours at each height of the Sun, darkest first. */
-const AIR: readonly Air[] = [
-  { sun: -18, top: [7, 17, 43], mid: [15, 36, 76], low: [43, 78, 124], glow: [120, 120, 160], glowing: 0 },
-  { sun: -12, top: [8, 18, 46], mid: [22, 46, 92], low: [66, 98, 146], glow: [214, 138, 112], glowing: 0.4 },
-  { sun: -6, top: [20, 42, 88], mid: [54, 88, 142], low: [150, 150, 176], glow: [255, 164, 96], glowing: 0.85 },
-  { sun: 0, top: [44, 88, 146], mid: [110, 150, 192], low: [240, 206, 164], glow: [255, 190, 110], glowing: 1 },
-  { sun: 12, top: [34, 98, 172], mid: [92, 156, 214], low: [186, 218, 238], glow: [255, 240, 200], glowing: 0.5 },
-];
 export function airAt(sunAltDeg: number): Omit<Air, "sun"> {
   let i = 1;
   while (i < AIR.length - 1 && sunAltDeg > AIR[i]!.sun) i++;
@@ -88,12 +78,6 @@ export function airAt(sunAltDeg: number): Omit<Air, "sun"> {
 const css = (c: Rgb, alpha = 1): string => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${alpha})`;
 
 /* ————— the picture ————— */
-
-/** The colours an eye really notices in the brightest stars. */
-const TINT: Readonly<Record<string, string>> = {
-  Betelgeuse: "#FFC79A", Aldebaran: "#FFCB9C", Antares: "#FFB48C", Arcturus: "#FFD3A0", Pollux: "#FFE0B8",
-  Capella: "#FFF0CC", Rigel: "#D2E2FF", Sirius: "#E6EFFF", Vega: "#DCE8FF", Spica: "#D2E2FF", Regulus: "#DCE8FF",
-};
 
 export interface WindowPicture {
   readonly pane: Pane;
@@ -194,12 +178,12 @@ export function paintWindow(ctx: CanvasRenderingContext2D, pic: WindowPicture, d
     ctx.stroke();
   };
   const linesIn = smooth(pic.nightfall, 0.75, 1);
-  ctx.strokeStyle = "#BFD3EC";
+  ctx.strokeStyle = WINDOW.line;
   ctx.lineWidth = 1;
   ctx.globalAlpha = 0.2 * linesIn;
   for (const f of moment.figures) if (f.name !== pic.figure?.name) trace(f.lines, 1);
   if (pic.figure !== null) {
-    ctx.strokeStyle = "#F7DE93";
+    ctx.strokeStyle = WINDOW.chosen;
     ctx.lineWidth = 2;
     ctx.globalAlpha = 0.9 * linesIn;
     trace(pic.figure.lines, pic.drawn);
@@ -221,7 +205,7 @@ export function paintWindow(ctx: CanvasRenderingContext2D, pic: WindowPicture, d
     const r = clamp(2.75 - 0.47 * s.mag, 0.95, 3.5);
     if (s.mag < 1.6) glow(p.x, p.y, r * 6, [190, 212, 255], clamp(0.34 * light, 0, 1));
     ctx.globalAlpha = clamp(light, 0, 1);
-    ctx.fillStyle = TINT[s.name] ?? (s.mag < 2 ? "#FBFAFF" : "#DCE7F7");
+    ctx.fillStyle = STAR_TINT[s.name] ?? (s.mag < 2 ? WINDOW.star : WINDOW.faint);
     ctx.beginPath();
     ctx.arc(p.x, p.y, r, 0, TAU);
     ctx.fill();
@@ -238,7 +222,7 @@ export function paintWindow(ctx: CanvasRenderingContext2D, pic: WindowPicture, d
     const rgb: Rgb = [parseInt(color.slice(1, 3), 16), parseInt(color.slice(3, 5), 16), parseInt(color.slice(5, 7), 16)];
     glow(p.x, p.y, 34, rgb, 0.6 * out);
     ctx.globalAlpha = out;
-    ctx.fillStyle = "#FFFDF6";
+    ctx.fillStyle = WINDOW.core;
     ctx.beginPath();
     ctx.arc(p.x, p.y, 4, 0, TAU);
     ctx.fill();
@@ -277,7 +261,7 @@ function names(ctx: CanvasRenderingContext2D, pic: WindowPicture, at: (d: SkyDir
   ctx.font = `700 ${px}px Cormorant, Georgia, serif`;
   ctx.textBaseline = "middle";
   ctx.globalAlpha = shown;
-  ctx.shadowColor = "rgba(3,8,20,.9)";
+  ctx.shadowColor = WINDOW.nameShade;
   ctx.shadowBlur = 6 * (ctx.getTransform().a || 1);
   // The two people keep their own place against the sky.
   const tall = 78 * sizeOf(pane) + crest(pane.width * 0.74, pane.width);
@@ -300,7 +284,7 @@ function names(ctx: CanvasRenderingContext2D, pic: WindowPicture, at: (d: SkyDir
     if (taken.some((b) => x + half > b[0]! - 8 && x - half < b[1]! + 8 && Math.abs(y - b[2]!) < px)) continue;
     taken.push([x - half, x + half, y]);
     ctx.textAlign = "center";
-    ctx.fillStyle = pic.figure?.name === t.target.name ? "#F7DE93" : "#F3ECDA";
+    ctx.fillStyle = pic.figure?.name === t.target.name ? WINDOW.chosen : WINDOW.name;
     ctx.fillText(t.title, x, y);
   }
   ctx.shadowBlur = 0;
@@ -349,7 +333,7 @@ function land(ctx: CanvasRenderingContext2D, pic: WindowPicture, at: (d: SkyDire
   ctx.font = "700 18px Cormorant, Georgia, serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillStyle = "#E3EBF5";
+  ctx.fillStyle = WINDOW.compass;
   COMPASS.forEach((word, i) => {
     const p = at({ azimuthDeg: i * 45, altitudeDeg: 0 });
     // Clear of the two people, and only while the horizon itself is in view.
@@ -358,9 +342,9 @@ function land(ctx: CanvasRenderingContext2D, pic: WindowPicture, at: (d: SkyDire
   });
 
   const near = ctx.createLinearGradient(0, groundY - 30, 0, h);
-  near.addColorStop(0, "#0A1526");
-  near.addColorStop(0.22, "#070F1D");
-  near.addColorStop(1, "#040913");
+  near.addColorStop(0, WINDOW.hill);
+  near.addColorStop(0.22, WINDOW.hillMid);
+  near.addColorStop(1, WINDOW.hillDeep);
   const top = (x: number): number => groundY - crest(x, w);
   ctx.fillStyle = near;
   ctx.beginPath();
@@ -370,7 +354,7 @@ function land(ctx: CanvasRenderingContext2D, pic: WindowPicture, at: (d: SkyDire
   ctx.closePath();
   ctx.fill();
   // Grass along the crest, leaning with one wind.
-  ctx.strokeStyle = "#0A1526";
+  ctx.strokeStyle = WINDOW.hill;
   ctx.lineWidth = 1.2;
   ctx.beginPath();
   for (let x = 1, i = 0; x < w; x += 2.6 + 3 * chance(i + 40), i++) {
@@ -389,14 +373,14 @@ function land(ctx: CanvasRenderingContext2D, pic: WindowPicture, at: (d: SkyDire
 function people(
   ctx: CanvasRenderingContext2D, x: number, top: (x: number) => number, size: number, target: Point | null, moonlit: number,
 ): void {
-  const ink = "#050B16";
+  const ink = WINDOW.people;
   const stand = (px: number, tall: number, paint: () => void): void => {
     ctx.save();
     ctx.translate(px, top(px) + 3);
     ctx.scale(tall, tall);
     if (moonlit > 0) {
       // Moonlight catches one edge of them, so they stand off the dark.
-      ctx.fillStyle = ctx.strokeStyle = "#7F9CC4";
+      ctx.fillStyle = ctx.strokeStyle = WINDOW.moonlit;
       ctx.globalAlpha = 0.9 * moonlit;
       ctx.translate(-0.7, -0.8);
       paint();

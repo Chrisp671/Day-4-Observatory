@@ -115,6 +115,9 @@ describe("steady hands", () => {
   it("changes a word only when it has held", () => {
     const s = steady(250);
     expect([s(0, "a"), s(100, "b"), s(200, "a"), s(300, "b"), s(500, "b"), s(560, "b")]).toEqual(["a", "a", "a", "a", "a", "b"]);
+    // A word that would not wait is the one it goes on from, not the one before it.
+    const h = steady(250);
+    expect([h(0, "right"), h(100, "here", true), h(110, "left", true), h(120, "left"), h(200, "up"), h(460, "up")]).toEqual(["right", "here", "left", "left", "left", "up"]);
     const slow = steady(100, 2000);
     expect([slow(0, "a"), slow(500, "b"), slow(1500, "b"), slow(2100, "b")]).toEqual(["a", "a", "a", "b"]);
   });

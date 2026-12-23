@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { useZone } from "../engine/civil";
 import { separationDeg } from "../engine/nightsky";
 import { poleStar } from "../engine/telescope";
-import { readAnswers } from "./scope";
+import { poleStep, poleUsable, readAnswers } from "./scope";
 import { findSky } from "./findsky";
 import { ALIGN_STARS, POLARIS, SHOWPIECES } from "./spots";
 import { alignStars, clockWords, degMin, firstLooks, hoursWords, poleFacts, skyTime, stepsFor, typedRows, zoneFacts } from "./telescope";
@@ -129,4 +129,17 @@ it("asks for the pole only of a mount that tilts, and forgives a spoiled memory"
   expect(stepsFor("hand", false)).toEqual(["finder", "first"]);
   expect(readAnswers("hand|tilts")).toEqual({ kind: "hand", equatorial: true });
   for (const bad of [null, "", "robot|flat", "hand"]) expect(readAnswers(bad)).toBeNull();
+});
+
+it("sends nobody to a pole star that no dark will show", () => {
+  const at = Date.parse("2026-06-21T12:00:00Z");
+  for (const place of [{ lat: 69.6, lon: 18.9 }, { lat: 78.2, lon: 15.6 }]) {
+    const p = poleFacts(at, place), { state } = skyTime(at, place);
+    expect(poleUsable(p, state)).toBe(false);
+    expect(poleStep(p, state)).toMatch(/^It does not get dark here tonight, so Polaris will not show\. The tilt scale and a compass/);
+  }
+  const home = poleFacts(EVENING, FORT_WORTH);
+  expect(poleUsable(home, "dark") && poleUsable(home, "waiting")).toBe(true);
+  expect(poleStep(home, "dark")).toMatch(/until you see Polaris/);
+  expect(poleStep(poleFacts(EVENING, { lat: 1.3, lon: 103.8 }), "dark")).toMatch(/too low to use/);
 });

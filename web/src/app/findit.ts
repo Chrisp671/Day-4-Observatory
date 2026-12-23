@@ -320,15 +320,16 @@ export function cameraNews(state: CameraState): string {
 export const nearestTurn = (prev: number, next: number): number => prev + ((((next - prev) % 360) + 540) % 360) - 180;
 
 /** Lets a word change only once the new one has held for `holdMs`, and never
- * sooner than `gapMs` after the last change. */
-export function steady(holdMs: number, gapMs = 0): (now: number, word: string) => string {
+ * sooner than `gapMs` after the last change. A word that cannot wait is taken
+ * `atOnce`, and is remembered, so that no older word comes back after it. */
+export function steady(holdMs: number, gapMs = 0): (now: number, word: string, atOnce?: boolean) => string {
   let shown: string | null = null;
   let at = 0;
   let rival = "";
   let rivalAt = 0;
-  return (now, word) => {
-    if (shown === null || word === shown) {
-      if (shown === null) at = now;
+  return (now, word, atOnce = false) => {
+    if (shown === null || word === shown || atOnce) {
+      if (word !== shown) at = now;
       rival = "";
       return (shown = word);
     }
@@ -1022,7 +1023,7 @@ export const mountFindIt: MountFindIt = (doc, host) => {
     low = atTheGround(view, low);
     dialog.classList.toggle("low", low);
     const said = low ? "Hold it up" : hit?.title ?? "Move slowly";
-    put(words, calm.matches ? said : shown(t, said));
+    put(words, shown(t, said, calm.matches));
     const name = words.textContent;
     // The names stay when north is unsure, so this stays with them, whatever
     // card is showing and whatever was answered to it (DEC-081).
@@ -1154,7 +1155,7 @@ export const mountFindIt: MountFindIt = (doc, host) => {
     const live = moveWords(view, goal.direction, stage, trust, words.textContent ?? "");
     // With less motion there is one look a second, so a word is as steady as it
     // needs to be; waiting for a second look would leave it behind for good.
-    put(words, stage === "found" || was === "found" || calm.matches ? live : shown(t, live));
+    put(words, shown(t, live, stage === "found" || was === "found" || calm.matches));
     low = stage === "far" && atTheGround(view, low);
     dialog.classList.toggle("low", low);
     put(hintText, stage === "found"

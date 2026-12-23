@@ -1,8 +1,8 @@
 /* The front door: the sky is the page, the words stand on the ground. */
 html[data-home] body{overflow:hidden!important;height:100dvh!important;min-height:0!important}
 html[data-home] :is(body>header,body>main,body>footer,#firmament){display:none!important}
-/* The invitation and the tabs live on the front door and the bar now. */
-#modes,#invite :is(#tonight-line,#tonight-begin){display:none!important}
+/* The invitation lives on the front door now. */
+#invite :is(#tonight-line,#tonight-begin){display:none!important}
 body{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
 /* A control reached by keyboard stops above the bar, not under it. */
 html{scroll-padding-bottom:calc(84px + env(safe-area-inset-bottom))}

@@ -95,6 +95,7 @@ export const IDS = {
   earthPreview: "earth-preview",
   previewBanner: "preview-banner",
   previewNotice: "preview-notice",
+  previewContext: "preview-context",
   previewKeep: "preview-keep",
   previewRevert: "preview-revert",
   earthHome: "earth-home",
@@ -353,6 +354,9 @@ export interface CityOption {
 
 /** How many glance rows the ledger shows; the rest live behind the fold. */
 const GLANCE_SLOTS = GLANCE_ROWS;
+/** What the banner says while a place on the map is only being looked at. */
+const PREVIEWING = "Previewing map coordinates on your device clock.";
+const PREVIEW_FIRST = "You are looking at another place on the map. Keep it or revert first, then find something in your sky.";
 
 /** A glance slot is one row element, rebuilt only when its kind changes: a
  * real button for a planet (the control for its ring), a plain row for a
@@ -617,6 +621,13 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
   const openFind = (door: HTMLElement, target: SkyTarget | null, beside?: HTMLElement): void => {
     // Safari does not focus a tapped button, and focus must have a way back.
     door.focus({ preventScroll: true });
+    // The phone points at the sky overhead, not at a place still being tried on the map.
+    if (els.previewBanner?.hidden === false) {
+      setText("previewContext", PREVIEW_FIRST);
+      els.previewBanner.scrollIntoView({ block: "center" });
+      els.previewRevert?.focus({ preventScroll: true });
+      return;
+    }
     handlers.onFind(target, () => {
       // Find it may have sent the viewer to set a location instead.
       if (isChoosing()) return;
@@ -868,6 +879,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
   };
   const showPreview = (active: boolean): void => {
     if (active) setText("previewNotice", "");
+    setText("previewContext", PREVIEWING);
     if (els.previewBanner) els.previewBanner.hidden = !active;
   };
   els.earthPreview?.addEventListener("click", () => {

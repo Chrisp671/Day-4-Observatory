@@ -173,6 +173,18 @@ function moveStation(next: Station, action: "preview" | "restore" | "keep" = "ke
   pages.refresh();
   if (action === "keep") place.done();
 }
+/** Settle a map preview: this place from now on, or back to the one before it. */
+function finishPreview(keep: boolean): void {
+  if (!previewOrigin) return;
+  if (keep) {
+    moveStation(station);
+    return;
+  }
+  offsetMillis = previewOrigin.offsetMillis;
+  frozenAt = previewOrigin.frozenAt;
+  shell.showFrozen(frozenAt !== null);
+  moveStation(previewOrigin.station, "restore");
+}
 /** Time-travel offset: displayed time = real now + offset. 0 = live. */
 let offsetMillis = 0;
 let midnight = false;
@@ -338,6 +350,7 @@ function showView(next: Mode): void {
   mode = next;
   if (!shared) saveMode(mode);
   shell.showMode(mode);
+  shell.showPlace(TAB[mode]);
   // Day 4's stage may have just come back into the layout: refit before painting.
   stage = shell.fit();
   openChart();
@@ -439,17 +452,7 @@ const shell = bind(document, {
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return;
     moveStation({ lat, lon }, "preview");
   },
-  onFinishPreview: (keep) => {
-    if (!previewOrigin) return;
-    if (keep) {
-      moveStation(station);
-      return;
-    }
-    offsetMillis = previewOrigin.offsetMillis;
-    frozenAt = previewOrigin.frozenAt;
-    shell.showFrozen(frozenAt !== null);
-    moveStation(previewOrigin.station, "restore");
-  },
+  onFinishPreview: finishPreview,
   onStation: (next: Station) => {
     moveStation(next);
   },
@@ -550,8 +553,10 @@ const pages = mountPages(document, {
   keepsake: () => keepsake.open(),
   telescope: () => scope.open(),
 });
-/** The new screens are about the present: a clock moved in the instrument is let go. */
+/** The new screens are about here and now: a clock moved in the instrument is let
+ * go, and so is a place that was only being looked at on the map. */
 function toPresent(): void {
+  finishPreview(false);
   if (!host.live()) toNow();
 }
 function goHome(): void {
@@ -575,7 +580,6 @@ function leaveHome(to: Mode): void {
   firmamentKey = "";
   showView(to);
   tick();
-  shell.showPlace(TAB[to]);
   window.scrollTo(0, 0);
 }
 function goTo(to: BarPlace): void {

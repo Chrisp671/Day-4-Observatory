@@ -198,6 +198,9 @@ export interface FindItOptions {
   /** Look around with the camera: everything named, nothing sought. */
   readonly look?: boolean;
   readonly red?: boolean;
+  /** Read aloud, for whoever asked the caller for it: each line as it changes,
+   * paced for the ear. "" stops what is being said. */
+  readonly say?: (words: string) => void;
   /** Called once on the way out. `found` when the viewer said "I see it". */
   readonly onDone?: (result: { readonly found: boolean; readonly red: boolean }) => void;
 }

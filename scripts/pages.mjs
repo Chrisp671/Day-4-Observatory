@@ -68,8 +68,18 @@ try {
     (async () => { // the walk's end, kept, told on, remembered and forgotten
       const p = await visit(browser, [390, 780], NIGHT);
       await p.locator("#home-go").tap();
-      for (let i = 0; i < 9 && !(await p.locator("#exp-saw").count()); i++) await p.locator("#exp-next").tap();
+      const shown = new Set();
+      for (let i = 0; i < 9 && !(await p.locator("#exp-saw").count()); i++) {
+        await p.locator("#exp-next").tap();
+        if (await p.locator("#exp-look").count() || await p.locator(".exp-look").count()) shown.add((await text(p, "#exp-title")).replace(/^The /, "the "));
+      }
+      // Two hours looking up with this screen open: the plan has moved on since.
+      await p.evaluate(() => { globalThis.__later = 2 * 3_600_000; });
+      await p.waitForTimeout(1500);
       await p.locator("#exp-saw").tap();
+      const told = await p.locator("#exp-title ~ .exp-note, .exp-kept .exp-note").first().innerText();
+      for (const name of shown) assert(told.includes(name), `kept "${told}", but the walk showed ${name}`);
+      assert(shown.size > 1);
       assert.equal(await text(p, "#exp-title"), "This night is kept.");
       await sound(p, "#experience", `${engine}-kept`);
       await p.locator("#exp-invite").tap();

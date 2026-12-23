@@ -91,11 +91,12 @@ async function main() {
       page.on('pageerror', () => errors.push('Live JavaScript error'));
       const response = await page.goto(result.url, { waitUntil: 'networkidle', timeout: 30000 });
       assert(response?.ok(), 'Live page failed to load');
-      // The app opens on the front door (DEC-080); the instrument is one tap away, under Clock.
+      // The app opens on the front door (DEC-080); the instrument opens from More (DEC-084).
       await page.locator('#home-go').waitFor({ state: 'visible' });
       await settle(page);
       await page.screenshot({ path: resolve(output, `${viewport.name}-live.png`), scale: 'css' });
-      await page.locator('#bar [data-go=day4]').click();
+      await page.locator('#bar [data-go=more]').click();
+      await page.locator('#pg-clock').click();
       await page.locator('#tonight-toggle').waitFor({ state: 'visible' });
       assert.deepEqual(errors, [], 'Live browser errors');
       await page.close();

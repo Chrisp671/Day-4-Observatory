@@ -71,9 +71,10 @@ export async function capture(url, output) {
         });
         const response = await page.goto(target.href, { waitUntil: 'networkidle' });
         assert(response?.ok(), 'Preview page did not load');
-        // The app opens on its front door (DEC-080); the instrument is under Clock.
+        // The app opens on its front door (DEC-080); the instrument opens from More (DEC-084).
         await page.locator('#home').waitFor({ state: 'visible' });
-        await page.locator('#bar [data-go="day4"]').click();
+        await page.locator('#bar [data-go="more"]').click();
+        await page.locator('#pg-clock').click();
         await page.locator('#tonight-list .lrow').nth(1).waitFor({ state: 'visible' });
         await settle(page);
         const beforeCanvas = await page.locator('canvas').evaluateAll((nodes) => nodes.map((node) => node.toDataURL()));

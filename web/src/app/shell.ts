@@ -207,7 +207,8 @@ export const IDS = {
 
 /** What the shell can tell the app about. */
 /** Where the bar at the foot of every screen leads (DEC-080). */
-export type BarPlace = "home" | "day4" | "stars" | "planets" | "more";
+/** The bar at the foot. "scope" is a screen of its own over the page, never a place to be (DEC-084). */
+export type BarPlace = "home" | "scope" | "stars" | "planets" | "more";
 
 export interface ShellHandlers {
   /** A place in the bar was pressed. */

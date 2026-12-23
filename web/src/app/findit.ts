@@ -540,6 +540,8 @@ export const mountFindIt: MountFindIt = (doc, host) => {
   let camSince = 0;
   let camExplained = false;
   let camKept = false;
+  /** Turned off by the viewer this visit. Nothing but the viewer turns it on again. */
+  let camRefused = false;
   const backdrop = cameraBackdrop(win, video, (state) => {
     camState = state;
     camSince = win.performance.now();
@@ -644,10 +646,11 @@ export const mountFindIt: MountFindIt = (doc, host) => {
   /* — the camera — */
   function toggleCamera(): void {
     if (camState === "on" || camState === "starting") {
+      camRefused = true;
       backdrop.stop();
       return;
     }
-    camKept = false;
+    camKept = camRefused = false;
     if (!camExplained) tellNews(CAMERA_WORDS);
     camExplained = true;
     void backdrop.start();
@@ -757,7 +760,7 @@ export const mountFindIt: MountFindIt = (doc, host) => {
     if (tracker === null || sensor === "denied" || sensor === "unsupported" || sensor === "silent") startSensors();
     startFinding();
     // Whoever came with the camera on goes on with it.
-    if (fromLook && camState === "off") toggleCamera();
+    if (fromLook && !camRefused && camState === "off") toggleCamera();
     focusTitle();
   }
   /** The camera, and the name of everything in it. Inside the tap, as `find` is. */
@@ -774,7 +777,7 @@ export const mountFindIt: MountFindIt = (doc, host) => {
     heard = steady(900, 2600);
     saidNotice = "";
     put(shut, "Close");
-    if (camState !== "on" && camState !== "starting") toggleCamera();
+    if (!camRefused && camState !== "on" && camState !== "starting") toggleCamera();
     draw();
     focusTitle();
   }
@@ -892,7 +895,10 @@ export const mountFindIt: MountFindIt = (doc, host) => {
       if (yes) return goPlace();
       placeOk = true;
     } else if (id === "camera-dark") {
-      if (yes) backdrop.stop();
+      if (yes) {
+        camRefused = true;
+        backdrop.stop();
+      }
       camKept = !yes;
     } else if (yes) {
       return startLine();
@@ -1311,7 +1317,7 @@ export const mountFindIt: MountFindIt = (doc, host) => {
         themeTag.content = "#000000";
       }
       // "Not now" was said of the last visit, whose line-up is gone with it.
-      paused = lost = wasLined = near = maybe = low = back = declined = false;
+      paused = lost = wasLined = near = maybe = low = back = declined = camRefused = false;
       anchor = null;
       seenIt = news = "";
       setRed(options.red ?? false);

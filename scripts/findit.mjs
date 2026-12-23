@@ -824,6 +824,14 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "w
       assert.match(await text(page, ".fi-hint"), /unsure/, "and then nothing says that it is unsure");
       await fits(page, "unsure, answered");
       await shot(page, "unsure-answered");
+      // "Not now" is for this visit only.
+      await page.keyboard.press("Escape");
+      await gone(page);
+      await tap(page, "#findit-open");
+      await tap(page, "#fi-moon-Moon");
+      await pose(page, [MOON[0] - 32, MOON[1]], 1800);
+      assert.match(await text(page, ".fi-notice p"), /^Your compass is unsure/, "a new visit never asks again");
+      await tap(page, "#fi-no");
       await pose(page, MOON, 1200);
       assert.equal(await words(page), "Look around here");
       assert.match(await text(page, ".fi-hint"), /should be somewhere near here/, "unsure, and it claims to know");
@@ -935,6 +943,7 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "w
       await page.locator("#findit.cam").waitFor();
       await tap(page, "#fi-close");
       assert.equal(await text(page, "#fi-title"), "What would you like to find?", "Back goes to the list");
+      assert.deepEqual(await page.evaluate(() => [document.querySelector(".fi-sky").width, document.querySelector(".fi-arrow").style.opacity]), [0, "0"], "the last hunt shows behind the list");
       assert(await page.evaluate(() => window.__tracks.every((t) => t.readyState === "ended")), "the camera runs behind the list");
       await page.keyboard.press("Escape");
       await gone(page);

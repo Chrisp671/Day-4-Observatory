@@ -991,7 +991,9 @@ export const mountFindIt: MountFindIt = (doc, host) => {
       dialog.dataset["stage"] = sensor === "running" ? "starting" : sensor;
       if (trouble === null) return;
       put(words, trouble.title);
-      put(hintText, sensor === "starting" ? trouble.line : "Names need to know where the phone points. Tap “Find something” and we will tell you where to look.");
+      put(hintText, sensor === "starting" ? trouble.line
+        : sensor === "silent" ? "Hold the phone flat for a moment, then raise it, and the names will come back. If not, tap “Find something”."
+        : "Names need to know where the phone points. Tap “Find something” and we will tell you where to look.");
       if (t >= quietUntil) tell(`${trouble.title}. ${hintText.textContent ?? ""}`);
       return;
     }

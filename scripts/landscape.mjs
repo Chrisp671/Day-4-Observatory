@@ -1,6 +1,7 @@
 // DEC-070. Keep the controls and sky together in landscape.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { onClock } from "./instrument.mjs";
 const { chromium, webkit } = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
 const url = new URL(process.argv[2] ?? "http://127.0.0.1:4173/");
 assert(url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname));
@@ -11,7 +12,7 @@ for (const engine of [chromium, webkit]) {
       const page = await browser.newPage({ viewport: { width, height }, hasTouch: true, isMobile: true, timezoneId: "UTC" });
       page.setDefaultTimeout(5000);
       await page.clock.setFixedTime(new Date("2026-06-21T12:00:00Z"));
-      await page.goto(url.href, { waitUntil: "networkidle" });
+      await page.goto(url.href, { waitUntil: "networkidle" }); await onClock(page);
       const el = selector => page.locator(selector);
       await page.evaluate(() => document.fonts.ready);
       const sky = await el("#sky").boundingBox();

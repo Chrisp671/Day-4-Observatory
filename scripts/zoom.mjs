@@ -26,6 +26,7 @@
 // ZOOM_BROWSER=webkit runs the same checks in WebKit, the engine iOS uses.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { onClock } from "./instrument.mjs";
 
 const playwright = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
 const engine = playwright[process.env.ZOOM_BROWSER ?? "chromium"];
@@ -143,7 +144,7 @@ try {
       localStorage.clear();
       localStorage.setItem("day4-observatory.station", JSON.stringify({ lat: 40, lon: -74 }));
     });
-    await page.goto(target.href, { waitUntil: "networkidle" });
+    await page.goto(target.href, { waitUntil: "networkidle" }); await onClock(page);
     await page.locator("#tonight-list .lrow").nth(1).waitFor({ state: "visible" });
     await settle(page);
 

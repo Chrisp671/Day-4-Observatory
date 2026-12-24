@@ -714,8 +714,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
         // The band is the same colour as the swatch and the ring: one token, never two.
         slot.photo.band.style.background = p.color;
         slot.photo.figure.style.borderColor = p.color;
-        // Fetch the picture only once the open row is actually on screen: the
-        // Planets view is painted every tick even while hidden, and Day 4's
+        // Fetch the picture only once the open row is actually on screen: Day 4's
         // ring taps must never ask for a photo.
         const shown = els.viewPlanets !== undefined && !els.viewPlanets.hidden;
         if (p.lit && shown && !slot.photo.img.hasAttribute("src")) {

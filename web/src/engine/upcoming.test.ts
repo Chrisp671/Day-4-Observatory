@@ -31,7 +31,7 @@ describe("the next event, remembered until it happens", () => {
       for (const by of [0, 7, 40, -20, 300, 900, -600, 1440, 4000, -2880, 90 * 1440, 60, -365 * 1440, 180 * 1440, 33]) {
         t += by * MIN;
         const f = frame(t, lat, lon);
-        near(f.dayRiseUnixMillis, dayRise(t), `sunrise ${by}`);
+        near(f.sun.dayRiseUnixMillis, dayRise(t), `sunrise ${by}`);
         for (const [i, p] of planetBoard(t, lat, lon).entries()) {
           const body = PLANETS[i]![1];
           near(p.riseUnixMillis, rs(body, 1, t), `${p.name} rise ${by}`);

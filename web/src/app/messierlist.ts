@@ -138,6 +138,7 @@ export function mountMessier(doc: Document, host: MessierHost): MessierList {
     const s = host.station(), sky = skyTime(now, s);
     const out: Node[] = [];
     if (view !== "all") out.push(board(doc, found, foundWords(found.size)));
+    if (found.size > 0 && view === "up") out.push(button("ms-found-list", "fi-quiet sc-wide", found.size === 1 ? "See the one you found" : `See the ${found.size} you found`, () => choose("found")));
     if (found.size === 0 && view === "up") out.push(el("p", "sc-lead", "Star clusters, glowing clouds and galaxies. Each time you find one, its light here comes on."));
     const tabs = el("div", "ms-tabs");
     tabs.append(tab("ms-up", "Up tonight", view === "up", () => choose("up")), tab("ms-all", "All 110", view === "all", () => choose("all")));
@@ -189,7 +190,8 @@ export function mountMessier(doc: Document, host: MessierHost): MessierList {
       if (later.length > 0) out.push(el("h3", "ms-group", "Easy, later tonight"), rows(later.map((l) => row(l.m, `Well up from ${fmt12(l.from)}`))));
     };
     for (const [ease, name] of GROUPS) {
-      if (ease === 2) lateRows();
+      // Before dark it is a plan for the evening; once dark, what is up comes first.
+      if (ease === (sky.state === "dark" ? 3 : 2)) lateRows();
       const these = up.filter((u) => u.ease === ease && u !== next);
       const some = [...these.filter((u) => !found.has(u.m.n)), ...these.filter((u) => found.has(u.m.n))];
       if (some.length === 0) continue;
@@ -202,7 +204,6 @@ export function mountMessier(doc: Document, host: MessierHost): MessierList {
         }));
       } else out.push(rows(some.map((u) => row(u.m, whereLine(u.aim)))));
     }
-    if (found.size > 0) out.push(button("ms-found-list", "fi-quiet sc-wide", found.size === 1 ? "See the one you found" : `See the ${found.size} you found`, () => choose("found")));
     const verse = el("p", "ms-verse", `${VERSE.text} `);
     verse.append(el("span", "", `${VERSE.reference} · ${VERSE_VERSION}`));
     out.push(verse);

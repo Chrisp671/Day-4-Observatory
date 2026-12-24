@@ -100,6 +100,7 @@ describe("searching", () => {
     for (const q of ["31", "m31", "M 31", "messier 31", "ngc 224", "andromeda galaxy"]) expect(searchMessier(q).map((x) => x.n), q).toEqual([31]);
     expect(searchMessier("orion").map((x) => x.n)).toEqual([42, 43, 78]);
     expect(searchMessier("224").map((x) => x.n)).toEqual([31]);
+    expect(searchMessier("the seven sisters").map((x) => x.n)).toEqual([45]);
     expect(searchMessier("seven sisters").map((x) => x.n)).toEqual([45]);
     expect(searchMessier("globular")).toHaveLength(29);
     expect(searchMessier("galaxies").length).toBe(searchMessier("galaxy").length);

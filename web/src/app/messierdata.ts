@@ -53,7 +53,7 @@ export const MESSIER_ROWS = `
 36|NGC 1960||5.602|34.13|Auriga|o|12|12|6|1|A small, bright, scattered group of white stars.
 37|NGC 2099||5.873|32.55|Auriga|o|24|24|5.6|1|The richest cluster in its part of the sky: a dusting of faint stars with an orange one near the middle.
 38|NGC 1912||5.478|35.83|Auriga|o|21|21|6.4|1|A loose cluster that some people see as a cross.
-39|NGC 7092||21.53|48.43|Cygnus|o|32|32|4.6|1|A few bright stars, spread wide in a triangle. Best in binoculars.
+39|NGC 7092||21.53|48.43|Cygnus|o|32|32|4.6|1|A few bright stars, spread wide in a triangle. Use your lowest power.
 40|||12.373|58.08|Ursa Major|d|1|1|8|2|Only two faint stars close together. Messier was looking for a cloud reported there, and wrote these down.
 41|NGC 2287||6.767|-20.76|Canis Major|o|38|38|4.5|1|A bright, loose cluster just south of Sirius.
 42|NGC 1976|The Orion Nebula|5.59|-5.45|Orion|c|66|60|4|1|A soft grey-green cloud with four tiny stars at its heart.

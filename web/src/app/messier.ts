@@ -165,7 +165,7 @@ const KIND_ALSO: Readonly<Record<MessierKind, string>> = {
 };
 /** By number, by name, by kind, by constellation or by catalogue. */
 export function searchMessier(text: string): readonly Messier[] {
-  const q = text.trim().toLowerCase().replace(/^messier\s*/, "m").replace(/\s+/g, " ");
+  const q = text.trim().toLowerCase().replace(/^the\s+/, "").replace(/^messier\s*/, "m").replace(/\s+/g, " ");
   if (q === "") return MESSIER;
   const n = /^m?\s?(\d{1,3})$/.exec(q)?.[1];
   if (n !== undefined && Number(n) <= 110) return MESSIER.filter((m) => m.n === Number(n));

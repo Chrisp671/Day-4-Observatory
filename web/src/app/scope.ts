@@ -11,6 +11,7 @@ import { awake } from "./awake";
 import { fmt12 } from "./clock12";
 import type { FindIt } from "./findit-contract";
 import type { Station } from "./location";
+import type { MessierList } from "./messierlist";
 import {
   alignStars, circlesLine, clockWords, firstLooks, numbersLine, poleFacts, skyTime, stepsFor, typedRows, whereLine,
   type ScopeKind, type ScopeStep, type SkyTime,
@@ -25,9 +26,11 @@ export interface ScopeHost {
   /** Off to choose a place, and back to this screen when one is kept. */
   chooseLocation(): void;
   readonly findIt: FindIt;
+  readonly messier: MessierList;
 }
 export interface Scope {
   open(): void;
+  close(): void;
 }
 
 const KEY = "day4.scope";
@@ -284,8 +287,12 @@ export function mountScope(doc: Document, host: ScopeHost): Scope {
       return { title: `Aim the mount ${p.north ? "north" : "south"}`, nodes: out };
     }
 
+    const more = (): HTMLButtonElement => button("sc-messier", "fi-quiet sc-wide", "More to find: the Messier list", () => host.messier.open({
+      red, onClose: (r) => { if (!dialog.open) return; setRed(r); doc.getElementById("sc-messier")?.focus(); },
+    }));
     if (sky.state === "none") {
       out.push(el("p", "sc-lead", "It does not get dark here tonight, so there are no stars to use. The Moon is still a fine thing to look at when it is up."));
+      if (at !== "stars") out.push(more());
       return { title: at === "stars" ? "Pick two stars" : "Look at these first", nodes: out };
     }
     when();
@@ -333,6 +340,7 @@ export function mountScope(doc: Document, host: ScopeHost): Scope {
       }
       return card;
     })));
+    out.push(more());
     return { title: "Look at these first", nodes: out };
   }
 
@@ -384,6 +392,7 @@ export function mountScope(doc: Document, host: ScopeHost): Scope {
   });
 
   return {
+    close: () => { if (dialog.open) dialog.close(); },
     open() {
       if (dialog.open) return;
       if (answers === null) {

@@ -105,15 +105,18 @@ export interface CityIndex {
 
 /** Build the index once, over entries given most populous first. */
 export function cityIndex(entries: readonly CityEntry[]): CityIndex {
-  const cities: City[] = [];
+  const cities: City[] = entries.map(({ name, region, country, lat, lon, tz }) => ({ name, region, country, lat, lon, tz }));
   const keys: string[] = [];
   const regionKeys: string[] = [];
-  for (const { ascii, ...city } of entries) {
-    cities.push(city);
-    // Both spellings are searched: "Lüliang" by its own and "lueliang" by GeoNames' ASCII form.
-    keys.push(ascii === "" ? fold(city.name) : `${fold(city.name)}\n${ascii}`);
-    regionKeys.push(`${fold(city.region)}\n${city.country.toLowerCase()}`);
-  }
+  /** Made at the first search: most visits never search, and it is slow. */
+  const makeKeys = (): void => {
+    if (keys.length > 0) return;
+    for (const { ascii, name, region, country } of entries) {
+      // Both spellings are searched: "Lüliang" by its own and "lueliang" by GeoNames' ASCII form.
+      keys.push(ascii === "" ? fold(name) : `${fold(name)}\n${ascii}`);
+      regionKeys.push(`${fold(region)}\n${country.toLowerCase()}`);
+    }
+  };
 
   const startsAt = (key: string, q: string): number => {
     // 0: the name starts with it; 1: a later word does ("york" → New York); -1: neither.
@@ -130,6 +133,7 @@ export function cityIndex(entries: readonly CityEntry[]): CityIndex {
       const q = fold(rawName);
       const where = fold(rest.join(","));
       if (q === "") return [];
+      makeKeys();
       const alias = where === "" ? airportCities.get(q) : undefined;
       const match = alias && cities.find(c => cityLabel(c) === alias);
       const tiers: City[][] = [match ? [match] : [], []];

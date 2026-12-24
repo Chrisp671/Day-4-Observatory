@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-home>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -919,13 +919,15 @@
   </style>
 </head>
 <body>
+  <!-- The front door is what loads first; a shared sky opens on the instrument. -->
+  <script>if (location.hash.startsWith("#sky=")) delete document.documentElement.dataset.home;</script>
   <canvas id="firmament" aria-hidden="true"></canvas>
   <!-- The front door (app/home.ts): the true sky, and one thing to do. -->
-  <section id="home" aria-label="Tonight" hidden>
+  <section id="home" aria-label="Tonight">
     <canvas id="home-sky" aria-hidden="true"></canvas>
     <div class="home-top">
       <div class="home-row">
-        <img src="day4-logo-dark.png" alt="Day4 Astronomy Observatory">
+        <img src="day4-logo-600.webp" width="600" height="137" alt="Day4 Astronomy Observatory">
         <button id="home-place" type="button" aria-label="Change your place">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 21s7-6.200 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.400"/></svg>
           <span id="home-place-name"></span>
@@ -955,7 +957,7 @@
     <!-- The seal is the page's one heading (DEC-053): a reader lands on the
          brand's name, and the picture is unchanged. -->
     <h1 class="brand">
-      <img src="day4-logo-dark.png" alt="Day4 Astronomy Observatory">
+      <img src="day4-logo-600.webp" width="600" height="137" alt="Day4 Astronomy Observatory">
     </h1>
     <div class="masthead">
       <p class="verse">&ldquo;<span id="verse-text">And let them be for signs and for seasons, and for days and years.</span>&rdquo;</p>

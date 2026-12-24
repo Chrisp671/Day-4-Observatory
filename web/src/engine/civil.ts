@@ -32,6 +32,8 @@ let active: string | undefined;
 
 /** True when `tz` is an IANA zone this browser knows. */
 export function isKnownZone(tz: string): boolean {
+  // All the ones it lists, asked once: trying each city's zone froze the opening.
+  if (zones.size === 0) for (const z of Intl.supportedValuesOf?.("timeZone") ?? []) zones.set(z, true);
   let known = zones.get(tz);
   if (known === undefined) {
     try {

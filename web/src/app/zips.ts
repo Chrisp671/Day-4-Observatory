@@ -12,7 +12,10 @@
  *   zones   IANA zone names
  *   areas   "region|zone-index"
  *   places  "name|area-index"
- *   zips    "zip|place-index|lat*100|lon*100", in ZIP order
+ *   zips    "zip|place-index|lat*100|lon*100", in ZIP order, none twice
+ *
+ * The rows are read a character at a time into plain numbers: an object for each
+ * of forty thousand ZIPs froze a phone at the first digit typed.
  *
  * It is plain text on purpose. A gzipped copy unpacked with DecompressionStream
  * crashed WebKit about one load in thirty; the host's own compression does not.
@@ -28,7 +31,6 @@ const MAX = { zones: 100, areas: 1_000, places: 60_000, zips: 60_000 } as const;
 const TEXT = /^[^\u0000-\u001f\u007f|]{1,80}$/;
 const ZONE = /^[A-Za-z0-9_+-]{1,32}(\/[A-Za-z0-9_+-]{1,32}){0,3}$/;
 const INDEX = /^\d{1,6}$/;
-const HUNDREDTHS = /^-?\d{1,5}$/;
 
 /** What was typed, if it is a ZIP or the start of one: "761", "76133", "76133-1234". */
 export function zipTyped(query: string): { readonly zip: string; readonly whole: boolean } | null {
@@ -45,20 +47,39 @@ export interface ZipIndex {
 
 const at = <T>(list: readonly T[], i: string | undefined): T | undefined =>
   i !== undefined && INDEX.test(i) ? list[Number(i)] : undefined;
-const degrees = (text: string | undefined, limit: number): number => {
-  if (text === undefined || !HUNDREDTHS.test(text)) return NaN;
-  const v = Number(text) / 100;
-  return Math.abs(v) <= limit ? v : NaN;
-};
+/** Four numbers a row, or null unless every row is exactly of its form. */
+function zipNumbers(text: string, places: number): Int32Array | null {
+  let rows = 1;
+  for (let i = text.indexOf("\n"); i >= 0; i = text.indexOf("\n", i + 1)) rows++;
+  if (rows > MAX.zips) return null;
+  const out = new Int32Array(rows * 4);
+  let i = 0;
+  for (let row = 0; row < rows; row++) {
+    for (let field = 0; field < 4; field++) {
+      const minus = field > 1 && text.charCodeAt(i) === 45;
+      if (minus) i++;
+      const from = i;
+      let v = 0;
+      for (let c = text.charCodeAt(i); c >= 48 && c <= 57 && i - from < 7; c = text.charCodeAt(++i)) v = v * 10 + c - 48;
+      const digits = i - from;
+      if (field === 0 ? digits !== 5 || (row > 0 && v <= out[row * 4 - 4]!)
+        : digits < 1 || (field === 1 ? digits > 6 || v >= places : digits > 5 || v > (field === 2 ? 9000 : 18000))) return null;
+      out[row * 4 + field] = minus ? -v : v;
+      const end = field < 3 ? 124 : row < rows - 1 ? 10 : -1;
+      if (end === -1 ? i !== text.length : text.charCodeAt(i++) !== end) return null;
+    }
+  }
+  return out;
+}
 
 /** The index for a ZIP file's text, or null unless every part is well formed. */
 export function parseZips(text: string): ZipIndex | null {
   if (text.length > MAX_ZIP_CHARS) return null;
   const parts = text.split("\0", 6);
   if (parts.length !== 5) return null;
-  const [head = [], zones = [], areaRows = [], placeRows = [], zipRows = []] = parts.map((part) => part.split("\n"));
+  const [head = [], zones = [], areaRows = [], placeRows = []] = parts.slice(0, 4).map((part) => part.split("\n"));
   if (head.length !== 2 || head[0] !== HEAD || (head[1] as string).length > 600) return null;
-  if (zones.length > MAX.zones || areaRows.length > MAX.areas || placeRows.length > MAX.places || zipRows.length > MAX.zips) return null;
+  if (zones.length > MAX.zones || areaRows.length > MAX.areas || placeRows.length > MAX.places) return null;
   if (!zones.every((z) => ZONE.test(z) && isKnownZone(z))) return null;
 
   const areas: { readonly region: string; readonly tz: string }[] = [];
@@ -68,22 +89,28 @@ export function parseZips(text: string): ZipIndex | null {
     if (!TEXT.test(region) || tz === undefined || more.length > 0) return null;
     areas.push({ region, tz });
   }
-  const places: { readonly name: string; readonly region: string; readonly tz: string }[] = [];
-  for (const row of placeRows) {
-    const [name = "", a, ...more] = row.split("|");
-    const area = at(areas, a);
-    if (!TEXT.test(name) || area === undefined || more.length > 0) return null;
-    places.push({ name, ...area });
-  }
-  const byZip = new Map<string, City>();
-  for (const row of zipRows) {
-    const [zip = "", p, latText, lonText, ...more] = row.split("|");
-    const place = at(places, p);
-    const lat = degrees(latText, 90), lon = degrees(lonText, 180);
-    if (!/^\d{5}$/.test(zip) || byZip.has(zip) || place === undefined || Number.isNaN(lat) || Number.isNaN(lon) || more.length > 0) return null;
-    byZip.set(zip, { ...place, country: "US", lat, lon });
-  }
-  return { size: byZip.size, find: (zip) => byZip.get(zip) ?? null };
+  const placeOf = (row: string): { readonly name: string; readonly region: string; readonly tz: string } | null => {
+    const bar = row.indexOf("|"), name = row.slice(0, Math.max(0, bar)), area = at(areas, row.slice(bar + 1));
+    return !TEXT.test(name) || area === undefined ? null : { name, region: area.region, tz: area.tz };
+  };
+  if (!placeRows.every((row) => placeOf(row) !== null)) return null;
+  const rows = zipNumbers(parts[4]!, placeRows.length);
+  if (rows === null) return null;
+  return {
+    size: rows.length / 4,
+    find: (zip) => {
+      if (!/^\d{5}$/.test(zip)) return null;
+      const want = Number(zip);
+      let lo = 0, hi = rows.length / 4 - 1;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (rows[mid * 4]! < want) lo = mid + 1; else hi = mid;
+      }
+      const [found, p, lat, lon] = rows.subarray(lo * 4, lo * 4 + 4) as unknown as [number, number, number, number];
+      const place = found === want ? placeOf(placeRows[p]!) : null;
+      return place === null ? null : { ...place, country: "US", lat: lat / 100, lon: lon / 100 };
+    },
+  };
 }
 
 /** A body as text, or null once more than `max` bytes have come: a length may be

@@ -191,6 +191,18 @@ try {
       assert(await parts() > 0, "a touch did not wake the sky");
       await p.context().close();
     }),
+    (async () => { // before any of the app has come, the right screen is already there
+      for (const [hash, front] of [["", true], ["#sky=1&", false]]) {
+        const p = await (await browser.newContext({ viewport: { width: 390, height: 780 } })).newPage();
+        await p.route(/\.js(\?|$)/, (r) => r.abort());
+        await p.goto(new URL(hash, url).href, { waitUntil: "domcontentloaded" });
+        const seen = await p.evaluate(() => ["#home-go", "body > header"].map((s) => document.querySelector(s).getClientRects().length > 0));
+        assert.deepEqual(seen, [front, !front], `${hash || "the front door"}: the wrong screen shows while the app loads`);
+        const wide = await p.evaluate(() => [...document.images].map((i) => i.naturalWidth).filter((w) => w > 800));
+        assert.deepEqual(wide, [], "a picture far larger than its place on the page");
+        await p.context().close();
+      }
+    })(),
     (async () => { // hidden, the instrument is not worked out; opened, it is up to date
       const p = await visit(browser, [390, 780], NIGHT);
       await go(p, "day4");

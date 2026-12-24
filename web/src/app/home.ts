@@ -106,7 +106,7 @@ export function mountHome(doc: Document, host: HomeHost): Home {
   let turn: { from: Gaze; to: Gaze; at: number } | null = null;
   let openedAt: number | null = null, opened = false;
   let touchedAt = 0;
-  let madeFor = "";
+  let madeFor = "", plannedFor = "";
 
   const put = (e: HTMLElement, words: string): void => {
     const text = unbroken(words);
@@ -174,9 +174,13 @@ export function mountHome(doc: Document, host: HomeHost): Home {
     if (key === madeFor) return;
     const moved = madeFor.slice(madeFor.indexOf("|")) !== key.slice(key.indexOf("|"));
     madeFor = key;
-    plan = tonightPlan(now, s);
+    // The stars' own arrival asks for them again, and the plan has not changed.
+    if (plan === null || plannedFor !== key) {
+      plannedFor = key;
+      plan = tonightPlan(now, s);
+      light = sky.light(plan.viewAt, s);
+    }
     moment = sky.moment(plan.viewAt, s);
-    light = sky.light(plan.viewAt, s);
     const list = offers(plan, moment);
     const kept = picked;
     picked = kept === null || moved ? null : list.find((t) => t.target.name === kept.target.name) ?? null;

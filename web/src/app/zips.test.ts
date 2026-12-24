@@ -53,6 +53,9 @@ describe("a file that is not what it should be", () => {
     ["an unknown zone", file({ zones: "Mars/Base" })], ["a control character", file({ places: "Fort\u0007|0" })], ["an empty name", file({ places: "|0" })],
     ["an index past the end", file({ zips: "76133|1|3265|-9738" })], ["a latitude off the globe", file({ zips: "76133|0|9001|-9738" })],
     ["a short ZIP", file({ zips: "7613|0|3265|-9738" })], ["one ZIP twice", file({ zips: "76133|0|3265|-9738\n76133|0|3265|-9738" })],
+    ["ZIPs out of order", file({ zips: "76133|0|3265|-9738\n76132|0|3265|-9738" })], ["a longitude off the globe", file({ zips: "76133|0|3265|-18001" })],
+    ["a minus where none belongs", file({ zips: "76133|-0|3265|-9738" })], ["a number too long", file({ zips: "76133|0|003265|-9738" })],
+    ["a blank last line", file({ zips: "76133|0|3265|-9738\n" })], ["a missing number", file({ zips: "76133|0||-9738" })],
     ["a part too many", file({ zips: "76133|0|3265|-9738|x" })], ["more than the limit", file() + " ".repeat(MAX_ZIP_CHARS)],
   ])("refuses %s", (_, bad) => expect(parseZips(bad)).toBeNull());
   it("resolves to null, never throws, when the file cannot be had", async () => {

@@ -33,7 +33,7 @@ All from `web/`, Node 22:
 
 ```shell
 npm ci
-npm test                # vitest run — 1035 tests (2026-12-21)
+npm test                # vitest run — 1336 tests (2026-12-23)
 npx tsc --noEmit        # strict
 npm run build           # tsc --noEmit && vite build
 npm run dev
@@ -115,10 +115,21 @@ Browser drivers for layout, keyboard and rendering work, after
 `node scripts/modes.mjs|planets.mjs|constellations.mjs|freeze.mjs|trouble.mjs|timecontrols.mjs <url>`
 (`timecontrols.mjs` drives the stepper and its unit picker, the SET TIME entry and the sun drag with real
 touch points, a resting second finger included — REQ-017).
-Begin tonight (DEC-073) has `tonight.mjs` (the guided walk, the finder, red light,
-read aloud), `keepsake.mjs` (the sky on a special day: picture, share, print) and
+Begin tonight (DEC-073) has `tonight.mjs` (the guided walk, its way into Find it,
+red light, read aloud; about five minutes), `keepsake.mjs` (the sky on a special day: picture, share, print) and
 `firstsky.mjs` (the guessed first sky, a refused location, the darkened hours).
 A driver that is not about the first visit seeds a station, or it gets a guess.
+Find it (DEC-074) has `findit.mjs <url> [shots folder] [part]`: the way there, the
+line-up, the camera, refusals, every way out, red light read from the pixels, and
+the truth clause, which lines up an iPhone and an Android whose compasses are wrong
+and measures picture, ring and arrow against where the phone really points. All of
+it takes about fifteen minutes; name a part to run it alone: `look`, `truth`,
+`find`, `line` (from the line-up on), or `fair` for names clear of arrow and words, the Sun, wrong lights and the ways a line-up is lost. Its phones are
+stand-ins: only a real one outdoors can prove the picture lines up with the sky.
+The app opens on the front door (DEC-080), so a driver of the instrument goes there
+first with `onClock` from `instrument.mjs`: More, then "See the sky clock" (DEC-084).
+`pages.mjs` walks the front door, the bar and its pages; `scope.mjs` walks Telescope.
+`ENGINE=chromium|webkit` picks one engine for `pages.mjs` and `findit.mjs`.
 The words on the dial have `dial-words.mjs`, which checks the painted ink against
 the boxes in `ui/labels.ts`, with the web font and without it (DEC-075).
 Phone touch behaviour has three more: `touch.mjs` (44 px hit boxes, rapid

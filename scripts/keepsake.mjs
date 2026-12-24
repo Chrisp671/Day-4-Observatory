@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { onClock } from "./instrument.mjs";
 const { chromium, webkit } = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
 const url = new URL(process.argv[2] ?? "http://127.0.0.1:4173/");
 const opener = process.argv[3] ?? "#keepsake-open";
@@ -22,7 +23,7 @@ for (const engine of [chromium, webkit]) {
       const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
       let settle;
       await page.route("**/cities.json", (r) => new Promise((go) => { settle = () => (arrives ? r.continue() : r.abort()).then(go); }));
-      await page.goto(url.href);
+      await page.goto(url.href); await onClock(page);
       await page.locator("#observing-toggle").click();
       await page.locator(opener).click();
       await page.locator("#ks-place").fill("Fort Worth");
@@ -51,7 +52,7 @@ for (const engine of [chromium, webkit]) {
           if (window.refuse) throw new DOMException("no", window.refuse);
         } });
       });
-      await page.goto(url.href, { waitUntil: "networkidle" });
+      await page.goto(url.href, { waitUntil: "networkidle" }); await onClock(page);
       const el = (selector) => page.locator("#keepsake " + selector);
       const stored = () => page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, location.href]));
       await page.evaluate((s) => document.querySelector(s).click(), opener);

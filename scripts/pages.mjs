@@ -200,6 +200,11 @@ try {
         assert.deepEqual(seen, [front, !front], `${hash || "the front door"}: the wrong screen shows while the app loads`);
         const wide = await p.evaluate(() => [...document.images].map((i) => i.naturalWidth).filter((w) => w > 800));
         assert.deepEqual(wide, [], "a picture far larger than its place on the page");
+        const [shape, own] = await p.evaluate(() => {
+          const i = [...document.images].find((x) => x.getClientRects().length > 0), r = i.getBoundingClientRect();
+          return [r.width / r.height, i.naturalWidth / i.naturalHeight];
+        });
+        assert(Math.abs(shape - own) < 0.05, `${hash || "the front door"}: the logo is stretched, ${shape} for ${own}`);
         await p.context().close();
       }
     })(),

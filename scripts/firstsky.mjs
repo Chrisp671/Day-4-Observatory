@@ -19,6 +19,7 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { onClock } from "./instrument.mjs";
 const playwright = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
 const url = new URL(process.argv[2] ?? "http://127.0.0.1:4173/");
 assert(url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname), "local preview only");
@@ -66,7 +67,7 @@ for (const engine of ["chromium", "webkit"]) {
           await route.fulfill({ json: list });
         });
       }
-      await page.goto(url.href, { waitUntil: cities === null ? "networkidle" : "load" });
+      await page.goto(url.href, { waitUntil: cities === null ? "networkidle" : "load" }); await onClock(page);
       await page.evaluate(() => document.fonts.ready);
       const el = (selector) => page.locator(selector);
       return { page, el, width, height, letGo: () => letGo(),
@@ -82,22 +83,22 @@ for (const engine of ["chromium", "webkit"]) {
       assert.equal(await v.el("#guess-words").innerText(), "Showing Chicago. Is that you?", tag);
       assert.equal(await v.el("#station").innerText(), "Chicago", `${tag}: the readout and the question name one place`);
       assert.match(await v.el("#when").innerText(), /Dec 21 · 7:30 pm/, `${tag}: the guess keeps the device's clock`);
-      assert.match(await v.el("#tonight-line").innerText(), / until \d{1,2}:\d{2} [ap]m\.$/, `${tag}: the invitation is made for the guess`);
+      assert.match(await v.el("#tonight-line").textContent(), / until \d{1,2}:\d{2} [ap]m\.$/, `${tag}: the invitation is made for the guess`);
       assert.equal(await v.saved(), null, `${tag}: a guess was saved as if it were a choice`);
       assert.equal(await v.page.evaluate(() => window.asked), 0, `${tag}: asked for a location before being asked to`);
       const top = await v.page.evaluate(() => ({
         order: ["#guess", "#invite", "#stage"].map((s) => document.querySelector(s).getBoundingClientRect()).map((r) => [r.top, r.bottom]),
-        targets: ["#guess-yes", "#guess-locate", "#guess-city", "#tonight-begin"].map((s) => document.querySelector(s).getBoundingClientRect()).map((r) => Math.min(r.width, r.height)),
-        begin: document.querySelector("#tonight-begin").getBoundingClientRect().bottom,
+        targets: ["#guess-yes", "#guess-locate", "#guess-city", "#findit-open"].map((s) => document.querySelector(s).getBoundingClientRect()).map((r) => Math.min(r.width, r.height)),
+        begin: document.querySelector("#findit-open").getBoundingClientRect().bottom,
         rows: new Set(["#guess-yes", "#guess-locate", "#guess-city"].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().top))).size,
         wide: document.documentElement.scrollWidth - innerWidth }));
       if (size[0] >= 390) assert.equal(top.rows, 1, `${tag}: the three answers do not share a row`);
       assert(top.order[0][1] <= top.order[1][0] + 1 && top.order[1][1] <= top.order[2][0] + 1, `${tag}: question, invitation and dial collide`);
       assert(top.targets.every((t) => t >= 44), `${tag}: a target under 44px (${top.targets})`);
-      assert(top.begin <= size[1], `${tag}: Begin tonight is below the fold`);
+      assert(top.begin <= size[1], `${tag}: Find something is below the fold`);
       assert(top.wide <= 0, `${tag}: the page runs off the side`);
       await v.page.screenshot({ path: join(out, `${engine}-${size[0]}-guess.png`) });
-      await v.page.reload({ waitUntil: "networkidle" });
+      await v.page.reload({ waitUntil: "networkidle" }); await onClock(v.page);
       assert(await v.el("#guess").isVisible(), `${tag}: an unanswered question is asked again`);
 
       /* ————— refused: said where it was asked, and a way on ————— */
@@ -116,7 +117,7 @@ for (const engine of ["chromium", "webkit"]) {
       assert.equal(await v.el("#station").innerText(), "Dallas");
       assert(await v.el("#guess").isHidden(), `${tag}: a chosen city is still questioned`);
       assert.match(await v.saved(), /Dallas/);
-      await v.page.reload({ waitUntil: "networkidle" });
+      await v.page.reload({ waitUntil: "networkidle" }); await onClock(v.page);
       assert.equal(await v.el("#station").innerText(), "Dallas", `${tag}: the choice was not kept`);
       assert(await v.el("#guess").isHidden());
       await v.done();
@@ -129,11 +130,11 @@ for (const engine of ["chromium", "webkit"]) {
       await v.el("#guess").waitFor({ state: "hidden" });
       const chicago = { lat: 41.85, lon: -87.65, tz: "America/Chicago", city: "Chicago, Illinois, US" };
       assert.deepEqual(JSON.parse(await v.saved()), chicago, `${tag}: Yes did not save the city`);
-      assert.equal(await v.page.evaluate(() => document.activeElement?.id), "tonight-begin", `${tag}: Yes dropped the focus`);
+      assert.equal(await v.page.evaluate(() => document.activeElement?.id), "findit-open", `${tag}: Yes dropped the focus`);
       await v.page.evaluate(() => window.answer({ latitude: 10, longitude: 20 }));
       assert.deepEqual(JSON.parse(await v.saved()), chicago, `${tag}: a late location took back a choice`);
       assert.equal(await v.el("#station").innerText(), "Chicago");
-      await v.page.reload({ waitUntil: "networkidle" });
+      await v.page.reload({ waitUntil: "networkidle" }); await onClock(v.page);
       assert(await v.el("#guess").isHidden(), `${tag}: a yes is asked about again`);
       await v.done();
 
@@ -144,7 +145,8 @@ for (const engine of ["chromium", "webkit"]) {
       assert.doesNotMatch(await v.el("#guess").innerText(), /\d/, `${tag}: numbers read out as a place`);
       for (const s of ["#guess-locate", "#guess-city"]) assert((await v.el(s).boundingBox()).height >= 44, `${tag}: ${s}`);
       await v.page.screenshot({ path: join(out, `${engine}-${size[0]}-unknown.png`) });
-      await v.el("#tonight-begin").tap();
+      await v.el("#bar [data-go=home]").tap();
+      await v.el("#home-go").tap();
       const walk = await v.el("#experience").innerText();
       assert.match(walk, /We do not know where you are yet/, `${tag}: the walk hides that the place is unknown`);
       assert.doesNotMatch(walk, /\d°/, `${tag}: the walk reads out coordinates`);

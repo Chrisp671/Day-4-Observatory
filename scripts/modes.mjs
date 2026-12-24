@@ -12,6 +12,7 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
+import { onClock } from "./instrument.mjs";
 
 const { chromium } = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
 
@@ -75,7 +76,7 @@ try {
         sessionStorage.setItem("modes-check-seeded", "1");
       }
     });
-    await page.goto(url, { waitUntil: "networkidle" });
+    await page.goto(url, { waitUntil: "networkidle" }); await onClock(page);
     await page.locator("#tonight-list .lrow").nth(1).waitFor({ state: "visible" });
     await settle(page);
 
@@ -92,7 +93,7 @@ try {
     assert.equal(landmarks.mains, 1, "one main landmark");
     assert.equal(landmarks.inMain, true, "the stage and the three views are inside main");
     assert.deepEqual(landmarks.h1, ["Day4 Astronomy Observatory"], "one h1, named by the seal");
-    assert.equal(await page.evaluate(() => localStorage.getItem("day4.mode")), null, "nothing saved until chosen");
+    assert.equal(await page.evaluate(() => localStorage.getItem("day4.mode")), "day4", "the instrument, once opened, is remembered");
     const dialBefore = await dialCssWidth(page);
     assert(dialBefore > 200, `dial should be sized on Day 4 (got ${dialBefore})`);
     const day4 = await day4Context(page);
@@ -115,12 +116,15 @@ try {
     assert.deepEqual(await focusContext(page), day4, "Planets must share Day 4's station and clock");
     await shot(page, `${vp.name}-planets.png`);
 
-    // 4. Reload: the choice is remembered; nothing else changed.
+    // 4. Reload: the app opens at its front door (DEC-080); the clock and the
+    // station behind it are as they were left.
     await page.reload({ waitUntil: "networkidle" });
+    assert.equal(await page.locator("#bar [aria-current]").innerText(), "Tonight", "a reload opens at the front door");
+    await onClock(page);
+    await tab(page, "Planets").click();
     await settle(page);
-    assert.equal(await selectedTab(page), "Planets", "the chosen view should be remembered on reload");
     assert.deepEqual(await visibleViews(page), ["view-planets"]);
-    assert.deepEqual(await focusContext(page), day4, "the remembered view still stands on the same station and clock");
+    assert.deepEqual(await focusContext(page), day4, "after a reload the view stands on the same station and clock");
 
     // 5. Keyboard: the row is one tab stop; arrows walk it, Home/End jump.
     await tab(page, "Planets").focus();

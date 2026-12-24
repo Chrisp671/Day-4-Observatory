@@ -2,6 +2,7 @@
 // usage: node scripts/legible-spec.mjs [http://127.0.0.1:4233/]
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { onClock } from "./instrument.mjs";
 
 const { chromium } = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
 const target = new URL(process.argv[2] ?? "http://127.0.0.1:4233/");
@@ -85,8 +86,9 @@ const inspect = (page) => page.evaluate(() => {
     const r = target.getBoundingClientRect();
     // Judge a target only when it is wholly on screen: one cut by the viewport edge
     // would read as a sliver. Every control is wholly on screen in some scroll state,
+    // (the bar at the foot covers the page, so it counts as the edge),
     // and the top and bottom states between them cover the page.
-    const whole = r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth;
+    const whole = r.top >= 0 && r.bottom <= (target.closest("#bar") ? innerHeight : document.getElementById("bar").getBoundingClientRect().top) && r.left >= 0 && r.right <= innerWidth;
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     const left = Math.max(0, Math.floor((r.left - 24) / 2) * 2);
     const right = Math.min(innerWidth - 1, Math.ceil((r.right + 24) / 2) * 2);
@@ -173,7 +175,7 @@ try {
       localStorage.clear();
       localStorage.setItem("day4-observatory.station", JSON.stringify({ lat: 40, lon: -74 }));
     });
-    await page.goto(target.href, { waitUntil: "networkidle" });
+    await page.goto(target.href, { waitUntil: "networkidle" }); await onClock(page);
     await settle(page);
     for (const mode of MODES) {
       await goMode(page, mode);

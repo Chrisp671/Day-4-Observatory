@@ -12,6 +12,7 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
+import { onClock } from "./instrument.mjs";
 
 const { chromium } = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
 
@@ -48,7 +49,7 @@ for (const viewport of VIEWPORTS) {
   page.setDefaultTimeout(15000);
   const requests = [];
   page.on("request", (request) => requests.push(request.url()));
-  await page.goto(target.href, { waitUntil: "networkidle" });
+  await page.goto(target.href, { waitUntil: "networkidle" }); await onClock(page);
   await page.locator("#tonight-list .lrow").nth(1).waitFor({ state: "visible" });
   await settle(page);
   const cleanRequests = [...requests];

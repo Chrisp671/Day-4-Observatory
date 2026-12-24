@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { airAt, crest, gazeAt, MAX_PITCH, place, REST_PITCH, type Pane } from "./window";
+import { airAt, apart, crest, gazeAt, MAX_PITCH, place, REST_PITCH, type Pane } from "./window";
 
 const PHONE: Pane = { width: 390, height: 760, groundY: 410 };
 const at = (azimuthDeg: number, altitudeDeg: number) => ({ azimuthDeg, altitudeDeg });
@@ -20,6 +20,22 @@ describe("the window's projection", () => {
   });
   it("shows nothing from behind the viewer", () => {
     expect(place(at(0, 5), south, PHONE)).toBeNull();
+  });
+});
+
+describe("the ground put back for one moment", () => {
+  it("covers what was asked, and nothing twice", () => {
+    let s = 7;
+    const n = (m: number): number => (s = (s * 1103515245 + 12345) % 2147483648) % m;
+    for (let round = 0; round < 60; round++) {
+      const boxes = Array.from({ length: 1 + n(9) }, () => { const x0 = n(30), y0 = n(30); return { x0, y0, x1: x0 + n(12), y1: y0 + n(12) }; });
+      const count = (list: typeof boxes): number[] => {
+        const grid = new Array<number>(45 * 45).fill(0);
+        for (const b of list) for (let y = b.y0; y < b.y1; y++) for (let x = b.x0; x < b.x1; x++) grid[y * 45 + x]! += 1;
+        return grid;
+      };
+      expect(count([...apart(boxes)])).toEqual(count(boxes).map((c) => Math.min(c, 1)));
+    }
   });
 });
 

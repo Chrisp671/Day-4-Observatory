@@ -10,7 +10,7 @@
  * dark, and says so. A travelled clock belongs to the instrument.
  */
 import { THEME } from "../ui/theme";
-import { gazeAt, MAX_PITCH, paintWindow, place, REST_PITCH, scaleOf, type Gaze, type Pane, type WindowPicture } from "../ui/window";
+import { gazeAt, MAX_PITCH, place, REST_PITCH, scaleOf, windowPainter, type Gaze, type Pane, type WindowPicture } from "../ui/window";
 import { fmt12, unbroken } from "./clock12";
 import { drawMoon } from "./experience";
 import type { FindIt, SkyFigure, SkyLight, SkyMoment, SkyThing } from "./findit-contract";
@@ -30,7 +30,6 @@ export interface HomeHost {
   notice(): string;
   chooseLocation(): void;
   begin(): void;
-  telescope(): void;
   readonly findIt: FindIt;
 }
 export interface Home {
@@ -73,6 +72,8 @@ const TURN_MS = 1300;
 const DRAW_MS = 1100;
 /** Quiet sky: enough for a twinkle, little enough for a battery. */
 const IDLE_MS = 80;
+/** Left alone this long, it holds still and costs nothing until the next touch. */
+const REST_MS = 30_000;
 const easeOut = (t: number): number => 1 - (1 - Math.min(1, Math.max(0, t))) ** 4;
 
 export function mountHome(doc: Document, host: HomeHost): Home {
@@ -90,6 +91,7 @@ export function mountHome(doc: Document, host: HomeHost): Home {
   const ctx = canvas.getContext("2d");
   const still = win.matchMedia("(prefers-reduced-motion: reduce)");
   const sky = findSky();
+  const picture = windowPainter(doc);
 
   let shown = false, timer = 0, raf = 0;
   let pane: Pane = { width: 0, height: 0, groundY: 0 };
@@ -103,6 +105,7 @@ export function mountHome(doc: Document, host: HomeHost): Home {
   let gaze: Gaze = { azimuthDeg: 180, pitchDeg: REST_PITCH };
   let turn: { from: Gaze; to: Gaze; at: number } | null = null;
   let openedAt: number | null = null, opened = false;
+  let touchedAt = 0;
   let madeFor = "";
 
   const put = (e: HTMLElement, words: string): void => {
@@ -248,21 +251,25 @@ export function mountHome(doc: Document, host: HomeHost): Home {
     const drawn = still.matches ? 1 : easeOut((now - figureAt - TURN_MS * 0.45) / DRAW_MS);
     if (figure !== null && drawn < 1) busy = true;
     const phase = light.moon;
-    paintWindow(ctx, {
-      pane, gaze, moment, figure, drawn, nightfall, words: looking ? null : words,
+    picture.paint(ctx, {
+      pane, gaze, moment, figure, drawn: figure === null ? 1 : drawn, nightfall, words: looking ? null : words,
       sun: light.sun,
       chosen: picked?.direction ?? plan?.stops[0]?.direction ?? null,
       seconds: still.matches ? 0 : now / 1000,
       drawMoon: (c, x, y, r) => drawMoon(c, x, y, r, THEME.moonlight, phase),
     }, dpr);
     if (busy) raf = win.requestAnimationFrame(draw);
-    else if (!still.matches) timer = win.setTimeout(() => { raf = win.requestAnimationFrame(draw); }, doc.querySelector("dialog[open]") ? 600 : IDLE_MS);
+    else if (!still.matches && now - touchedAt < REST_MS) timer = win.setTimeout(() => { raf = win.requestAnimationFrame(draw); }, doc.querySelector("dialog[open]") ? 600 : IDLE_MS);
   }
   function wake(): void {
     if (!shown || raf !== 0) return;
     win.clearTimeout(timer);
     raf = win.requestAnimationFrame(draw);
   }
+
+  /** Somebody is here: the stars twinkle again. */
+  const stir = (): void => { touchedAt = performance.now(); wake(); };
+  for (const by of ["pointerdown", "keydown"]) doc.addEventListener(by, stir, { passive: true });
 
   /* ————— looking round ————— */
   let holding = false, spin = 0;
@@ -316,7 +323,6 @@ export function mountHome(doc: Document, host: HomeHost): Home {
   });
   // Straight from the tap: a phone gives its camera and its compass to nothing later.
   need("home-camera").addEventListener("click", () => host.findIt.open({ look: true }));
-  need("home-scope").addEventListener("click", () => host.telescope());
   need("home-place").addEventListener("click", () => host.chooseLocation());
   win.addEventListener("resize", () => { fit(); wake(); });
   const sizes = new win.ResizeObserver(() => { fit(); wake(); });
@@ -324,8 +330,10 @@ export function mountHome(doc: Document, host: HomeHost): Home {
   sizes.observe(verse);
   doc.addEventListener("visibilitychange", () => {
     if (doc.hidden) { win.clearTimeout(timer); return; }
+    // A phone may have thrown the picture away while it was out of sight.
+    picture.forget();
     refresh();
-    wake();
+    stir();
   });
   // The walk may just have kept this night; a dialog's close does not bubble.
   doc.addEventListener("close", () => { if (shown) say(); }, true);
@@ -340,7 +348,7 @@ export function mountHome(doc: Document, host: HomeHost): Home {
       fit();
       refresh();
       say();
-      wake();
+      stir();
     },
     hide: () => {
       shown = false;

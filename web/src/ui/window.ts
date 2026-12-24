@@ -121,27 +121,130 @@ function grain(doc: Document): HTMLCanvasElement | null {
   return (speck = c);
 }
 
-export function paintWindow(ctx: CanvasRenderingContext2D, pic: WindowPicture, dpr: number): void {
-  const { pane, gaze, moment } = pic;
-  const { width: w, height: h, groundY } = pane;
-  if (!(w > 0 && h > 0 && groundY > 0)) return;
+/* ————— kept, and touched up —————
+   At rest only the stars and the grass move. So the still parts are painted once
+   and kept, what is behind the stars and what is before them, and each moment
+   puts back only the small boxes in which something moved. Repainting all of it
+   for a twinkle kept a phone at work for as long as the page was open. */
+
+/** Whole canvas pixels: from x0, y0 up to x1, y1. */
+export interface Box { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number }
+
+/** The same ground with nothing covered twice, or a soft edge would darken. */
+export function apart(boxes: readonly Box[]): readonly Box[] {
+  const less = (a: Box, b: Box): readonly Box[] => {
+    const x0 = Math.max(a.x0, b.x0), x1 = Math.min(a.x1, b.x1), y0 = Math.max(a.y0, b.y0), y1 = Math.min(a.y1, b.y1);
+    if (x0 >= x1 || y0 >= y1) return [a];
+    return [{ ...a, y1: y0 }, { ...a, y0: y1 }, { x0: a.x0, x1: x0, y0, y1 }, { x0: x1, x1: a.x1, y0, y1 }].filter((c) => c.x0 < c.x1 && c.y0 < c.y1);
+  };
+  return boxes.reduce<readonly Box[]>((kept, b) => [...kept, ...kept.reduce<readonly Box[]>((bits, k) => bits.flatMap((c) => less(c, k)), [b])], []);
+}
+
+export interface WindowPainter {
+  paint(ctx: CanvasRenderingContext2D, pic: WindowPicture, dpr: number): void;
+  /** What was painted may be gone: paint all of it next time. */
+  forget(): void;
+}
+
+export function windowPainter(doc: Document): WindowPainter {
+  const behind = doc.createElement("canvas"), before = doc.createElement("canvas");
+  let last: readonly unknown[] = [];
+  let kept = false;
+  let lights: readonly Light[] = [], boxes: readonly Box[] = [];
+
+  function keep(pic: WindowPicture, dpr: number, width: number, height: number): boolean {
+    const { pane } = pic;
+    // The lowest star, hidden by the hill, glows no further down than this.
+    const low = Math.min(height, Math.ceil((pane.groundY + 64) * dpr));
+    for (const [c, layer] of [[behind, paintBehind], [before, paintBefore]] as const) {
+      c.width = width;
+      c.height = low;
+      const g = c.getContext("2d");
+      if (g === null) return false;
+      ready(g, dpr);
+      layer(g, pic);
+    }
+    const box = (x0: number, y0: number, x1: number, y1: number): Box => ({
+      x0: clamp(Math.floor(x0 * dpr) - 1, 0, width), y0: clamp(Math.floor(y0 * dpr) - 1, 0, low),
+      x1: clamp(Math.ceil(x1 * dpr) + 1, 0, width), y1: clamp(Math.ceil(y1 * dpr) + 1, 0, low),
+    });
+    const size = sizeOf(pane), x = pane.width * PEOPLE;
+    const tops = Array.from({ length: 41 }, (_, i) => crest((pane.width * i) / 40, pane.width));
+    lights = starLights(pic);
+    boxes = apart([
+      box(0, pane.groundY - Math.max(...tops) - 12, pane.width, pane.groundY - Math.min(...tops) + 5),
+      box(x - 44 * size, pane.groundY - crest(x, pane.width) - 80 * size, x + 34 * size, pane.groundY),
+      ...lights.map(({ p, r, bright }) => { const by = bright ? r * 6 : r; return box(p.x - by, p.y - by, p.x + by, p.y + by); }),
+    ]);
+    return true;
+  }
+
+  return {
+    forget: () => { last = []; },
+    paint: (ctx, pic, dpr) => {
+      const { pane, gaze } = pic, { width, height } = ctx.canvas;
+      if (!(pane.width > 0 && pane.height > 0 && pane.groundY > 0)) return;
+      const now = [
+        ctx, width, height, dpr, pane, gaze.azimuthDeg, gaze.pitchDeg, pic.moment, pic.sun, pic.figure, pic.drawn, pic.chosen,
+        pic.nightfall, pic.words, doc.fonts?.check("700 21px Cormorant"),
+      ];
+      const same = now.length === last.length && now.every((v, i) => v === last[i]);
+      last = now;
+      // While the view is turning there is nothing worth keeping.
+      if (!same) kept = false;
+      else if (!kept) kept = keep(pic, dpr, width, height);
+      ready(ctx, dpr);
+      if (!kept) {
+        paintBehind(ctx, pic);
+        twinkle(ctx, starLights(pic), pic.seconds);
+        paintBefore(ctx, pic);
+      } else {
+        const lay = (c: HTMLCanvasElement): void => {
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          for (const b of boxes) ctx.drawImage(c, b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        };
+        lay(behind);
+        twinkle(ctx, lights, pic.seconds);
+        lay(before);
+      }
+      foreground(ctx, pic);
+    },
+  };
+}
+
+function ready(ctx: CanvasRenderingContext2D, dpr: number): void {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.globalAlpha = 1;
   ctx.lineCap = ctx.lineJoin = "round";
+}
+function glowOn(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: Rgb, alpha: number): void {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, css(color, alpha));
+  g.addColorStop(0.35, css(color, alpha * 0.36));
+  g.addColorStop(1, css(color, 0));
+  ctx.fillStyle = g;
+  ctx.fillRect(x - r, y - r, r * 2, r * 2);
+}
+const airOf = (pic: WindowPicture): { readonly sunAlt: number; readonly air: Omit<Air, "sun"> } => {
+  const sunAlt = mix(-3, pic.sun.altitudeDeg, pic.nightfall);
+  return { sunAlt, air: airAt(sunAlt) };
+};
+const moonOf = (pic: WindowPicture): Point | null => {
+  const moon = pic.moment.things.find((t) => t.target.kind === "moon");
+  return moon ? place(moon.direction, pic.gaze, pic.pane) : null;
+};
+
+/** The air, the light in it, and the shapes: all that stands behind the stars. */
+function paintBehind(ctx: CanvasRenderingContext2D, pic: WindowPicture): void {
+  const { pane, gaze, moment } = pic;
+  const { width: w, height: h, groundY } = pane;
   const F = scaleOf(pane);
   const at = (d: SkyDirection): Point | null => place(d, gaze, pane);
-  const glow = (x: number, y: number, r: number, color: Rgb, alpha: number): void => {
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, css(color, alpha));
-    g.addColorStop(0.35, css(color, alpha * 0.36));
-    g.addColorStop(1, css(color, 0));
-    ctx.fillStyle = g;
-    ctx.fillRect(x - r, y - r, r * 2, r * 2);
-  };
+  const glow = (x: number, y: number, r: number, color: Rgb, alpha: number): void => glowOn(ctx, x, y, r, color, alpha);
 
   /* the air */
-  const sunAlt = mix(-3, pic.sun.altitudeDeg, pic.nightfall);
-  const air = airAt(sunAlt);
+  const { sunAlt, air } = airOf(pic);
   const horizonY = at({ azimuthDeg: gaze.azimuthDeg, altitudeDeg: 0 })?.y ?? groundY;
   const sky = ctx.createLinearGradient(0, horizonY - F * 1.6, 0, horizonY);
   sky.addColorStop(0, css(air.top));
@@ -157,10 +260,8 @@ export function paintWindow(ctx: CanvasRenderingContext2D, pic: WindowPicture, d
     glow(0, 0, F * 0.95, air.glow, 0.75 * air.glowing);
     ctx.restore();
   }
-  const moonThing = moment.things.find((t) => t.target.kind === "moon");
-  const moonAt = moonThing ? at(moonThing.direction) : null;
-  const moonUp = moonAt !== null ? pic.nightfall : 0;
-  if (moonAt !== null) glow(moonAt.x, moonAt.y, F * 0.8, [150, 184, 232], 0.3 * moonUp);
+  const moonAt = moonOf(pic);
+  if (moonAt !== null) glow(moonAt.x, moonAt.y, F * 0.8, [150, 184, 232], 0.3 * pic.nightfall);
 
   /* the figures: barely there, except the one asked for */
   const trace = (lines: readonly (readonly SkyDirection[])[], share: number): void => {
@@ -190,27 +291,55 @@ export function paintWindow(ctx: CanvasRenderingContext2D, pic: WindowPicture, d
   }
   ctx.globalAlpha = 1;
 
-  /* the stars, brightest first to come out */
+  const dots = grain(ctx.canvas.ownerDocument);
+  const weave = dots === null ? null : ctx.createPattern(dots, "repeat");
+  if (weave !== null) {
+    ctx.globalCompositeOperation = "overlay";
+    ctx.fillStyle = weave;
+    ctx.fillRect(0, 0, w, groundY + 60);
+    ctx.globalCompositeOperation = "source-over";
+  }
+}
+
+interface Light { readonly p: Point; readonly r: number; readonly light: number; readonly sway: number; readonly i: number; readonly bright: boolean; readonly tint: string }
+/** Every star in view, the brightest first to come out. */
+function starLights(pic: WindowPicture): readonly Light[] {
+  const { pane, gaze } = pic;
   const limit = mix(-2, 5, pic.nightfall);
-  moment.stars.forEach((s, i) => {
+  return pic.moment.stars.flatMap((s, i) => {
     const out = smooth(limit - s.mag, 0, 1.2);
-    if (out === 0) return;
-    const p = at(s.direction);
-    if (p === null || p.x < -20 || p.x > w + 20 || p.y < -20 || p.y > groundY + 40 || within(pic, p.x, p.y, 4)) return;
+    if (out === 0) return [];
+    const p = place(s.direction, gaze, pane);
+    if (p === null || p.x < -20 || p.x > pane.width + 20 || p.y < -20 || p.y > pane.groundY + 40 || within(pic, p.x, p.y, 4)) return [];
     // Nor behind the brand and the place.
-    if (p.y < 58 && (p.x < 165 || p.x > w - 175)) return;
+    if (p.y < 58 && (p.x < 165 || p.x > pane.width - 175)) return [];
     const low = 1 - smooth(s.direction.altitudeDeg, 8, 60);
-    const beat = Math.sin(pic.seconds * (2.1 + 3 * chance(i)) + i * 1.7) * Math.sin(pic.seconds * (1.3 + chance(i + 9)) + i);
-    const light = out * clamp(1.08 - 0.13 * s.mag, 0.5, 1) * (1 + (0.1 + 0.28 * low) * beat);
-    const r = clamp(2.75 - 0.47 * s.mag, 0.95, 3.5);
-    if (s.mag < 1.6) glow(p.x, p.y, r * 6, [190, 212, 255], clamp(0.34 * light, 0, 1));
+    return [{
+      p, i, r: clamp(2.75 - 0.47 * s.mag, 0.95, 3.5), bright: s.mag < 1.6, sway: 0.1 + 0.28 * low,
+      light: out * clamp(1.08 - 0.13 * s.mag, 0.5, 1),
+      tint: STAR_TINT[s.name] ?? (s.mag < 2 ? WINDOW.star : WINDOW.faint),
+    }];
+  });
+}
+function twinkle(ctx: CanvasRenderingContext2D, lights: readonly Light[], seconds: number): void {
+  for (const { p, r, light: full, sway, i, bright, tint } of lights) {
+    const beat = Math.sin(seconds * (2.1 + 3 * chance(i)) + i * 1.7) * Math.sin(seconds * (1.3 + chance(i + 9)) + i);
+    const light = full * (1 + sway * beat);
+    if (bright) glowOn(ctx, p.x, p.y, r * 6, [190, 212, 255], clamp(0.34 * light, 0, 1));
     ctx.globalAlpha = clamp(light, 0, 1);
-    ctx.fillStyle = STAR_TINT[s.name] ?? (s.mag < 2 ? WINDOW.star : WINDOW.faint);
+    ctx.fillStyle = tint;
     ctx.beginPath();
     ctx.arc(p.x, p.y, r, 0, TAU);
     ctx.fill();
     ctx.globalAlpha = 1;
-  });
+  }
+}
+
+/** The planets, the Moon, the names and the hills: all that stands before the stars. */
+function paintBefore(ctx: CanvasRenderingContext2D, pic: WindowPicture): void {
+  const { pane, gaze, moment } = pic;
+  const w = pane.width;
+  const at = (d: SkyDirection): Point | null => place(d, gaze, pane);
 
   /* the wanderers, which hold steady */
   for (const t of moment.things) {
@@ -220,7 +349,7 @@ export function paintWindow(ctx: CanvasRenderingContext2D, pic: WindowPicture, d
     const out = smooth(pic.nightfall, 0.1, 0.45);
     const color = PLANET_COLORS[t.target.name] ?? THEME.moonlight;
     const rgb: Rgb = [parseInt(color.slice(1, 3), 16), parseInt(color.slice(3, 5), 16), parseInt(color.slice(5, 7), 16)];
-    glow(p.x, p.y, 34, rgb, 0.6 * out);
+    glowOn(ctx, p.x, p.y, 34, rgb, 0.6 * out);
     ctx.globalAlpha = out;
     ctx.fillStyle = WINDOW.core;
     ctx.beginPath();
@@ -228,25 +357,17 @@ export function paintWindow(ctx: CanvasRenderingContext2D, pic: WindowPicture, d
     ctx.fill();
     ctx.globalAlpha = 1;
   }
+  const moonAt = moonOf(pic);
   if (moonAt !== null) {
     // It passes behind the brand and the place, as a moon behind a cloud.
     const under = moonAt.y < 84 && (moonAt.x < 190 || moonAt.x > w - 200);
     ctx.globalAlpha = under ? 0.16 : 1;
-    pic.drawMoon(ctx, moonAt.x, moonAt.y, clamp(F * 0.062, 18, 30));
+    pic.drawMoon(ctx, moonAt.x, moonAt.y, clamp(scaleOf(pane) * 0.062, 18, 30));
     ctx.globalAlpha = 1;
   }
 
-  const dots = grain(ctx.canvas.ownerDocument);
-  const weave = dots === null ? null : ctx.createPattern(dots, "repeat");
-  if (weave !== null) {
-    ctx.globalCompositeOperation = "overlay";
-    ctx.fillStyle = weave;
-    ctx.fillRect(0, 0, w, groundY + 60);
-    ctx.globalCompositeOperation = "source-over";
-  }
-
   names(ctx, pic, at);
-  land(ctx, pic, at, air, moonUp);
+  land(ctx, pic, at, airOf(pic).air);
 }
 
 const within = ({ words: b }: WindowPicture, x: number, y: number, by: number, half = 0): boolean =>
@@ -264,9 +385,9 @@ function names(ctx: CanvasRenderingContext2D, pic: WindowPicture, at: (d: SkyDir
   ctx.shadowColor = WINDOW.nameShade;
   ctx.shadowBlur = 6 * (ctx.getTransform().a || 1);
   // The two people keep their own place against the sky.
-  const tall = 78 * sizeOf(pane) + crest(pane.width * 0.74, pane.width);
+  const tall = 78 * sizeOf(pane) + crest(pane.width * PEOPLE, pane.width);
   const taken: number[][] = [];
-  const body = [pane.width * 0.74 - 40 * sizeOf(pane), pane.width * 0.74 + 30 * sizeOf(pane)] as const;
+  const body = [pane.width * PEOPLE - 40 * sizeOf(pane), pane.width * PEOPLE + 30 * sizeOf(pane)] as const;
   for (const t of moment.things) {
     const p = at(t.direction);
     if (p === null) continue;
@@ -312,7 +433,7 @@ export const crest = (x: number, width: number): number => {
 /** How large the two people stand: never so tall that they fill a short sky. */
 const sizeOf = (p: Pane): number => clamp(Math.min(p.width / 390, p.groundY / 330), 0.62, 1.5);
 
-function land(ctx: CanvasRenderingContext2D, pic: WindowPicture, at: (d: SkyDirection) => Point | null, air: Omit<Air, "sun">, moonlit: number): void {
+function land(ctx: CanvasRenderingContext2D, pic: WindowPicture, at: (d: SkyDirection) => Point | null, air: Omit<Air, "sun">): void {
   const { pane, gaze } = pic;
   const { width: w, height: h, groundY } = pane;
   // Distance is lighter: the far ridge takes on some of the air behind it.
@@ -353,6 +474,15 @@ function land(ctx: CanvasRenderingContext2D, pic: WindowPicture, at: (d: SkyDire
   ctx.lineTo(w + 6, h);
   ctx.closePath();
   ctx.fill();
+}
+
+/** Where the two people stand, as a share of the width. */
+const PEOPLE = 0.74;
+/** The grass, and the two people standing in it. */
+function foreground(ctx: CanvasRenderingContext2D, pic: WindowPicture): void {
+  const { pane } = pic;
+  const w = pane.width;
+  const top = (x: number): number => pane.groundY - crest(x, w);
   // Grass along the crest, leaning with one wind.
   ctx.strokeStyle = WINDOW.hill;
   ctx.lineWidth = 1.2;
@@ -365,8 +495,8 @@ function land(ctx: CanvasRenderingContext2D, pic: WindowPicture, at: (d: SkyDire
   }
   ctx.stroke();
 
-  const size = sizeOf(pane);
-  people(ctx, w * 0.74, top, size, pic.chosen === null ? null : at(pic.chosen), moonlit);
+  const target = pic.chosen === null ? null : place(pic.chosen, pic.gaze, pane);
+  people(ctx, w * PEOPLE, top, sizeOf(pane), target, moonOf(pic) === null ? 0 : pic.nightfall);
 }
 
 /** A grown-up and a child, drawn from behind. The child points to the thing. */

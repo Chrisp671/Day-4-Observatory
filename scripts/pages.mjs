@@ -146,6 +146,64 @@ try {
       await p.mouse.click(120, y - 200);
       await p.context().close();
     })(),
+    ...SIZES.map(async (size) => { // two ways on; the sky is painted once and touched up; left alone it rests
+      const p = await visit(browser, size, NIGHT);
+      assert.equal((await p.locator(".home-acts button").allInnerTexts()).map((w) => w.trim()).join(", "), "Use camera, Begin tonight");
+      await p.evaluate(() => {
+        const real = performance.now.bind(performance), g = CanvasRenderingContext2D.prototype, clear = g.clearRect, copy = g.drawImage;
+        performance.now = () => globalThis.__still ?? real() + (globalThis.__gone ?? 0);
+        globalThis.__painted = { whole: 0, part: 0 };
+        // Only the kept canvases carry the sky; on the page it is copied, whole or in parts.
+        g.drawImage = function (...a) {
+          if (this.canvas.id === "home-sky" && a[0] instanceof HTMLCanvasElement && a.length === 9) globalThis.__painted.part++;
+          return copy.apply(this, a);
+        };
+        g.createPattern = new Proxy(g.createPattern, { apply: (f, me, a) => { if (me.canvas.width === document.getElementById("home-sky").width) globalThis.__painted.whole++; return f.apply(me, a); } });
+      });
+      await p.waitForTimeout(7000); // nightfall is over
+      const off = await p.evaluate(async () => {
+        const c = document.getElementById("home-sky"), g = c.getContext("2d"), wait = (n) => new Promise((r) => setTimeout(r, n));
+        const look = () => g.getImageData(0, 0, c.width, c.height).data;
+        globalThis.__painted = { whole: 0, part: 0 };
+        await wait(500);
+        globalThis.__still = performance.now();
+        await wait(500);
+        const touched = look(), idle = globalThis.__painted;
+        globalThis.__painted = { whole: 0, part: 0 };
+        document.dispatchEvent(new Event("visibilitychange")); // which paints all of it again
+        await wait(500);
+        const whole = look();
+        let most = 0;
+        for (let i = 0; i < whole.length; i++) most = Math.max(most, Math.abs(whole[i] - touched[i]));
+        globalThis.__still = undefined;
+        return { most, idle, again: globalThis.__painted.whole };
+      });
+      assert(off.idle.part > 0, "nothing twinkled");
+      assert.equal(off.idle.whole, 0, "a twinkle painted the whole sky again");
+      assert(off.again > 0, "the whole sky was not painted to compare with");
+      assert(off.most <= 6, `the touched-up sky is ${off.most} from the whole one`);
+      const parts = () => p.evaluate(async () => { const was = globalThis.__painted.part; await new Promise((r) => setTimeout(r, 900)); return globalThis.__painted.part - was; });
+      await p.evaluate(() => { globalThis.__gone = 31_000; });
+      await p.waitForTimeout(400);
+      assert.equal(await parts(), 0, "a sky left alone went on painting");
+      await p.touchscreen.tap(12, 12);
+      await p.waitForTimeout(1500); // it may turn the sky, which paints it whole
+      assert(await parts() > 0, "a touch did not wake the sky");
+      await p.context().close();
+    }),
+    (async () => { // hidden, the instrument is not worked out; opened, it is up to date
+      const p = await visit(browser, [390, 780], NIGHT);
+      await go(p, "day4");
+      const said = () => p.evaluate(() => document.getElementById("timeline").textContent);
+      const before = await said();
+      await go(p, "home");
+      await p.evaluate(() => { globalThis.__later = 26 * 3_600_000; });
+      await p.waitForTimeout(1500);
+      assert.equal(await said(), before, "the hidden instrument was still being worked out");
+      await go(p, "day4");
+      assert.notEqual(await said(), before, "the instrument opened on an old moment");
+      await p.context().close();
+    })(),
     (async () => { // a device that will not save the night does not say it is kept
       const p = await visit(browser, [320, 568], NIGHT);
       await p.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException("full", "QuotaExceededError"); }; });

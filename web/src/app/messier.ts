@@ -97,10 +97,11 @@ export interface Later {
 export function laterAt(at: number, s: Station, hours = 5): readonly Later[] {
   const night = nightAround(at, s.lat, s.lon, DARK_ENOUGH_ALTITUDE_DEG);
   if (night === null) return [];
-  const end = Math.min(night.until ?? Infinity, at + hours * 3_600_000);
+  // Asked in the afternoon, the evening still begins with the dark.
+  const dark = Math.max(at, night.from), end = Math.min(night.until ?? Infinity, dark + hours * 3_600_000);
   return MESSIER.flatMap((m): Later[] => {
-    if (m.ease !== 1 || height(m, at, s) >= LOW) return [];
-    for (let t = at + STEP; t <= end; t += STEP) if (height(m, t, s) >= LOW) return [{ m, from: t }];
+    if (m.ease !== 1 || height(m, dark, s) >= LOW) return [];
+    for (let t = dark + STEP; t <= end; t += STEP) if (height(m, t, s) >= LOW) return [{ m, from: t }];
     return [];
   }).sort((a, b) => a.from - b.from || a.m.mag - b.m.mag);
 }
@@ -124,15 +125,15 @@ export function bestMonth(m: Messier): string {
   const day = 79 + (((m.raHours - 9) % 24 + 24) % 24) * (365.2422 / 24);
   return MONTHS[new Date(Date.UTC(2026, 0, Math.round(day))).getUTCMonth()]!;
 }
-/** When to look, from `at`, which is dark or is the first dark to come. */
-export function bestTime(m: Messier, at: number, s: Station): Best {
+/** When to look, from `asked` or from the first dark after it. */
+export function bestTime(m: Messier, asked: number, s: Station): Best {
   if (90 - Math.abs(s.lat - m.decDeg) < LOW) {
     return { state: "never", line: "It never climbs high enough to see well from here." };
   }
-  const night = nightAround(at, s.lat, s.lon, DARK_ENOUGH_ALTITUDE_DEG);
+  const night = nightAround(asked, s.lat, s.lon, DARK_ENOUGH_ALTITUDE_DEG);
   const season = `It is best on evenings in ${bestMonth(m)}.`;
   if (night === null) return { state: "no", line: season };
-  const end = Math.min(night.until ?? at + 12 * 3_600_000, at + 16 * 3_600_000);
+  const at = Math.max(asked, night.from), end = Math.min(night.until ?? at + 12 * 3_600_000, at + 16 * 3_600_000);
   let top = -90, when = at, first: number | null = null;
   for (let t = at; t <= end; t += STEP) {
     const h = height(m, t, s);

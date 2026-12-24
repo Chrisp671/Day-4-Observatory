@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { separationDeg } from "../engine/nightsky";
-import { CONSTELLATIONS } from "./constellations";
+import { nightAround, separationDeg } from "../engine/nightsky";
+import { CONSTELLATIONS, DARK_ENOUGH_ALTITUDE_DEG } from "./constellations";
 import { seeded } from "./eyepiece";
 import {
   aimAtMessier, bareEye, bestMonth, bestTime, darkReturns, easeTonight, foundInOrder, foundWords, laterAt, LOW, MESSIER, messierNamed, neighbor, ordinal, readFound, searchMessier, upAt, writeFound,
@@ -79,6 +79,20 @@ describe("tonight", () => {
     expect(aimAtMessier(m(42), orion.from, HOME).altitudeDeg).toBeGreaterThan(LOW - 0.6);
     const up = new Set(upAt(dusk, HOME).map((u) => u.m.n));
     expect(later.every((l) => l.m.ease === 1 && !up.has(l.m.n))).toBe(true);
+  });
+  it("gives an afternoon the same evening as the dusk that follows it", () => {
+    for (const day of ["2026-12-24", "2026-07-10", "2026-10-05"]) {
+      const night = nightAround(at(`${day}T18:00:00Z`), HOME.lat, HOME.lon, DARK_ENOUGH_ALTITUDE_DEG)!;
+      for (const hour of ["15", "18", "21"]) {
+        const asked = at(`${day}T${hour}:00:00Z`), later = laterAt(asked, HOME);
+        expect(later, `${day} ${hour}`).toEqual(laterAt(night.from, HOME));
+        for (const l of later) {
+          expect(l.from).toBeGreaterThan(night.from);
+          expect(l.from).toBeLessThan(night.until!);
+        }
+        for (const n of [31, 42, 13, 8]) expect(bestTime(m(n), asked, HOME), `M${n}`).toEqual(bestTime(m(n), night.from, HOME));
+      }
+    }
   });
   it("puts clusters before clouds and galaxies while the Moon is bright", () => {
     const easy = upAt(at("2026-12-24T03:00:00Z"), HOME).filter((u) => u.ease === 1).map((u) => u.m.kind);

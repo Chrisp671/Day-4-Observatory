@@ -6,6 +6,8 @@
  * What is written under "see" is what a small telescope shows an eye, not what
  * a photograph shows: most of these are grey.
  */
+import { bareEye, messierNamed } from "./messier";
+
 export interface AlignStar {
   readonly name: string;
   readonly raHours: number;
@@ -99,9 +101,10 @@ export interface Spot {
 export function spot(name: string): Spot | null {
   const s = name === POLARIS.name ? POLARIS : ALIGN_STARS.find((x) => x.name === name);
   if (s !== undefined) return s;
-  const p = SHOWPIECES.find((x) => x.name === name);
-  return p === undefined ? null : {
+  const m = messierNamed(name);
+  const p = SHOWPIECES.find((x) => x.name === name) ?? m;
+  return p === null ? null : {
     name: p.name, raHours: p.raHours, decDeg: p.decDeg, mag: null,
-    look: "Your eye alone may see nothing here. Aim the telescope at the middle of the ring.",
+    look: m !== null ? bareEye(m) : "Your eye alone may see nothing here. Aim the telescope at this place.",
   };
 }

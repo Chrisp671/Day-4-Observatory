@@ -111,7 +111,7 @@ export async function verifyPrint(url, output) {
       });
       const response = await page.goto(target.href, { waitUntil: 'networkidle' });
       assert(response?.ok(), 'Preview page did not load');
-      // The instrument is under Clock (DEC-080); it is what gets printed.
+      // The instrument opens from More (DEC-084); it is what gets printed.
       await page.locator('#bar [data-go=more]').click();
       await page.locator('#pg-clock').click();
       await page.locator('#tonight-list .lrow').nth(1).waitFor({ state: 'visible' });

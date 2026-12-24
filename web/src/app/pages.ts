@@ -24,6 +24,8 @@ export interface PagesHost {
   choosePlace(): void;
   readonly findIt: FindIt;
   full(which: "day4" | "constellations" | "planets"): void;
+  /** The Messier list, a screen of its own over this one. */
+  messier(): void;
   keepsake(): void;
 }
 export interface Pages {
@@ -126,6 +128,7 @@ export function mountPages(doc: Document, host: PagesHost): Pages {
     }
     return [...head("Stars tonight", over(t)), ul,
       ...(things.length === 0 && t.state !== "none" ? [make("p", "", "Nothing easy to find is up just then. Look again in an hour or two.")] : []),
+      button("pg-messier", "pg-more", "Find star clusters and galaxies", () => host.messier()),
       button("pg-all", "pg-more", "See all 88 constellations", () => host.full("constellations"))];
   }
 
@@ -197,7 +200,7 @@ export function mountPages(doc: Document, host: PagesHost): Pages {
     about.append(site);
     const priv = make("section");
     priv.append(make("h3", "", "Your privacy"),
-      make("p", "", "Your place, your telescope and the nights you keep stay on this device. We do not receive them."),
+      make("p", "", "Your place, your telescope, what you find and the nights you keep stay on this device. We do not receive them."),
       make("p", "", "The camera picture is only shown to you. It is never saved or sent."),
       make("p", "", "Like any website, the companies that deliver this page and its lettering, GitHub and Google Fonts, can see that it was opened."));
     return [...head("More", ""), acts, kept, about, priv];

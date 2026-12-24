@@ -11,6 +11,7 @@ import { awake } from "./awake";
 import { fmt12 } from "./clock12";
 import type { FindIt } from "./findit-contract";
 import type { Station } from "./location";
+import type { MessierList } from "./messierlist";
 import {
   alignStars, circlesLine, clockWords, firstLooks, numbersLine, poleFacts, skyTime, stepsFor, typedRows, whereLine,
   type ScopeKind, type ScopeStep, type SkyTime,
@@ -25,6 +26,7 @@ export interface ScopeHost {
   /** Off to choose a place, and back to this screen when one is kept. */
   chooseLocation(): void;
   readonly findIt: FindIt;
+  readonly messier: MessierList;
 }
 export interface Scope {
   open(): void;
@@ -332,6 +334,9 @@ export function mountScope(doc: Document, host: ScopeHost): Scope {
         card.append(acts);
       }
       return card;
+    })));
+    out.push(button("sc-messier", "fi-quiet sc-wide", "More to find: the Messier list", () => host.messier.open({
+      red, onClose: (r) => { if (!dialog.open) return; setRed(r); doc.getElementById("sc-messier")?.focus(); },
     })));
     return { title: "Look at these first", nodes: out };
   }

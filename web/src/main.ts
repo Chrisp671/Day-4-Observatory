@@ -14,6 +14,7 @@ import "./styles/keepsake.css";
 import "./styles/findit.css";
 import "./styles/home.css";
 import "./styles/scope.css";
+import "./styles/messier.css";
 import "./styles/pages.css";
 import { readView, shareFragment } from "./app/share";
 import { midnightUp } from "./app/playback";
@@ -32,6 +33,7 @@ import type { FindItHost } from "./app/findit-contract";
 import { mountKeepsake } from "./app/keepsake";
 import { mountHome } from "./app/home";
 import { mountScope } from "./app/scope";
+import { mountMessier } from "./app/messierlist";
 import { mountPages, type PageName } from "./app/pages";
 import { mountPlace } from "./app/place";
 import { cityIndex, cityLabel, coordinateName, placeName, type City, type CityIndex } from "./app/cities";
@@ -526,7 +528,15 @@ const findIt = mountFindIt(document, host);
 const experience = mountExperience(document, host, findIt);
 
 /* ————— the front door, and the bar that leads everywhere ————— */
+const messier = mountMessier(document, {
+  station: () => station,
+  placeName: host.placeName,
+  guessed: host.guessed,
+  chooseLocation: () => place.open(() => messier.open()),
+  findIt,
+});
 const scope = mountScope(document, {
+  messier,
   station: () => station,
   placeName: host.placeName,
   guessed: host.guessed,
@@ -549,6 +559,7 @@ const pages = mountPages(document, {
   choosePlace: () => place.open(),
   findIt,
   full: (which) => leaveHome(which),
+  messier: () => messier.open(),
   keepsake: () => keepsake.open(),
 });
 /** The new screens are about here and now: a clock moved in the instrument is let

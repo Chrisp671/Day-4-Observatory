@@ -198,6 +198,7 @@ try {
         await p.goto(new URL(hash, url).href, { waitUntil: "domcontentloaded" });
         const seen = await p.evaluate(() => ["#home-go", "body > header"].map((s) => document.querySelector(s).getClientRects().length > 0));
         assert.deepEqual(seen, [front, !front], `${hash || "the front door"}: the wrong screen shows while the app loads`);
+        await p.waitForFunction(() => [...document.images].some((i) => i.getClientRects().length > 0 && i.naturalWidth > 0));
         const wide = await p.evaluate(() => [...document.images].map((i) => i.naturalWidth).filter((w) => w > 800));
         assert.deepEqual(wide, [], "a picture far larger than its place on the page");
         const [shape, own] = await p.evaluate(() => {
@@ -207,6 +208,34 @@ try {
         assert(Math.abs(shape - own) < 0.05, `${hash || "the front door"}: the logo is stretched, ${shape} for ${own}`);
         await p.context().close();
       }
+    })(),
+    (async () => { // of the instrument's three views only the open one is painted, and each opens up to date
+      const p = await visit(browser, [390, 780], NIGHT);
+      await p.evaluate(() => {
+        const g = CanvasRenderingContext2D.prototype, clear = g.clearRect;
+        globalThis.__cleared = {};
+        g.clearRect = function (...a) { globalThis.__cleared[this.canvas.id] = (globalThis.__cleared[this.canvas.id] ?? 0) + 1; return clear.apply(this, a); };
+      });
+      await go(p, "day4");
+      const open = async (tab) => { await p.locator(`#tab-${tab}`).tap(); await p.waitForTimeout(400); };
+      const painted = () => p.evaluate(async () => {
+        globalThis.__cleared = {};
+        await new Promise((r) => setTimeout(r, 2300));
+        return ["sky", "chart"].map((id) => (globalThis.__cleared[id] ?? 0) > 0);
+      });
+      const list = () => p.locator("#planets-list").evaluate((e) => e.textContent);
+      await open("constellations");
+      assert.deepEqual(await painted(), [false, true], "Constellations: the dial, then the chart");
+      await open("planets");
+      const before = await list();
+      assert.notEqual(before, "");
+      await open("day4");
+      assert.deepEqual(await painted(), [true, false], "Stargazer: the dial, then the chart");
+      for (let i = 0; i < 5; i++) await p.locator('[aria-label="Forward one hour"]').first().evaluate((b) => b.click());
+      assert.equal(await list(), before, "the hidden planets were written again");
+      await p.locator("#tab-planets").tap();
+      assert.notEqual(await list(), before, "Planets opened on an old hour");
+      await p.context().close();
     })(),
     (async () => { // hidden, the instrument is not worked out; opened, it is up to date
       const p = await visit(browser, [390, 780], NIGHT);

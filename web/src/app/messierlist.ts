@@ -118,16 +118,27 @@ export function mountMessier(doc: Document, host: MessierHost): MessierList {
     ul.append(...items);
     return ul;
   };
-  const tab = (id: string, text: string, on: boolean, press: () => void): HTMLButtonElement => {
-    const b = button(id, "fi-quiet", text, press);
-    b.setAttribute("aria-pressed", String(on));
+  /** One tab stop; the arrows, Home and End change the view, as the main tabs do. */
+  const tab = (to: "up" | "all", text: string): HTMLButtonElement => {
+    const b = button(`ms-${to}`, "fi-quiet", text, () => choose(to));
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", String(view === to));
+    b.setAttribute("aria-controls", "ms-panel");
+    // What was found is neither view, and the way back is still one stop.
+    b.tabIndex = view === to || (view === "found" && to === "up") ? 0 : -1;
+    b.addEventListener("keydown", (e) => {
+      const next = /^Arrow(Left|Right|Up|Down)$/.test(e.key) ? (to === "up" ? "all" : "up") : e.key === "Home" ? "up" : e.key === "End" ? "all" : null;
+      if (next === null) return;
+      e.preventDefault();
+      choose(next);
+    });
     return b;
   };
   function choose(to: typeof view): void {
     view = to;
     render(true);
     body.scrollTop = 0;
-    (doc.getElementById(`ms-${to}`) ?? title).focus({ preventScroll: true });
+    (to === "found" ? title : doc.getElementById(`ms-${to}`) ?? title).focus({ preventScroll: true });
   }
   const noDark = (now: number, s: Station): string => {
     const back = darkReturns(now, s);
@@ -135,7 +146,6 @@ export function mountMessier(doc: Document, host: MessierHost): MessierList {
   };
 
   function listNodes(now: number): readonly Node[] {
-    const s = host.station(), sky = skyTime(now, s);
     const out: Node[] = [];
     const lights = el("div", "ms-lights");
     lights.append(board(doc, found, foundWords(found.size)));
@@ -143,8 +153,22 @@ export function mountMessier(doc: Document, host: MessierHost): MessierList {
     if (found.size > 0 && view === "up") lights.append(button("ms-found-list", "fi-quiet sc-wide", found.size === 1 ? "See the one you found" : `See the ${found.size} you found`, () => choose("found")));
     if (found.size === 0 && view === "up") out.push(el("p", "sc-lead", "Star clusters, glowing clouds and galaxies. Each time you find one, its light here comes on."));
     const tabs = el("div", "ms-tabs");
-    tabs.append(tab("ms-up", "Up tonight", view === "up", () => choose("up")), tab("ms-all", "All 110", view === "all", () => choose("all")));
-    out.push(tabs);
+    tabs.setAttribute("role", "tablist");
+    tabs.setAttribute("aria-label", "Which ones to show");
+    tabs.append(tab("up", "Up tonight"), tab("all", "All 110"));
+    const panel = el("div", "ms-panel");
+    panel.id = "ms-panel";
+    panel.setAttribute("role", "tabpanel");
+    if (view === "found") panel.setAttribute("aria-label", "What you have found");
+    else panel.setAttribute("aria-labelledby", `ms-${view}`);
+    panel.append(...panelNodes(now));
+    out.push(tabs, panel);
+    return out;
+  }
+
+  function panelNodes(now: number): readonly Node[] {
+    const s = host.station(), sky = skyTime(now, s);
+    const out: Node[] = [];
     if (view === "found") {
       out.push(el("h3", "ms-group", "What you have found"), found.size === 0 ? el("p", "sc-lead", "Nothing yet.") : rows(foundInOrder(found).map(([m]) => row(m, ""))));
       return out;

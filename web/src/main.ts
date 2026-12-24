@@ -520,6 +520,8 @@ const place = mountPlace(document, {
   locate: locateMe,
   exact: () => {
     experience.close();
+    // Whatever screens led here: nothing under a modal can be typed in.
+    for (const d of document.querySelectorAll<HTMLDialogElement>("dialog[open]")) d.close();
     leaveHome("day4");
     shell.chooseLocation();
   },
@@ -533,7 +535,7 @@ const messier = mountMessier(document, {
   placeName: host.placeName,
   guessed: host.guessed,
   chooseLocation: () => {
-    // It may stand over Set up my telescope, and nothing under a modal can be typed in.
+    // It may stand over Set up my telescope, and a chosen town comes back to this list.
     scope.close();
     place.open(() => messier.open());
   },

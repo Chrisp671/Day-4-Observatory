@@ -171,6 +171,26 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "w
   say("search by number, name and constellation; what is not up says when it will be");
 
   {
+    const p = await visit(browser, { found: "42:2026-12-01" });
+    await open(p);
+    const tabs = () => p.locator("#messier [role=tablist] [role=tab]").evaluateAll((all) => all.map((t) => [t.id, t.ariaSelected, t.tabIndex, t.getAttribute("aria-controls")].join(" ")));
+    const UP = ["ms-up true 0 ms-panel", "ms-all false -1 ms-panel"], ALL = ["ms-up false -1 ms-panel", "ms-all true 0 ms-panel"];
+    assert.deepEqual(await tabs(), UP);
+    await p.locator("#ms-up").focus();
+    for (const [key, id, now] of [["ArrowRight", "ms-all", ALL], ["ArrowRight", "ms-up", UP], ["End", "ms-all", ALL], ["Home", "ms-up", UP], ["ArrowLeft", "ms-all", ALL], ["ArrowLeft", "ms-up", UP]]) {
+      await p.keyboard.press(key);
+      assert.equal(await focused(p), id, `${key} went elsewhere`);
+      assert.deepEqual(await tabs(), now, key);
+      assert.equal(await p.locator("#ms-panel[role=tabpanel]").getAttribute("aria-labelledby"), id);
+    }
+    await p.locator("#ms-found-list").tap();
+    assert.equal(await focused(p), "ms-title", "the finger's place was lost");
+    assert.deepEqual(await tabs(), ["ms-up false 0 ms-panel", "ms-all false -1 ms-panel"]);
+    await done(p);
+  }
+  say("the two views are tabs: one stop, arrows, Home and End");
+
+  {
     const p = await visit(browser, { iso: DAY });
     await open(p);
     assert.equal(await p.locator("#ms-red").getAttribute("aria-pressed"), "false");
@@ -242,6 +262,22 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "w
     await done(p);
   }
   say("opened from Set up my telescope and back, in the same light");
+
+  {
+    // The long way round: a guess with a name, one object, Find it, a place.
+    const p = await visit(browser, { station: null });
+    await open(p);
+    await p.locator("#messier .ms-row").first().tap();
+    await p.locator("#ms-show").tap();
+    await p.locator("#findit button", { hasText: "Set my location" }).tap();
+    await p.locator("#pl-exact").tap();
+    assert.equal(await p.locator("dialog[open]").count(), 0, "the list was left standing over the coordinates");
+    await p.locator("#lat-in").tap();
+    await p.locator("#lat-in").fill("39.74");
+    assert.equal(await focused(p), "lat-in", "the coordinates cannot be typed in");
+    await done(p);
+  }
+  say("from the list through Find it to exact coordinates, with nothing left on top");
   await browser.close();
 }
 console.log("messier: all good");

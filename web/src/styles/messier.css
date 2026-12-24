@@ -20,8 +20,9 @@
 @media (prefers-reduced-motion:reduce){.ms-board .new{animation:none;transform:scale(1.35)}}
 .ms-tabs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .ms .ms-tabs button{min-height:54px}
-.ms .ms-tabs [aria-pressed=true]{background:var(--f-go);color:var(--f-go-ink);border-color:var(--f-go)}
-.ms.red .ms-tabs [aria-pressed=true]{border-color:var(--f-text)}
+.ms .ms-tabs [aria-selected=true]{background:var(--f-go);color:var(--f-go-ink);border-color:var(--f-go)}
+.ms.red .ms-tabs [aria-selected=true]{border-color:var(--f-text)}
+.sc .ms-panel>*+*{margin-top:16px}
 .ms .ms-group{font-size:24px;margin:26px 0 10px;line-height:1.1}
 .ms-group+*{margin-top:0!important}
 .ms .ms-row{grid-template-columns:76px minmax(0,1fr);gap:14px;align-items:center;padding:12px 40px 12px 12px}

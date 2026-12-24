@@ -70,6 +70,16 @@ export const VERSES: readonly Verse[] = [
   },
 ];
 
+/** What is said over a thing just found: a verse that speaks of it, if one does. */
+export function verseForFinding(kind: string, name: string, nth = 0): Verse {
+  const say = (reference: string): Verse => VERSES.find((v) => v.reference === reference)!;
+  if (kind === "moon") return say("Psalm 104:19");
+  if (kind === "planet") return say("Psalm 19:1");
+  if (name === "Orion" || name === "Pleiades") return say("Amos 5:8");
+  if (name === "Ursa Major") return say("Job 9:9");
+  return say(["Psalm 147:4", "Psalm 33:6", "Isaiah 40:26"][nth % 3]!);
+}
+
 /** Whole days since the epoch in the viewer's local civil calendar. */
 export function localDayNumber(unixMillis: number): number {
   const d = new Date(unixMillis);

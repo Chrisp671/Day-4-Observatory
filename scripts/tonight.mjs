@@ -380,6 +380,8 @@ for (const engine of ["chromium", "webkit"]) {
       await page.locator("#exp-help").click();
       await lookingFor(page, name, at);
       await page.locator("#fi-main").click();
+      assert.equal(await text(page, "#fi-main"), "Go on", `${at}: the moment of finding it leads on`);
+      await page.locator("#fi-main").click();
       await foundOut(page, `${at} found`);
       assert(await page.locator(".exp-verse").isVisible(), `${at}: seeing it leads to its story`);
       assert.deepEqual([await text(page, "#exp-title"), await text(page, ".exp-count")], [name, count]);

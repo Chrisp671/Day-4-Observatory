@@ -4,19 +4,20 @@
  * full lists and their figures are one tap on, for whoever wants every one.
  */
 import { PLANET_PHOTOS } from "../ui/photos";
-import { THEME, WINDOW } from "../ui/theme";
+import { STAR_TINT, THEME, WINDOW } from "../ui/theme";
+import { place } from "../ui/window";
 import { fmt12, unbroken } from "./clock12";
 import { eyepiece } from "./eyepiece";
 import { foundWords, loadFound, MESSIER } from "./messier";
 import { drawMoon } from "./experience";
-import type { FindIt, SkyFigure } from "./findit-contract";
+import type { FindIt, SkyFigure, SkyStar } from "./findit-contract";
 import { findSky } from "./findsky";
 import { invite } from "./invite";
 import type { Station } from "./location";
 import { planetLines } from "./planetlines";
 import { countWords, dayWords, forgetNights, listWords, loadNights } from "./nights";
 import { skyTime, type SkyTime } from "./telescope";
-import type { SkyTarget } from "./tonight-contract";
+import type { SkyDirection, SkyTarget } from "./tonight-contract";
 
 export type PageName = "stars" | "planets" | "more";
 export interface PagesHost {
@@ -72,6 +73,39 @@ function drawFigure(canvas: HTMLCanvasElement, f: SkyFigure, dpr: number): void 
   for (const d of all) { ctx.beginPath(); ctx.arc(...at(d), 2.5 * dpr, 0, 7); ctx.fill(); }
 }
 
+/** A thing among its own stars, as it hangs in the sky at that moment, to fill a card. */
+function drawPatch(canvas: HTMLCanvasElement, aim: SkyDirection, f: SkyFigure | null, stars: readonly SkyStar[], dpr: number): void {
+  const ctx = canvas.getContext("2d"), w = canvas.width, h = canvas.height;
+  if (ctx === null) return;
+  const flat = { width: 0, height: 0, groundY: 100 }, gaze = { azimuthDeg: aim.azimuthDeg, pitchDeg: aim.altitudeDeg };
+  const at = (d: SkyDirection) => place(d, gaze, flat);
+  const pts = (f?.lines.flat() ?? [aim]).map(at).filter((p) => p !== null);
+  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), pad = 20 * dpr;
+  // Never closer than about fifteen degrees, or a small thing would be lost among nothing.
+  const k = Math.min((w - pad * 2) / Math.max(x1 - x0, 20), (h - pad * 2) / Math.max(y1 - y0, 20));
+  const on = (d: SkyDirection): readonly [number, number] | null => {
+    const p = at(d);
+    return p === null ? null : [w / 2 + (p.x - (x0 + x1) / 2) * k, h / 2 + (p.y - (y0 + y1) / 2) * k];
+  };
+  ctx.strokeStyle = WINDOW.chosen;
+  ctx.lineWidth = 1.8 * dpr;
+  ctx.lineJoin = ctx.lineCap = "round";
+  ctx.globalAlpha = 0.85;
+  ctx.beginPath();
+  for (const l of f?.lines ?? []) l.forEach((d, i) => { const p = on(d); if (p !== null) { if (i === 0) ctx.moveTo(...p); else ctx.lineTo(...p); } });
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  for (const s of stars) {
+    const p = on(s.direction);
+    if (p === null || p[0] < 0 || p[0] > w || p[1] < 0 || p[1] > h) continue;
+    const r = Math.min(4.6, Math.max(1.1, 3.9 - 0.72 * s.mag)) * dpr;
+    ctx.fillStyle = STAR_TINT[s.name] ?? (s.mag < 2 ? WINDOW.star : WINDOW.faint);
+    if (s.mag < 2.2) { ctx.globalAlpha = 0.22; ctx.beginPath(); ctx.arc(...p, r * 2.5, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+    ctx.beginPath(); ctx.arc(...p, r, 0, 7); ctx.fill();
+  }
+}
+
 export function mountPages(doc: Document, host: PagesHost): Pages {
   const win = doc.defaultView as Window & typeof globalThis;
   const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "", id = ""): HTMLElementTagNameMap[K] => {
@@ -125,12 +159,12 @@ export function mountPages(doc: Document, host: PagesHost): Pages {
     c.setAttribute("aria-hidden", "true");
     return c;
   };
-  const row = (picture: Node, name: string, where: string, more: string, target: SkyTarget | null, quiet = false): HTMLElement => {
+  const row = (picture: Node, name: string, where: string, more: string, target: SkyTarget | null, quiet = false, when?: number): HTMLElement => {
     const li = make("li", quiet ? "pg-row pg-quiet" : "pg-row");
     const words = make("div");
     words.append(make("h3", "", name), make("p", "pg-where", where), ...(more ? [make("p", "", more)] : []));
     if (target !== null) {
-      const b = button("", "pg-show", "Show me where", () => host.findIt.open({ target }));
+      const b = button("", "pg-show", "Show me where", () => host.findIt.open({ target, ...(when === undefined ? {} : { when }) }));
       b.setAttribute("aria-label", `Show me where ${name.replace(/^The /, "the ")} is`);
       words.append(b);
     }
@@ -147,11 +181,20 @@ export function mountPages(doc: Document, host: PagesHost): Pages {
   function stars(now: number): readonly Node[] {
     const s = host.station(), t = skyTime(now, s);
     const things = t.state === "none" ? [] : sky.moment(t.viewAt, s).things.filter((x) => x.target.kind === "constellation");
-    const ul = make("ul", "pg-list");
+    const ul = make("ul", "pg-skies");
     for (const x of things) {
-      const c = square(), f = sky.figure(x.target.name, t.viewAt, s);
-      if (f !== null) drawFigure(c, f, dpr);
-      ul.append(row(c, x.title, `${x.where}.`, x.lookFor, t.state === "dark" ? x.target : null));
+      const c = make("canvas");
+      c.width = Math.round(176 * dpr);
+      c.height = Math.round(132 * dpr);
+      c.setAttribute("aria-hidden", "true");
+      drawPatch(c, x.direction, sky.figure(x.target.name, t.viewAt, s), sky.behind(t.viewAt, s).stars, dpr);
+      const li = make("li"), words = make("span", "pg-words");
+      // What to look for is on the screen it opens, beside the sky itself.
+      const b = button("", "pg-door pg-sky", "", () => host.findIt.open({ target: x.target, ...(t.state === "dark" ? {} : { when: t.viewAt }) }));
+      words.append(make("b", "", x.title), make("span", "", x.where));
+      b.append(c, words);
+      li.append(b);
+      ul.append(li);
     }
     const dipper = square();
     drawFigure(dipper, DIPPER, dpr);
@@ -160,7 +203,7 @@ export function mountPages(doc: Document, host: PagesHost): Pages {
       door("pg-messier", eyepiece(doc, MESSIER[44]!, true), "Star clusters and galaxies", foundWords(loadFound().size), () => host.messier()),
       door("pg-all", dipper, "All the constellations", "88 to know", () => host.full("constellations")));
     // What is always there comes first and in reach; tonight's list is as long as the sky makes it.
-    return [...head("Stars tonight", ""), doors, make("p", "pg-line", over(t)), ul,
+    return [...head("Stars tonight", ""), doors, make("p", "pg-line", `${over(t)}${things.length > 0 ? " Touch one to see where." : ""}`), ul,
       ...(things.length === 0 && t.state !== "none" ? [make("p", "", "Nothing easy to find is up just then. Look again in an hour or two.")] : [])];
   }
 
@@ -182,7 +225,7 @@ export function mountPages(doc: Document, host: PagesHost): Pages {
       }
       const kind = p.name === "Moon" ? "moon" as const : "planet" as const;
       const thing = p.state === "up" ? sky.thing({ kind, name: p.name }, t.viewAt, s) : null;
-      ul.append(row(pic, p.name === "Moon" ? "The Moon" : p.name, p.words, thing?.lookFor ?? "", thing !== null && t.state === "dark" ? thing.target : null, p.state === "away"));
+      ul.append(row(pic, p.name === "Moon" ? "The Moon" : p.name, p.words, thing?.lookFor ?? "", thing?.target ?? null, p.state === "away", t.state === "dark" ? undefined : t.viewAt));
     }
     return [...head("Moon and planets", ""),
       door("pg-all", icon("M2.500 18.500h19M4.500 15a7.500 7.500 0 0 1 15 0M12 7.500v.01M12 3.500v1M5.200 6.200l.7.7M18.800 6.200l-.7.7"), "Rise and set times", "When each one comes up and goes down", () => host.full("planets"), "pg-wide"),

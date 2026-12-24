@@ -45,3 +45,28 @@
 
 @media (max-width:350px){#home-go svg{display:none} .exp .exp-bar button{padding:0 5px;letter-spacing:-.01em}}
 @media (prefers-reduced-motion:reduce){#home button,#page button,.fi button,.exp button,.keepsake button{transition:none!important;transform:none!important}}
+
+/* The sky clock behind More: the same family on the instrument. Its three views
+   are one control in halves, as the Messier list's two are. */
+body #modes{gap:0;width:max-content;max-width:calc(100% - 24px);margin-inline:auto;padding:4px;border:1.5px solid var(--b-line);border-radius:999px;background:var(--b-tone)}
+#modes button{font:700 20px/1.1 var(--serif);letter-spacing:0;min-height:44px;padding:4px 18px;color:var(--b-text);border:0;border-radius:999px;text-shadow:none}
+#modes button::after{inset:-4px 1px}
+#modes button[aria-selected=true]{color:var(--b-on-ink);background:var(--b-on)}
+:is(#findit-open,#tonight-begin,.pdetail .finddoor,.chart-head .finddoor,.guess button,.stepper button,.rail-acts button,.stationbar button,.sites button,.observing button,.bay .jump,.ptimes .jump,#darkened-open){
+  font-family:var(--serif);font-weight:700;letter-spacing:0;color:var(--k-text,var(--b-text));background:var(--k-face,var(--b-tone));border:1.5px solid var(--k-rim,var(--b-line));
+  border-radius:var(--k-round,999px);box-shadow:0 3px 0 var(--k-edge,var(--b-under));text-decoration:none}
+:is(#findit-open,#tonight-begin){--k-text:var(--b-ink);--k-face:var(--b-main);--k-rim:var(--b-rim);--k-edge:var(--b-edge);--k-down:var(--b-main-down)}
+#findit-open,.finddoor{min-height:50px;font-size:20px}
+.stepper button,.bay .jump,.ptimes .jump{--k-round:14px}
+.stepper button{min-height:52px} .rail .stepper{padding:4px 0}
+.stepper select{background:var(--b-tone);border:1.5px solid var(--b-line);border-radius:14px;min-height:48px}
+.rail-acts{gap:8px;padding:5px 0 7px;border-top:0!important}
+:is(#now,#freeze,#time-toggle,#observing-toggle){font-size:18px;min-height:50px;padding:6px 4px}
+/* Away from the present, the way back to it is what to do next. */
+#now.armed{--k-text:var(--b-ink);--k-face:var(--b-main);--k-rim:var(--b-rim);--k-edge:var(--b-edge)}
+:is(#freeze[aria-pressed=true],#time-toggle[aria-expanded=true],#observing-toggle[aria-expanded=true],.observing button[aria-pressed=true]){--k-text:var(--b-on-ink);--k-face:var(--b-on);--k-rim:var(--b-on)}
+#darkened-open{font-size:18px;font-style:normal;min-height:44px;padding:4px 16px}
+:is(#findit-open,.finddoor,.guess button,.stepper button,.rail-acts button,.stationbar button,.sites button,.observing button,.bay .jump,.ptimes .jump,#darkened-open):active{
+  background:var(--k-down,var(--b-down));box-shadow:none}
+@media (max-width:430px){#modes button{font-size:18px;padding:4px 11px}}
+@media (max-width:350px){#modes button{font-size:17px;padding:4px 7px}}

@@ -11,8 +11,12 @@
  * on every way out and whenever the page is hidden.
  */
 import "../styles/findit.css";
+import { PANEL, THEME } from "../ui/theme";
+import { compassWord, gazeOver, windowPainter, type Pane, type WindowPicture } from "../ui/window";
 import { closenessFor, defaultLens, edgeArrow, newSkyMemory, paintSky, project, type Rect, type Room } from "../ui/skyview";
 import { cameraBackdrop } from "./camera";
+import { fmt12 } from "./clock12";
+import { drawMoon } from "./experience";
 import { findSky } from "./findsky";
 import { guide } from "./pointing";
 import type {
@@ -20,6 +24,7 @@ import type {
 } from "./findit-contract";
 import type { FinderState, SkyDirection, SkyTarget } from "./tonight-contract";
 import { startTracker } from "./tracker";
+import { verseForFinding, VERSE_VERSION } from "./verse";
 
 /* ————— directions ————— */
 
@@ -173,6 +178,8 @@ export const offered = (m: SkyMoment): readonly SkyThing[] => m.things.filter((t
 
 /** "The Moon" in the middle of a sentence. */
 export const inline = (title: string): string => title.replace(/^The /, "the ");
+/** "Southeast, high up" inside a sentence. */
+const lowered = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 export const sameTarget = (a: SkyTarget, b: SkyTarget): boolean => a.kind === b.kind && a.name === b.name;
 
 export interface Block {
@@ -186,7 +193,7 @@ export function blocked(live: boolean, known: boolean): Block | null {
   if (!live) {
     return {
       title: "The page is showing another time",
-      line: "Your phone can only point at the sky as it is right now. Close this, press NOW, and come back.",
+      line: "Your phone can only point at the sky as it is right now. Close this, press Now, and come back.",
       action: "",
     };
   }
@@ -451,7 +458,7 @@ export const mountFindIt: MountFindIt = (doc, host) => {
   const title = el("h2", "fi-title");
   title.id = "fi-title";
   title.tabIndex = -1;
-  const shut = button("fi-close", "fi-plain", "Close", () => (screen === "line" ? endLine() : back ? toList() : fromLook && screen === "list" ? startLook() : leave()));
+  const shut = button("fi-close", "fi-plain", "Close", () => (screen === "line" ? endLine() : screen === "joy" ? leave() : back ? toList() : fromLook && screen === "list" ? startLook() : leave()));
   const head = el("div", "fi-head");
   head.append(title, shut);
   // The status line speaks for these, on change only; the eye sees them live.
@@ -482,11 +489,13 @@ export const mountFindIt: MountFindIt = (doc, host) => {
   const line = button("fi-line", "fi-plain", "Line it up", () => (screen === "line" ? endLine() : startLine()));
   const redder = button("fi-red", "fi-plain fi-toggle", "Red light", () => setRed(!red));
   const camera = button("fi-camera", "fi-plain fi-toggle", "Camera", () => toggleCamera());
+  const verse = el("p", "fi-verse");
+  verse.hidden = true;
   const row = el("div", "fi-row");
   row.append(line, redder, camera);
   const foot = el("div", "fi-foot");
   // The steps say "tap", so the first button down is the one they mean.
-  foot.append(notice, main, other, row);
+  foot.append(notice, verse, main, other, row);
 
   const status = el("p", "fi-status");
   status.setAttribute("role", "status");
@@ -500,9 +509,13 @@ export const mountFindIt: MountFindIt = (doc, host) => {
   const calm = win.matchMedia("(prefers-reduced-motion: reduce)");
 
   /* — what a visit remembers — */
-  let session: { readonly onDone: FindItOptions["onDone"]; readonly say: FindItOptions["say"]; found: boolean } | null = null;
+  let session: { readonly onDone: FindItOptions["onDone"]; readonly say: FindItOptions["say"]; readonly plain: boolean; readonly next: string; found: boolean } | null = null;
   /** "stop" is a kind reason and nothing else: no sensors run behind it. */
-  let screen: "list" | "find" | "line" | "look" | "stop" = "list";
+  let screen: "list" | "find" | "line" | "look" | "stop" | "joy" | "later" = "list";
+  /** The moment being shown when it is not this one. */
+  let when: number | null = null;
+  /** How many have been found since the page was opened: it turns the verses. */
+  let finds = 0;
   /** What lining up, or a pause, goes back to. */
   let over: "find" | "look" = "find";
   /** The list was reached from looking around, so its way back is there. */
@@ -570,18 +583,19 @@ export const mountFindIt: MountFindIt = (doc, host) => {
     if (dialog.open) draw();
   });
 
-  const moment = (): SkyMoment => sky.moment(host.at(), host.station());
+  const at = (): number => when ?? host.at();
+  const moment = (): SkyMoment => sky.moment(at(), host.station());
   /** The figure being looked for is drawn even when it is too faint to be among
    * the easy ones: that is when a picture helps most. */
   let drawn: { readonly of: SkyMoment; readonly with: SkyMoment } | null = null;
   function pictured(m: SkyMoment): SkyMoment {
     if (target?.kind !== "constellation" || !m.dark || m.figures.some((f) => f.name === target?.name)) return m;
     if (drawn?.of === m) return drawn.with;
-    const figure = sky.figure(target.name, host.at(), host.station());
+    const figure = sky.figure(target.name, at(), host.station());
     drawn = { of: m, with: figure === null ? m : { ...m, figures: [...m.figures, figure] } };
     return drawn.with;
   }
-  const moonLook = (): SkyLight["moon"] => sky.light(host.at(), host.station()).moon;
+  const moonLook = (): SkyLight["moon"] => sky.light(at(), host.station()).moon;
   const known = (): boolean => !host.guessed() || host.placeName() !== "";
   const now = (): number => win.performance.now();
   const aiming = (): boolean => screen === "find" || screen === "line" || screen === "look";
@@ -640,7 +654,7 @@ export const mountFindIt: MountFindIt = (doc, host) => {
   }
   /** Draw soon, and only while there is something to follow. */
   function wake(): void {
-    if (frame !== 0 || paused || !dialog.open || !aiming()) return;
+    if (frame !== 0 || paused || !dialog.open || (!aiming() && screen !== "joy" && screen !== "later")) return;
     // Less motion means one step a second, not none.
     if (calm.matches && now() - lastDraw < 950) return;
     frame = win.requestAnimationFrame(() => {
@@ -675,21 +689,30 @@ export const mountFindIt: MountFindIt = (doc, host) => {
   function show(next: typeof screen): void {
     screen = next;
     dialog.dataset["screen"] = next;
-    const working = next === "find" || next === "line" || next === "look";
+    stillSince = 0;
+    still.forget();
+    const pointing = next === "find" || next === "line" || next === "look";
+    const working = pointing || next === "joy" || next === "later";
+    verse.hidden = next !== "joy";
+    redder.hidden = shut.hidden = next === "later";
     body.hidden = working;
-    words.hidden = hint.hidden = !working;
+    words.hidden = !working;
+    hint.hidden = !working || next === "joy";
     steps.hidden = next !== "line";
     dialog.classList.remove("low");
     main.hidden = !working;
-    line.hidden = camera.hidden = !working;
+    line.hidden = camera.hidden = !pointing;
+    row.hidden = next === "later";
     other.hidden = next !== "line";
-    if (!working) {
+    if (!pointing) {
       notice.hidden = true;
       backdrop.stop();
+      arrow.style.opacity = ring.style.opacity = "0";
+    }
+    if (!working) {
       win.cancelAnimationFrame(frame);
       frame = 0;
       // Nothing of the last hunt stays behind a list or a refusal.
-      arrow.style.opacity = ring.style.opacity = "0";
       canvas.width = canvas.height = 0;
     }
     body.scrollTop = 0;
@@ -897,11 +920,55 @@ export const mountFindIt: MountFindIt = (doc, host) => {
       put(shut, fromLook ? "Back" : "Close");
       return;
     }
-    if (session !== null) session.found = true;
-    if (!back) return leave();
+    if (screen === "later") return leave();
+    if (screen === "find") {
+      if (session !== null) session.found = true;
+      if (session?.plain !== true && thing !== null && thing.target.kind !== "spot") return startJoy();
+      if (!back) return leave();
+    }
+    if (screen === "joy" && session?.next !== "") return leave();
     // More to find: the line-up is still good, so the sensors are left alone.
     seenIt = `You found ${inline(thing?.title ?? "it")}. What next?`;
     toList();
+  }
+
+  /* — found — */
+  /** What was found lights up star by star, and a verse is said over it. */
+  function startJoy(): void {
+    if (thing === null) return;
+    const { target: it, title: name } = thing, v = verseForFinding(it.kind, it.name, finds++);
+    show("joy");
+    dialog.dataset["stage"] = "joy";
+    put(title, name);
+    put(words, "You found it.");
+    put(shut, "Close");
+    put(main, session !== null && session.next !== "" ? session.next : "Find another");
+    verse.replaceChildren(el("span", "", `“${v.text}”`), el("cite", "", `${v.reference} · ${VERSE_VERSION}`));
+    try {
+      win.navigator.vibrate?.([25, 90, 25, 90, 45]);
+    } catch {
+      // The stars light up all the same.
+    }
+    tell(`You found ${inline(name)}. ${v.text} ${v.reference}.`);
+    draw();
+    focusTitle();
+  }
+  /** The sky as it will stand at another time tonight. Nothing is pointed. */
+  function startLater(t: SkyTarget): void {
+    target = t;
+    drawn = null;
+    thing = sky.thing(t, at(), host.station());
+    const b = (known() ? null : blocked(true, false)) ?? thingBlocked(thing, moment());
+    if (b !== null || thing === null) return toStop(b ?? { title: "We cannot find that one", line: "", action: "" });
+    show("later");
+    dialog.dataset["stage"] = "later";
+    put(title, thing.title);
+    put(words, `At ${fmt12(at())}, look ${lowered(thing.where)}`);
+    put(hintText, thing.lookFor);
+    put(main, "Back");
+    tell(`${words.textContent ?? ""}. ${thing.lookFor}`);
+    draw();
+    focusTitle();
   }
   function answer(yes: boolean): void {
     const id = notice.dataset["id"] as NoticeId | undefined;
@@ -937,6 +1004,51 @@ export const mountFindIt: MountFindIt = (doc, host) => {
     ctx?.setTransform(1, 0, 0, 1, 0, 0);
     ctx?.clearRect(0, 0, canvas.width, canvas.height);
   };
+
+  /* — the picture for whoever is not pointing: the sky over their own hill — */
+  const still = windowPainter(doc);
+  let stillSince = 0, glimmer = 0;
+  let pane: Pane = { width: 0, height: 0, groundY: 0 };
+  let clear: WindowPicture["words"] = null;
+  function paintStill(ctx: CanvasRenderingContext2D | null, goal: SkyThing | null): void {
+    if (ctx === null) return;
+    const t = now(), w = dialog.clientWidth, h = dialog.clientHeight;
+    if (stillSince === 0) stillSince = t;
+    const said = top.getBoundingClientRect();
+    const groundY = Math.round(wide.matches ? h - FOOT - 26 : foot.getBoundingClientRect().top - 24);
+    if (pane.width !== w || pane.height !== h || pane.groundY !== groundY) pane = { width: w, height: h, groundY };
+    const right = wide.matches ? said.right : w, under = wide.matches ? h : said.bottom - 8;
+    if (clear === null || clear.x1 !== right || clear.y1 !== under) clear = { x0: 0, y0: 0, x1: right, y1: under };
+    const m = pictured(moment());
+    const figure = goal === null ? null : m.figures.find((f) => goal.target.kind === "constellation" && f.name === goal.target.name) ?? null;
+    const aim = goal?.direction ?? { azimuthDeg: 180, altitudeDeg: 30 };
+    const age = (t - stillSince) / (screen === "joy" ? 2600 : 1500);
+    const drawnTo = calm.matches ? 1 : Math.min(1, age);
+    still.paint(ctx, {
+      pane, gaze: gazeOver(aim, [aim, ...(figure?.lines.flat() ?? [])], pane, (wide.matches ? 0 : said.bottom) + (figure === null ? 34 : 12)),
+      moment: m, sun: m.sun ?? { azimuthDeg: 0, altitudeDeg: -40 }, figure, drawn: drawnTo, chosen: goal?.direction ?? null,
+      nightfall: 1, seconds: calm.matches || red ? 0 : t / 1000, words: clear, facing: compassWord(aim.azimuthDeg), shine: goal !== null,
+      drawMoon: (c, x, y, r) => drawMoon(c, x, y, r, THEME.moonlight, moonLook()),
+    }, dpr());
+    if (red) {
+      // Grey first, then red over it, as the camera has it. What is kept between
+      // frames has no red on it, so the next one is painted whole.
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = "saturation";
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.globalCompositeOperation = "multiply";
+      ctx.fillStyle = PANEL.redEdge;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.globalCompositeOperation = "source-over";
+      still.forget();
+    }
+    win.clearTimeout(glimmer);
+    if (calm.matches) return;
+    if (drawnTo < 1) wake();
+    // It twinkles for a while, and then rests, as the front door does.
+    else if (!red && t - stillSince < 30_000) glimmer = win.setTimeout(wake, 90);
+  }
 
   function showNotice(m: SkyMoment): void {
     const looking = screen === "look", inFind = screen === "find" || looking;
@@ -1008,11 +1120,12 @@ export const mountFindIt: MountFindIt = (doc, host) => {
     put(title, "Look around");
     put(main, "Find something");
     if (trouble !== null || reading === null) {
-      blank(ctx);
       dialog.dataset["stage"] = sensor === "running" ? "starting" : sensor;
-      if (trouble === null) return;
+      if (trouble === null) return blank(ctx);
       put(words, trouble.title);
       put(hintText, lookTrouble(sensor === "running" ? "starting" : sensor));
+      if (guiding()) paintStill(ctx, offered(m)[0] ?? null);
+      else blank(ctx);
       if (t >= quietUntil) tell(`${trouble.title}. ${hintText.textContent ?? ""}`);
       return;
     }
@@ -1055,8 +1168,15 @@ export const mountFindIt: MountFindIt = (doc, host) => {
     return survey.clear;
   }
 
+  /** The phone will not point, and no camera is on: there is a picture to give. */
+  const guiding = (): boolean => (sensor === "denied" || sensor === "unsupported" || sensor === "silent") && camState !== "on";
+
   function draw(): void {
     if (dialog.open && screen === "look") return drawLook();
+    if (dialog.open && (screen === "joy" || screen === "later")) {
+      lastDraw = now();
+      return paintStill(sized(dialog.clientWidth, dialog.clientHeight), thing);
+    }
     if (!dialog.open || (screen !== "find" && screen !== "line")) return;
     // Lining up from a look around seeks nothing but the light itself.
     const goal = thing ?? (screen === "line" ? chosen() : null);
@@ -1109,13 +1229,15 @@ export const mountFindIt: MountFindIt = (doc, host) => {
     }
 
     if (trouble !== null || reading === null) {
-      blank(ctx);
+      if (lining || !guiding()) blank(ctx);
       arrow.style.opacity = ring.style.opacity = "0";
       dialog.dataset["stage"] = sensor === "running" ? "starting" : sensor;
       if (lining || trouble === null) return;
       // The way there comes first; why the phone is no help comes after it.
-      put(words, sensor === "starting" ? trouble.title : `Look ${goal.where.charAt(0).toLowerCase()}${goal.where.slice(1)}`);
-      put(hintText, sensor === "starting" ? trouble.line : `${goal.lookFor} ${trouble.title}, so these words are your guide.`);
+      put(words, sensor === "starting" ? trouble.title : `Look ${lowered(goal.where)}`);
+      put(hintText, sensor === "starting" ? trouble.line : `${goal.lookFor} ${trouble.title}, so this picture is your guide.`);
+      // Every word is in place now, so what is left over is the sky's.
+      if (guiding()) paintStill(ctx, goal);
       if (t >= quietUntil) tell(`${words.textContent ?? ""}. ${hintText.textContent ?? ""}`);
       return;
     }
@@ -1259,6 +1381,7 @@ export const mountFindIt: MountFindIt = (doc, host) => {
   function tick(): void {
     if (!dialog.open || doc.visibilityState === "hidden") return;
     if (screen === "stop") return;
+    if (screen === "joy" || screen === "later") return draw();
     const b = blocked(host.live(), known());
     if (b !== null) return toStop(b);
     if (screen === "list") return fillList();
@@ -1273,6 +1396,7 @@ export const mountFindIt: MountFindIt = (doc, host) => {
   /* — going out — */
   function halt(): void {
     win.clearInterval(clock);
+    win.clearTimeout(glimmer);
     clock = 0;
     backdrop.stop();
     stopSensors();
@@ -1324,7 +1448,8 @@ export const mountFindIt: MountFindIt = (doc, host) => {
     open(options = {}) {
       if (dialog.open) return;
       done(); // an Escape whose event has not come yet
-      session = { onDone: options.onDone, say: options.say, found: false };
+      session = { onDone: options.onDone, say: options.say, plain: options.plain === true, next: options.next ?? "", found: false };
+      when = options.when ?? null;
       memory = newSkyMemory();
       dialog.showModal();
       if (themeTag !== null) {
@@ -1335,10 +1460,12 @@ export const mountFindIt: MountFindIt = (doc, host) => {
       paused = lost = wasLined = near = maybe = low = back = declined = camRefused = false;
       anchor = null;
       seenIt = news = "";
+      screen = "list";
       setRed(options.red ?? false);
       fromLook = false;
       over = "find";
-      if (options.target !== undefined) find(options.target);
+      if (options.target !== undefined && when !== null) startLater(options.target);
+      else if (options.target !== undefined) find(options.target);
       else if (options.look === true) startLook();
       else toList();
       void sky.load().then(() => {

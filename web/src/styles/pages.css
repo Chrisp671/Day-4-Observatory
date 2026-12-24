@@ -34,6 +34,12 @@ text-align:center;background:linear-gradient(#18345C,#12233C);border:1px solid #
 .pg-icon{width:36px;height:36px;margin:auto;fill:none;stroke:#F7DE93;stroke-width:1.600;stroke-linecap:round;stroke-linejoin:round}
 #page .pg-gold{background:#F0B310;border-color:#F0B310;color:#0A1526} .pg-gold .pg-words span{color:#0A1526} .pg-gold .pg-icon{stroke:#0A1526}
 .pg-doors+.pg-line,.pg-wide+.pg-line{margin-top:26px!important}
+/* Tonight's stars are looked at, not read: each on its own piece of sky. */
+.pg-skies{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,45%),1fr));gap:12px;margin-top:14px!important}
+.pg-skies li{display:grid}
+#page .pg-sky{padding:0 0 14px;overflow:hidden;gap:10px}
+.pg-sky canvas{display:block;width:100%;aspect-ratio:4/3;background:linear-gradient(#071222,#18345C)}
+.pg-sky .pg-words{padding:0 10px} .pg-sky b{font-size:24px}
 /* All of a row finds its star, not only the pill in it. */
 .pg-row{position:relative} .pg-row .pg-show::after{content:"";position:absolute;inset:0}
 #page button:active{transform:scale(.98)} #page .pg-row .pg-show:active{transform:none;background:#173A63}

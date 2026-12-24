@@ -100,7 +100,7 @@ try {
       assert.equal(await p.locator(".pg-nights").count(), 0);
       assert.equal(await p.evaluate(() => localStorage.getItem("day4.nights")), null);
       await go(p, "stars");
-      await p.locator(".pg-show").first().tap();
+      await p.locator(".pg-sky").first().tap();
       assert(await p.locator("#findit").evaluate((d) => d.open), "Show me where opens Find it");
       await p.context().close();
     })(),
@@ -114,7 +114,21 @@ try {
         }, ids);
         assert.deepEqual(low, [], `${to}: a way on is out of reach or has no picture`);
       }
+      // Tonight's stars are pictures of themselves, with one short line, and the first are in sight.
       await go(p, "stars");
+      await p.waitForFunction(() => document.querySelector(".pg-sky"));
+      const cards = await p.evaluate(() => {
+        const bar = document.getElementById("bar").getBoundingClientRect().top;
+        return [...document.querySelectorAll(".pg-sky")].map((b) => {
+          const c = b.querySelector("canvas"), r = c.getBoundingClientRect(), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+          let ink = 0;
+          for (let i = 3; i < d.length; i += 4) if (d[i] > 0) ink++;
+          return { ink, wide: r.width / innerWidth, seen: r.top + r.height * 0.6 < bar, words: b.innerText.length };
+        });
+      });
+      assert(cards.length > 3 && cards.every((c) => c.ink > 200 && c.wide > 0.38 && c.words < 60), JSON.stringify(cards));
+      assert(cards.filter((c) => c.seen).length >= 2, "none of tonight's stars can be seen without scrolling");
+      await go(p, "planets");
       await p.waitForFunction(() => document.querySelector(".pg-row h3"));
       const name = await text(p, ".pg-row h3 >> nth=0");
       await p.locator(".pg-row h3").first().evaluate((e) => e.scrollIntoView({ block: "center" }));
@@ -150,6 +164,16 @@ try {
         await p.evaluate((r) => document.querySelector(r).close(), root);
       }
       await go2("#home-place", "#place");
+      await go(p, "day4"); // the instrument's buttons are of the same family
+      assert.deepEqual(await gold("body > header, main"), ["findit-open"]);
+      const odd = await p.evaluate(() => [...document.querySelectorAll(".stepper button,.rail-acts button,.bay .jump,#darkened-open")].filter((b) => {
+        const s = getComputedStyle(b);
+        return s.backgroundColor !== "rgb(24, 52, 92)" || !/Cormorant/.test(s.fontFamily) || parseFloat(s.fontSize) < 16 || b.offsetHeight < 44;
+      }).map((b) => b.id || b.textContent));
+      assert.deepEqual(odd, [], "buttons of another family on the sky clock");
+      await p.locator('[aria-label="Forward one hour"]').first().tap();
+      assert((await gold("main")).includes("now"), "away from the present, the way back is not the main one");
+      await p.locator("#now").tap();
       await go(p, "scope");
       await p.locator("#sc-hand").tap();
       await p.locator("#sc-flat").tap();
@@ -177,7 +201,15 @@ try {
       assert.equal(await text(p, "#home-place-name"), "Near Chicago?");
       await go(p, "planets");
       assert.match(await text(p, ".pg-line"), /What you can see at .* near Chicago/);
-      assert.equal(await p.locator(".pg-show").count(), 0, "nothing to point at by day");
+      // By day nothing is pointed at: the sky as it will stand is shown, and what time that is.
+      await p.evaluate(() => { globalThis.__asked = 0; const add = globalThis.addEventListener; globalThis.addEventListener = function (t, ...a) { if (/^device/.test(t)) globalThis.__asked++; return add.call(this, t, ...a); }; });
+      await go(p, "stars");
+      await p.locator(".pg-sky").first().tap();
+      assert.match(await text(p, ".fi-words"), /^At \d+:\d\d [ap]m, look /);
+      assert.equal(await p.evaluate(() => globalThis.__asked), 0, "a picture of later asked for the sensors");
+      if (out) await p.screenshot({ path: `${out}/${engine}-later.png` });
+      await p.locator("#fi-main").tap();
+      assert.equal(await p.locator("#findit").evaluate((d) => d.open), false);
       await go(p, "home");
       await p.locator("#home-place").tap();
       await p.locator("#pl-in").fill("76133");

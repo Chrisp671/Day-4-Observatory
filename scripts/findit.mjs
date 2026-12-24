@@ -209,7 +209,7 @@ async function fits(page, where) {
       if (parseFloat(getComputedStyle(e).fontSize) < 18) out.push(`${name} is ${getComputedStyle(e).fontSize}`);
       if (e.tagName === "BUTTON" && (r.width < 47.9 || r.height < 47.9)) out.push(`${name} is ${r.width}x${r.height}`);
     }
-    const own = all.filter((e) => !body.contains(e) && (e.tagName === "BUTTON" || e.matches(".fi-title, .fi-words, .fi-hint, .fi-steps li, .fi-notice p")));
+    const own = all.filter((e) => !body.contains(e) && (e.tagName === "BUTTON" || e.matches(".fi-title, .fi-words, .fi-hint, .fi-verse, .fi-steps li, .fi-notice p")));
     const hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
     own.forEach((a, i) => own.slice(i + 1).forEach((b) => {
       if (hit(a.getBoundingClientRect(), b.getBoundingClientRect())) out.push(`"${a.textContent.slice(0, 24)}" lies on "${b.textContent.slice(0, 24)}"`);
@@ -513,6 +513,9 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "w
       await wait(page, 100);
       await onlyRed(page, "over the walk");
       await tap(page, "#fi-main");
+      assert.equal(await text(page, "#fi-main"), "Go on", "found on the walk, the way on is the walk's");
+      await onlyRed(page, "found on the walk");
+      await tap(page, "#fi-main");
       await gone(page);
       await page.locator(".exp-verse").waitFor();
       assert.equal(await text(page, "#exp-title"), name, "seeing it leads on to its story, one step and no further");
@@ -785,6 +788,12 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "w
       await onlyRed(page, `${name} found`);
       await shot(page, `${name}-4-found-red`);
       await tap(page, "#fi-main");
+      assert.equal(await words(page), "You found it.");
+      assert.equal((await page.evaluate(() => window.__buzz)).length, 2, "and one more for having found it");
+      await fits(page, `${name} the moment`);
+      await shot(page, `${name}-5-joy`);
+      await onlyRed(page, `${name} the moment`);
+      await tap(page, "#fi-main");
       assert.match(await text(page, ".fi-seen"), /You found the Moon/);
       await fits(page, `${name} list again`);
       await tap(page, "#fi-close");
@@ -996,8 +1005,25 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "w
         assert.equal(await arrowShown(page), "0", `${sensor}: an arrow with nothing behind it`);
         assert.match(await page.locator(".fi-status").textContent(), title);
         await fits(page, `sensor ${sensor}`);
+        // The sky itself is there, not a black glass: most of it is lit, and it says which way.
+        const lit = () => page.locator(".fi-sky").evaluate((c) => {
+          const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+          let n = 0;
+          for (let i = 2; i < d.length; i += 4) if (d[i] > 40) n++;
+          return n / (d.length / 4);
+        });
+        assert(await lit() > 0.3, `${sensor}: no picture of the sky, ${await lit()}`);
         await shot(page, `sensor-${sensor}-${size[0]}`);
         await redToo(page, `sensor ${sensor}`);
+        await tap(page, "#fi-main");
+        // Found: it lights up, a verse is said, and the way on is to another.
+        assert.equal(await words(page), "You found it.");
+        assert.match(await text(page, ".fi-verse"), /He made the moon.*Psalm 104:19 · ESV/s);
+        assert.equal(await text(page, "#fi-main"), "Find another");
+        assert(await lit() > 0.3, `${sensor}: found, and no picture of it`);
+        await fits(page, `found, ${sensor}`);
+        await shot(page, `found-${sensor}-${size[0]}`);
+        await redToo(page, `found, ${sensor}`);
         await tap(page, "#fi-main");
         assert.match(await text(page, ".fi-seen"), /You found/);
         // The caller's voice hears what the status line hears, the stop as well.

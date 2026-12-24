@@ -107,6 +107,15 @@
 .fi-notice[data-id=sun] p::before{content:"!";display:inline-grid;place-items:center;width:1.3em;height:1.3em;margin-right:.4em;
   border:2px solid currentColor;border-radius:50%;line-height:1}
 
+/* ————— found, and the sky at another time ————— */
+.fi[data-screen=joy] .fi-words{animation:fi-rise .5s ease-out both}
+.fi-verse{font-size:21px;line-height:1.25;font-weight:600;font-style:italic;text-align:center;text-wrap:balance;padding-bottom:6px!important;animation:fi-rise .9s 1.5s ease-out both}
+.fi-verse cite{display:block;font-size:18px;font-style:normal;font-weight:700;color:var(--f-gold);margin-top:3px}
+.fi[data-screen=joy] .fi-foot{background:linear-gradient(rgba(var(--f-veil),0),rgba(var(--f-veil),.94) 30px)}
+.fi[data-screen=later] .fi-head{min-height:48px}
+.fi[data-screen=later] .fi-words{font-size:clamp(30px,8.6vw,46px)}
+@keyframes fi-rise{from{opacity:0}}
+
 /* ————— the list, and the kind reasons ————— */
 .fi-body{grid-row:2;grid-column:1;position:relative;z-index:2;overflow:hidden auto;overscroll-behavior:contain;
   padding:0 16px 32px;scrollbar-width:thin;scrollbar-color:var(--f-line) transparent;
@@ -158,15 +167,17 @@
 /* On its side a phone has width to give and no height: the words stand to the
    left, the ways on to the right, and the middle is left to the sky. */
 @media (max-height:520px) and (min-width:640px){
-  .fi:is([data-screen=find],[data-screen=line]) .fi-top{grid-row:1/-1;width:calc(33% + 24px);padding-right:28px;pointer-events:none;
+  .fi:is([data-screen=find],[data-screen=line],[data-screen=joy],[data-screen=later]) .fi-top{grid-row:1/-1;width:calc(33% + 24px);padding-right:28px;pointer-events:none;
     background:linear-gradient(90deg,rgba(var(--f-veil),var(--dim)) calc(100% - 26px),rgba(var(--f-veil),0))}
-  .fi:is([data-screen=find],[data-screen=line]) .fi-head{display:block}
-  .fi:is([data-screen=find],[data-screen=line]) .fi-title{padding-top:9px}
-  .fi:is([data-screen=find],[data-screen=line]) .fi-head button{position:fixed;z-index:3;right:max(12px,env(safe-area-inset-right));top:4px;margin:0;pointer-events:auto;
+  .fi:is([data-screen=find],[data-screen=line],[data-screen=joy],[data-screen=later]) .fi-head{display:block}
+  .fi:is([data-screen=find],[data-screen=line],[data-screen=joy],[data-screen=later]) .fi-title{padding-top:9px}
+  .fi:is([data-screen=find],[data-screen=line],[data-screen=joy],[data-screen=later]) .fi-head button{position:fixed;z-index:3;right:max(12px,env(safe-area-inset-right));top:4px;margin:0;pointer-events:auto;
     background:rgba(var(--f-veil),.7)}
   .fi-top{padding:max(4px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 12px max(20px,env(safe-area-inset-left))}
   .fi .fi-top .fi-words{font-size:36px}
   .fi[data-screen=line] .fi-top .fi-words{font-size:23px}
+  .fi .fi-verse{position:fixed;left:max(20px,env(safe-area-inset-left));top:92px;width:calc(33% - 24px);text-align:left;font-size:19px;line-height:1.18;padding:0!important}
+  .fi[data-screen=later] .fi-top .fi-words{font-size:30px}
   .fi:is([data-stage=starting],[data-stage=denied],[data-stage=unsupported],[data-stage=silent],[data-stage=paused]) .fi-top .fi-words{font-size:30px}
   .fi-steps li{font-size:22px}
   .fi-hint{font-size:19px;line-height:1.22}
@@ -184,4 +195,5 @@
 }
 @media (prefers-reduced-motion:reduce){
   .fi-arrow{transition:none}
+  .fi .fi-words.fi-words,.fi .fi-verse{animation:none}
 }

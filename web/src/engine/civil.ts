@@ -106,8 +106,7 @@ export function civilIn(tz: string, unixMillis: number): Civil {
   };
 }
 
-let lastKey = "";
-let lastCivil: Civil | null = null;
+const readings = new Map<string, Civil>();
 
 /** The wall clock at `unixMillis` in the zone in use. */
 export function civil(unixMillis: number): Civil {
@@ -124,13 +123,14 @@ export function civil(unixMillis: number): Civil {
       millisecond: d.getMilliseconds(),
     };
   }
-  // A tick formats the same instant many times over: remember the last one.
+  // A tick reads the same few instants many times over: remember them.
   const key = `${active}|${unixMillis}`;
-  if (key !== lastKey || lastCivil === null) {
-    lastKey = key;
-    lastCivil = civilIn(active, unixMillis);
+  let reading = readings.get(key);
+  if (reading === undefined) {
+    if (readings.size >= 256) readings.clear();
+    readings.set(key, (reading = civilIn(active, unixMillis)));
   }
-  return lastCivil;
+  return reading;
 }
 
 /** UTC fields → instant, normalising overflow, and safe for years 0–99

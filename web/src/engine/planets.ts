@@ -11,6 +11,7 @@
  */
 import { Body, Equator, Horizon, Observer, SearchHourAngle, SearchRiseSet } from "astronomy-engine";
 import { civil, civilInstant } from "./civil";
+import { nextEvent } from "./upcoming";
 
 export const PLANETS: ReadonlyArray<readonly [string, Body]> = [
   ["Mercury", Body.Mercury],
@@ -46,15 +47,17 @@ function timesFor(
 ): PlanetTimes {
   const eq = Equator(body, date, observer, true, true);
   const hor = Horizon(date, observer, eq.ra, eq.dec, "normal");
-  const rise = toUnixOrNull(SearchRiseSet(body, observer, +1, date, 2));
-  const set = toUnixOrNull(SearchRiseSet(body, observer, -1, date, 2));
-  const transit = SearchHourAngle(body, observer, 0, date, +1);
+  const next = (what: string, search: (from: Date) => number | null): number | null =>
+    nextEvent(`${name}|${what}|${observer.latitude}|${observer.longitude}`, date.getTime(), (from) => search(new Date(from)));
+  const rise = next("rise", (from) => toUnixOrNull(SearchRiseSet(body, observer, +1, from, 2)));
+  const set = next("set", (from) => toUnixOrNull(SearchRiseSet(body, observer, -1, from, 2)));
+  const transit = next("transit", (from) => SearchHourAngle(body, observer, 0, from, +1).time.date.getTime());
   return {
     name,
     upNow: hor.altitude > 0,
     riseUnixMillis: rise,
     setUnixMillis: set,
-    transitUnixMillis: transit === null ? null : transit.time.date.getTime(),
+    transitUnixMillis: transit,
     altitudeDeg: hor.altitude,
     azimuthDeg: hor.azimuth,
   };

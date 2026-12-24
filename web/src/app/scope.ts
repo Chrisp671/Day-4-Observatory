@@ -30,6 +30,7 @@ export interface ScopeHost {
 }
 export interface Scope {
   open(): void;
+  close(): void;
 }
 
 const KEY = "day4.scope";
@@ -389,6 +390,7 @@ export function mountScope(doc: Document, host: ScopeHost): Scope {
   });
 
   return {
+    close: () => { if (dialog.open) dialog.close(); },
     open() {
       if (dialog.open) return;
       if (answers === null) {

@@ -532,7 +532,11 @@ const messier = mountMessier(document, {
   station: () => station,
   placeName: host.placeName,
   guessed: host.guessed,
-  chooseLocation: () => place.open(() => messier.open()),
+  chooseLocation: () => {
+    // It may stand over Set up my telescope, and nothing under a modal can be typed in.
+    scope.close();
+    place.open(() => messier.open());
+  },
   findIt,
 });
 const scope = mountScope(document, {

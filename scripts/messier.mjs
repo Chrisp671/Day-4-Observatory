@@ -215,6 +215,32 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "w
     assert.equal(await p.locator("#scope").evaluate((d) => d.classList.contains("red")), false, "the two screens disagree about the light");
     await done(p);
   }
+  // From a guess, through both screens, to a place: nothing may be left on top of
+  // the fields, and a chosen town comes back to the list.
+  for (const exact of [true, false]) {
+    const p = await visit(browser, { station: null });
+    await p.locator("#bar [data-go=scope]").tap();
+    await p.locator("#sc-hand").tap();
+    await p.locator("#sc-flat").tap();
+    await p.locator("#sc-place-yes").tap();
+    await p.locator("#sc-next").tap();
+    await p.locator("#sc-messier").tap();
+    await p.locator("#ms-place").tap();
+    if (exact) {
+      await p.locator("#pl-exact").tap();
+      assert.equal(await p.locator("dialog[open]").count(), 0, "a screen was left standing over the coordinates");
+      await p.locator("#lat-in").tap();
+      await p.locator("#lat-in").fill("39.74");
+      assert.equal(await p.locator("#lat-in").inputValue(), "39.74");
+      assert.equal(await focused(p), "lat-in", "the coordinates cannot be typed in");
+    } else {
+      await p.locator("#pl-in").fill("Denver");
+      await p.locator("#pl-list button").first().tap();
+      await p.waitForFunction(() => document.getElementById("messier").open);
+      assert.equal(await p.locator("#ms-place").count(), 0, "the place was chosen, and it still asks");
+    }
+    await done(p);
+  }
   say("opened from Set up my telescope and back, in the same light");
   await browser.close();
 }

@@ -235,6 +235,19 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "w
     assert.equal(await p.locator("#scope").evaluate((d) => d.classList.contains("red")), false, "the two screens disagree about the light");
     await done(p);
   }
+  {
+    // With no dark tonight the last page still leads to the list, and back.
+    const p = await visit(browser, { iso: JUNE, station: NORTH });
+    await p.locator("#bar [data-go=scope]").tap();
+    await p.locator("#sc-hand").tap();
+    await p.locator("#sc-flat").tap();
+    await p.locator("#sc-next").tap();
+    await p.locator("#sc-messier").tap({ timeout: 4000 });
+    assert.match(await p.locator("#messier .fi-body").innerText(), /does not get dark here tonight/);
+    await p.locator("#ms-close").tap();
+    await p.waitForFunction(() => document.activeElement?.id === "sc-messier");
+    await done(p);
+  }
   // From a guess, through both screens, to a place: nothing may be left on top of
   // the fields, and a chosen town comes back to the list.
   for (const exact of [true, false]) {

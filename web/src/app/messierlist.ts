@@ -137,8 +137,10 @@ export function mountMessier(doc: Document, host: MessierHost): MessierList {
   function listNodes(now: number): readonly Node[] {
     const s = host.station(), sky = skyTime(now, s);
     const out: Node[] = [];
-    if (view !== "all") out.push(board(doc, found, foundWords(found.size)));
-    if (found.size > 0 && view === "up") out.push(button("ms-found-list", "fi-quiet sc-wide", found.size === 1 ? "See the one you found" : `See the ${found.size} you found`, () => choose("found")));
+    const lights = el("div", "ms-lights");
+    lights.append(board(doc, found, foundWords(found.size)));
+    if (view !== "all") out.push(lights);
+    if (found.size > 0 && view === "up") lights.append(button("ms-found-list", "fi-quiet sc-wide", found.size === 1 ? "See the one you found" : `See the ${found.size} you found`, () => choose("found")));
     if (found.size === 0 && view === "up") out.push(el("p", "sc-lead", "Star clusters, glowing clouds and galaxies. Each time you find one, its light here comes on."));
     const tabs = el("div", "ms-tabs");
     tabs.append(tab("ms-up", "Up tonight", view === "up", () => choose("up")), tab("ms-all", "All 110", view === "all", () => choose("all")));

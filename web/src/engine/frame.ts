@@ -23,6 +23,7 @@ import {
   SearchRiseSet,
   SiderealTime,
 } from "astronomy-engine";
+import { nextEvent } from "./upcoming";
 
 /** Mean length of a lunation in days (used for display-grade moon age). */
 export const SYNODIC_MONTH_DAYS = 29.530588853;
@@ -128,8 +129,10 @@ export function frame(
   const phaseAngleDeg = MoonPhase(date);
   const moonIllum = Illumination(Body.Moon, date);
 
-  const nextRise = toUnixOrNull(SearchRiseSet(Body.Sun, observer, +1, date, 2));
-  const nextSet = toUnixOrNull(SearchRiseSet(Body.Sun, observer, -1, date, 2));
+  const next = (direction: 1 | -1): number | null =>
+    nextEvent(`Sun|${direction}|${latitudeDeg}|${longitudeDeg}`, unixMillis, (from) => toUnixOrNull(SearchRiseSet(Body.Sun, observer, direction, new Date(from), 2)));
+  const nextRise = next(+1);
+  const nextSet = next(-1);
   // Sunset due before sunrise means the sun is up now, so the daylight period
   // we are inside began at the most recent sunrise — search backwards for it.
   const daylightNow = nextRise !== null && nextSet !== null && nextSet < nextRise;

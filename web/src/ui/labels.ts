@@ -145,7 +145,8 @@ export function moonSpot(R: number, dpr: number, moonHours: number, midnight: bo
  * contour line: the nearest clear place, on the path itself where it can be
  * and a little off it where the cross's beam or a six is in the way. Null when
  * there is no clear place. */
-export function moonName(R: number, dpr: number, moonHours: number, midnight: boolean, orbit: number = FACE.moonOrbit): Word | null {
+export const moonName = lastOnly(placeMoonName);
+function placeMoonName(R: number, dpr: number, moonHours: number, midnight: boolean, orbit: number = FACE.moonOrbit): Word | null {
   if (!namesFit(R, dpr)) return null;
   const font = labelFontPx(R, dpr);
   const moon = moonSpot(R, dpr, moonHours, midnight, orbit);
@@ -172,6 +173,18 @@ export function moonName(R: number, dpr: number, moonHours: number, midnight: bo
   return best;
 }
 
+/** Several painters ask where a name goes in one frame: work it out once. */
+function lastOnly<A extends readonly unknown[], T>(work: (...a: A) => T): (...a: A) => T {
+  let asked: A | null = null, answer: T;
+  return (...a) => {
+    if (asked === null || asked.length !== a.length || a.some((v, i) => v !== asked![i])) {
+      answer = work(...a);
+      asked = a;
+    }
+    return answer;
+  };
+}
+
 /** Clear space between a word and a disc; negative when they meet. */
 export const discGap = (b: Box, x: number, y: number, r: number): number =>
   Math.hypot(Math.max(0, Math.abs(x - b.x) - b.halfW), Math.max(0, Math.abs(y - b.y) - b.halfH)) - r;
@@ -191,7 +204,8 @@ export function sunSpot(R: number, sunHours: number, midnight: boolean): { x: nu
  * ticks (DEC-075), so for those hours it is null and the Sun goes unnamed: gold,
  * and with the pointer beside it.
  */
-export function sunName(R: number, dpr: number, sunHours: number, moonHours: number, midnight: boolean, orbit: number = FACE.moonOrbit): Word | null {
+export const sunName = lastOnly(placeSunName);
+function placeSunName(R: number, dpr: number, sunHours: number, moonHours: number, midnight: boolean, orbit: number = FACE.moonOrbit): Word | null {
   if (!namesFit(R, dpr)) return null;
   const font = labelFontPx(R, dpr);
   const a = screenAngle(sunHours, midnight);

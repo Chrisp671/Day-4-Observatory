@@ -17,6 +17,9 @@ import { offsetMillisIn } from "../engine/civil";
  * CST and PDT, then British, which knows BST and CET: a reader in Chicago
  * should see CST and not GMT-6.
  */
+/** Making one is slow, and the label is wanted every second. */
+const zoneLabels = new Map<string, Intl.DateTimeFormat>();
+
 export function deviceZoneLabel(
   unixMillis: number,
   locale?: string,
@@ -26,11 +29,18 @@ export function deviceZoneLabel(
     const us = deviceZoneLabel(unixMillis, "en-US", timeZone);
     return /^GMT[+-]/.test(us) ? deviceZoneLabel(unixMillis, "en-GB", timeZone) : us;
   }
-  const parts = new Intl.DateTimeFormat(locale, {
-    hour: "2-digit",
-    timeZoneName: "short",
-    ...(timeZone === undefined ? {} : { timeZone }),
-  }).formatToParts(new Date(unixMillis));
+  const key = `${locale}|${timeZone}`;
+  let labels = timeZone === undefined ? undefined : zoneLabels.get(key);
+  if (labels === undefined) {
+    labels = new Intl.DateTimeFormat(locale, {
+      hour: "2-digit",
+      timeZoneName: "short",
+      ...(timeZone === undefined ? {} : { timeZone }),
+    });
+    // The device's own zone may change under an open page, so it is not kept.
+    if (timeZone !== undefined) zoneLabels.set(key, labels);
+  }
+  const parts = labels.formatToParts(new Date(unixMillis));
   return parts.find((p) => p.type === "timeZoneName")?.value ?? "";
 }
 

@@ -676,7 +676,7 @@ function paint(s: Scene): void {
     firmamentKey = key;
   }
   // No dial to paint while another view is showing and the stage has never been sized.
-  if (ctx === null || W === 0) return;
+  if (ctx === null || W === 0 || mode === "constellations") return;
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, W, W);
@@ -702,7 +702,7 @@ function paint(s: Scene): void {
 /** The constellation chart, when one is chosen and loaded. */
 function paintChart(): void {
   const { chart: cctx, chartW, dpr } = stage;
-  if (cctx === null || chartW === 0) return;
+  if (cctx === null || chartW === 0 || mode !== "constellations") return;
   cctx.setTransform(1, 0, 0, 1, 0, 0);
   cctx.clearRect(0, 0, chartW, chartW);
   if (chartData !== null && chartDataFor === chart) drawChart(cctx, chartW, dpr, chartData);

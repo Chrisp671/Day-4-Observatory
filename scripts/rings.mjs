@@ -83,8 +83,11 @@ const geometry = (page) => page.locator("#sky").evaluate((c, FACE) => {
   return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, R: ((r.width / 2) * FACE.dialOuter) / FACE.reteOuter, width: r.width };
 }, FACE);
 /** The day's rise and set the ring is drawn from, read from the Planets view's
- *  rows (painted every tick, open or not); null when the planet has no ring today. */
+ *  rows, which are written only while that view is open (DEC-087); null when the
+ *  planet has no ring today. */
 const ringTimes = (page, name) => page.evaluate((name) => {
+  const back = document.querySelector("#modes [aria-selected=true]");
+  document.getElementById("tab-planets").click();
   const d = document.getElementById(`planet-detail-${name.toLowerCase()}`);
   const parse = (text) => {
     const m = /(\d{1,2}):(\d{2}) ([ap]m)/.exec(text);
@@ -94,6 +97,7 @@ const ringTimes = (page, name) => page.evaluate((name) => {
   };
   const rise = parse(d.querySelector(".ptimes button[data-jump=rise] b").textContent);
   const set = parse(d.querySelector(".ptimes button[data-jump=set] b").textContent);
+  back.click();
   return rise === null || set === null ? null : { rise, set };
 }, name);
 /** A point on the dial, in CSS px, at `hours` on the circle of radius `fraction`·R. */

@@ -714,8 +714,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
         // The band is the same colour as the swatch and the ring: one token, never two.
         slot.photo.band.style.background = p.color;
         slot.photo.figure.style.borderColor = p.color;
-        // Fetch the picture only once the open row is actually on screen: the
-        // Planets view is painted every tick even while hidden, and Day 4's
+        // Fetch the picture only once the open row is actually on screen: Day 4's
         // ring taps must never ask for a photo.
         const shown = els.viewPlanets !== undefined && !els.viewPlanets.hidden;
         if (p.lit && shown && !slot.photo.img.hasAttribute("src")) {
@@ -982,7 +981,8 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     setText("tonightNote", scene.tonight.note);
     paintProgramme(scene.tonight.programme, scene.tonight.footnote, scene.rete);
 
-    paintPlanets(scene.planets, scene.rete);
+    // A hidden list is not written; opening its view paints at once.
+    if (els.viewPlanets?.hidden !== true) paintPlanets(scene.planets, scene.rete);
     setText("planetsNote", scene.tonight.note);
 
     // The chosen constellation, and the two lists to choose from.
@@ -999,7 +999,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     }
     setText("chartNote", c?.note ?? "");
     setText("skyNote", scene.tonight.note);
-    paintSky(scene.tonight.programme);
+    if (els.viewConstellations?.hidden !== true) paintSky(scene.tonight.programme);
 
     // The focused views stand on the same station and clock as Day 4.
     setText("focusStation", r.station);

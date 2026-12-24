@@ -1,6 +1,6 @@
 // The picture a shared link shows: the app's own front door, 1200 by 630, with
 // its one sentence. node scripts/make-share.cjs <served app> web/public/share.jpg
-const {chromium}=require('./review/node_modules/playwright');
+const {chromium}=require('node:module').createRequire(__dirname+'/review/package.json')('playwright');
 (async()=>{const b=await chromium.launch();const c=await b.newContext({viewport:{width:1200,height:630},reducedMotion:'reduce',timezoneId:'America/Chicago'});const p=await c.newPage();
 await p.addInitScript(f=>{CanvasRenderingContext2D.prototype.fillText=()=>{};const by=f-Date.now(),R=Date;globalThis.Date=class extends R{constructor(...a){if(a.length===0)super(R.now()+by);else super(...a)}static now(){return R.now()+by}};localStorage.setItem('day4-observatory.station',JSON.stringify({lat:32.65,lon:-97.38,tz:'America/Chicago',city:'Fort Worth, Texas, US'}))},Date.parse('2026-12-23T01:30:00Z'));
 await p.goto(process.argv[2],{waitUntil:'networkidle'});

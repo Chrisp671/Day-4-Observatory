@@ -149,6 +149,32 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "w
     assert.equal(await p.locator("#messier").evaluate((d) => d.open), false);
     await done(p);
   }
+  {
+    // A device that will not save: nothing is lost while the page is open, and it says so.
+    const p = await visit(browser), note = p.locator("#messier .sc-note", { hasText: "could not save" });
+    const refuse = (on) => p.evaluate((no) => {
+      const real = globalThis.realSet ??= Storage.prototype.setItem;
+      Storage.prototype.setItem = no ? () => { throw new DOMException("full", "QuotaExceededError"); } : real;
+    }, on);
+    await refuse(true);
+    await open(p);
+    await p.locator("#ms-37").tap();
+    await p.locator("#ms-found").tap();
+    assert.equal(await note.count(), 1);
+    await p.locator("#ms-close").tap();
+    await p.locator("#pg-messier").tap();
+    assert.equal(await p.locator("#messier .ms-board .on").count(), 1, "an unsaved find was lost before the page was closed");
+    assert.equal(await note.count(), 1, "it no longer says that it is not saved");
+    // Once there is room it is saved, and the warning goes.
+    await refuse(false);
+    await p.locator("#ms-close").tap();
+    await p.locator("#pg-messier").tap();
+    assert.equal(await note.count(), 0);
+    await p.reload({ waitUntil: "networkidle" });
+    await open(p);
+    assert.equal(await p.locator("#messier .ms-board .on").count(), 1, "it was never saved");
+    await done(p);
+  }
   say("found, kept, taken off again; Find it opens on it and comes back; Escape goes one step at a time");
 
   {
@@ -288,6 +314,22 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "w
     await p.locator("#lat-in").tap();
     await p.locator("#lat-in").fill("39.74");
     assert.equal(await focused(p), "lat-in", "the coordinates cannot be typed in");
+    await done(p);
+  }
+  {
+    // The same way round to a town: the sky underneath is that town's at once.
+    const p = await visit(browser, { station: null });
+    await open(p);
+    await p.locator("#messier .ms-row").first().tap();
+    const where = () => p.locator("#messier .sc-card .fi-where").innerText(), before = await where();
+    await p.locator("#ms-show").tap();
+    await p.locator("#findit button", { hasText: "Set my location" }).tap();
+    await p.locator("#pl-in").fill("Honolulu");
+    await p.locator("#pl-list button").first().tap();
+    await p.waitForFunction(() => !document.getElementById("place").open);
+    await p.waitForTimeout(300);
+    assert.notEqual(await p.locator("#messier .sc-card").innerText().catch(() => ""), "", "the list did not wait");
+    assert.equal(await p.locator("#messier .sc-card .fi-where", { hasText: before }).count(), 0, "it still shows the sky of the guess");
     await done(p);
   }
   say("from the list through Find it to exact coordinates, with nothing left on top");

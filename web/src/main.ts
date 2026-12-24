@@ -509,7 +509,8 @@ const host: FindItHost = {
   // "" with a guess: no place is known, and the walk says so in its own words.
   placeName: () => (guessed && !placed(station) ? "" : shownName()),
   guessed: () => guessed,
-  chooseLocation: () => place.open(),
+  // Find it may have been opened from the Messier list, which waits underneath.
+  chooseLocation: () => place.open(() => messier.refresh()),
 };
 const place = mountPlace(document, {
   placeName: host.placeName,

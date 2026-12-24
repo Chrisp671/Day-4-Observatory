@@ -30,6 +30,8 @@ export interface MessierHost {
 export interface MessierList {
   /** `red` follows the screen it was opened from. */
   open(options?: { readonly red?: boolean; readonly onClose?: (red: boolean) => void }): void;
+  /** The place changed under it: say what is true there now. */
+  refresh(): void;
 }
 
 const GROUPS: readonly (readonly [1 | 2 | 3, string])[] = [
@@ -84,6 +86,8 @@ export function mountMessier(doc: Document, host: MessierHost): MessierList {
   /** Where the list was left, to come back to. */
   let left = { y: 0, id: "" };
   let found: Found = new Map();
+  /** The device refused to write it: this page is the only copy, until one is kept. */
+  let unsaved = false;
   /** Just marked, for its one moment. */
   let fresh = 0;
   /** Taken off by a cold thumb: the evening it was found is not lost. */
@@ -94,6 +98,10 @@ export function mountMessier(doc: Document, host: MessierHost): MessierList {
   const locks = win.navigator.wakeLock;
   const lamp = locks?.request ? awake(() => locks.request("screen"), () => {}, () => doc.hidden) : null;
 
+  function keep(next: Found): void {
+    found = next;
+    unsaved = !keepFound(next);
+  }
   function setRed(on: boolean): void {
     red = on;
     dialog.classList.toggle("red", on);
@@ -255,13 +263,10 @@ export function mountMessier(doc: Document, host: MessierHost): MessierList {
   function mark(): void {
     if (one === null) return;
     if (found.has(one.n)) return leave();
-    const more = new Map(found).set(one.n, nightOf(Date.now()));
-    const kept = keepFound(more);
-    found = more;
+    keep(new Map(found).set(one.n, nightOf(Date.now())));
     fresh = one.n;
     render(true);
     body.scrollTop = 0;
-    if (!kept) body.prepend(el("p", "sc-note", "This device could not save it, so it will be forgotten when you close the page."));
   }
 
   function oneNodes(m: Messier, now: number): readonly Node[] {
@@ -310,17 +315,14 @@ export function mountMessier(doc: Document, host: MessierHost): MessierList {
       out.push(button("ms-undo", "fi-quiet sc-wide", "Take it off my found list", () => {
         const fewer = new Map(found);
         fewer.delete(m.n);
-        keepFound(fewer);
-        found = fewer;
+        keep(fewer);
         taken.set(m.n, got);
         fresh = 0;
         remake("ms-undo");
       }));
     } else if (taken.has(m.n)) {
       out.push(button("ms-undo", "fi-quiet sc-wide", "Taken off. Put it back", () => {
-        const more = new Map(found).set(m.n, taken.get(m.n)!);
-        keepFound(more);
-        found = more;
+        keep(new Map(found).set(m.n, taken.get(m.n)!));
         taken.delete(m.n);
         remake("ms-undo");
       }));
@@ -346,6 +348,7 @@ export function mountMessier(doc: Document, host: MessierHost): MessierList {
     title.textContent = one === null ? "The Messier list" : one.name;
     count.textContent = foundWords(found.size);
     body.replaceChildren(...(one === null ? listNodes(now) : oneNodes(one, now)));
+    if (unsaved) body.prepend(el("p", "sc-note", "This device could not save your list. What you changed will be forgotten when you close the page."));
     foot.hidden = one === null;
     main.textContent = one !== null && found.has(one.n) ? "Done" : "I found it";
     if (force) return;
@@ -379,7 +382,8 @@ export function mountMessier(doc: Document, host: MessierHost): MessierList {
   return {
     open(options = {}) {
       if (dialog.open) return;
-      found = loadFound();
+      if (unsaved) keep(found); // Perhaps there is room by now.
+      else found = loadFound();
       one = null;
       view = "up";
       faint = false;
@@ -396,5 +400,6 @@ export function mountMessier(doc: Document, host: MessierHost): MessierList {
       body.scrollTop = 0;
       title.focus({ preventScroll: true });
     },
+    refresh: () => { if (dialog.open) render(); },
   };
 }

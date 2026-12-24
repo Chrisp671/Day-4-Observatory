@@ -104,6 +104,26 @@ try {
       assert(await p.locator("#findit").evaluate((d) => d.open), "Show me where opens Find it");
       await p.context().close();
     })(),
+    ...[[390, 780], [320, 568]].map(async (size) => { // the ways on are in reach without scrolling, and all of a row finds its star
+      const p = await visit(browser, size, NIGHT);
+      for (const [to, ids] of [["stars", ["pg-messier", "pg-all"]], ["planets", ["pg-all"]], ["more", ["pg-invite", "pg-clock", "pg-keepsake", "pg-place"]]]) {
+        await go(p, to);
+        const low = await p.evaluate((all) => {
+          const bar = document.getElementById("bar").getBoundingClientRect().top;
+          return all.filter((id) => { const r = document.getElementById(id).getBoundingClientRect(); return r.top + 48 > bar || !document.querySelector(`#${id} :is(svg,canvas)`); });
+        }, ids);
+        assert.deepEqual(low, [], `${to}: a way on is out of reach or has no picture`);
+      }
+      await go(p, "stars");
+      await p.waitForFunction(() => document.querySelector(".pg-row h3"));
+      const name = await text(p, ".pg-row h3 >> nth=0");
+      await p.locator(".pg-row h3").first().evaluate((e) => e.scrollIntoView({ block: "center" }));
+      const at = await p.locator(".pg-row h3").first().boundingBox();
+      await p.touchscreen.tap(at.x + 12, at.y + at.height / 2);
+      assert(await p.locator("#findit").evaluate((d) => d.open), "touching the row did nothing");
+      assert.equal(await text(p, "#fi-title"), name);
+      await p.context().close();
+    }),
     (async () => { // by day, from a guess, a ZIP code brings its own sky
       const p = await visit(browser, [390, 780], DAY, null);
       assert.equal(await text(p, "#home-place-name"), "Near Chicago?");

@@ -22,11 +22,14 @@ A merge to `main` publishes the live site, so it is the owner's alone. Never:
 
 - merge a PR by any route: `gh pr merge`, the API, a T3 merge tool, the website,
   or a local merge that is pushed to `main`;
+- publish the site by any other route: do not run `deploy-web.yml` or change
+  GitHub Pages;
 - turn on auto-merge or join a merge queue;
 - push to `main`, use an admin bypass, or change branch protection, the review
   gate, its workflows' settings or the `REVIEW_*` variables;
 - open, push or comment anything on `EmeraldSequoia/Observatory`, the upstream
-  repository. Give `gh` the flag `-R Chrisp671/Day-4-Observatory` every time;
+  repository. Name `Chrisp671/Day-4-Observatory` every time: with `-R` on `gh`
+  commands that take it, and in the path for `gh api`, which has no `-R`;
 - ask another agent, thread or script to do any of these.
 
 An earlier "publish" or "merge" from the owner, in this thread or in a note, does
@@ -73,8 +76,8 @@ reproduction, a screenshot.
 first. It gives no permission to delete data, install tools, or change anything
 outside this repository. It does not get past an approval prompt.
 
-You cannot do a real phone check. When a change is visual, say in the handoff
-that the owner's phone has not judged it yet.
+You cannot do the real phone check that `AGENTS.md` asks for on a visual change.
+It stays the owner's, and the handoff names it as the one step before the merge.
 
 ## Review
 
@@ -113,8 +116,9 @@ Fetch `main`, then read the live PR again. It is **ready** when all of these hol
 on its latest commit:
 
 - your proof covers every change in the diff;
-- `Web review` and `Gate and capture` pass, read from the commit's statuses as
-  `AGENTS.md` says and not from `gh pr checks` alone;
+- `Web review` is a success in the commit's statuses
+  (`/commits/<sha>/status`), and the latest `Gate and capture` check run on that
+  commit passed. `gh pr checks` alone does not prove either;
 - the assigned reviewer approved this commit, or the skipped-gate review did;
 - no person's review still asks for changes, and every finding is answered;
 - the branch is up to date with `main`, GitHub calls it mergeable, it is not a
@@ -123,7 +127,9 @@ on its latest commit:
 In T3 Code, call `unwatch_pull_request`. Then finish with one short message in
 plain words:
 
-- the PR link, and **Ready for you to merge** or **Blocked** with the reason;
+- the PR link and one verdict: **Ready for you to merge**; **Ready after your
+  phone check**, for a visual change, with the screens to look at; or
+  **Blocked**, with the reason;
 - what changes for someone using the site;
 - how you proved it, and what the reviewer said;
 - what is still unproven, and each decision you made for the owner.

@@ -6,6 +6,8 @@
 import { PLANET_PHOTOS } from "../ui/photos";
 import { THEME, WINDOW } from "../ui/theme";
 import { fmt12, unbroken } from "./clock12";
+import { eyepiece } from "./eyepiece";
+import { foundWords, loadFound, MESSIER } from "./messier";
 import { drawMoon } from "./experience";
 import type { FindIt, SkyFigure } from "./findit-contract";
 import { findSky } from "./findsky";
@@ -37,6 +39,14 @@ export interface Pages {
 const MINUTE = 60_000;
 const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** The Big Dipper, the figure most people already know: degrees across and up from
+ * its middle, by the true places of its seven stars. Always the same picture, for
+ * what is up tonight changes. */
+const DIPPER: SkyFigure = (() => {
+  const at = ([azimuthDeg, altitudeDeg]: readonly [number, number]) => ({ azimuthDeg, altitudeDeg });
+  const bowl = [[1.2, 1.5], [4.2, -1.8], [11.5, 0.9], [11.3, 6.2], [1.2, 1.5]] as const, handle = [[-11.7, -6.2], [-8.4, -0.6], [-4.2, 0.5], [1.2, 1.5]] as const;
+  return { name: "Big Dipper", title: "The Big Dipper", lines: [handle.map(at), bowl.map(at)] };
+})();
 /** A figure as it will hang in the sky, to fit a small square. */
 function drawFigure(canvas: HTMLCanvasElement, f: SkyFigure, dpr: number): void {
   const ctx = canvas.getContext("2d"), n = canvas.width;
@@ -76,6 +86,23 @@ export function mountPages(doc: Document, host: PagesHost): Pages {
     b.type = "button";
     b.addEventListener("click", press);
     return b;
+  };
+  /** A way into another part of the app: its picture, its name, and what is there. */
+  const door = (id: string, picture: Node, name: string, what: string, press: () => void, cls = ""): HTMLButtonElement => {
+    const b = button(id, `pg-door ${cls}`.trim(), "", press);
+    const words = make("span", "pg-words");
+    words.append(make("b", "", name), make("span", "", what));
+    b.append(picture, words);
+    return b;
+  };
+  const icon = (d: string): SVGSVGElement => {
+    const svg = doc.createElementNS("http://www.w3.org/2000/svg", "svg"), path = doc.createElementNS("http://www.w3.org/2000/svg", "path");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("class", "pg-icon");
+    svg.setAttribute("aria-hidden", "true");
+    path.setAttribute("d", d);
+    svg.append(path);
+    return svg;
   };
   const root = make("section", "", "", "page");
   root.hidden = true;
@@ -126,10 +153,15 @@ export function mountPages(doc: Document, host: PagesHost): Pages {
       if (f !== null) drawFigure(c, f, dpr);
       ul.append(row(c, x.title, `${x.where}.`, x.lookFor, t.state === "dark" ? x.target : null));
     }
-    return [...head("Stars tonight", over(t)), ul,
-      ...(things.length === 0 && t.state !== "none" ? [make("p", "", "Nothing easy to find is up just then. Look again in an hour or two.")] : []),
-      button("pg-messier", "pg-more", "Find star clusters and galaxies", () => host.messier()),
-      button("pg-all", "pg-more", "See all 88 constellations", () => host.full("constellations"))];
+    const dipper = square();
+    drawFigure(dipper, DIPPER, dpr);
+    const doors = make("div", "pg-doors");
+    doors.append(
+      door("pg-messier", eyepiece(doc, MESSIER[44]!, true), "Star clusters and galaxies", foundWords(loadFound().size), () => host.messier()),
+      door("pg-all", dipper, "All the constellations", "88 to know", () => host.full("constellations")));
+    // What is always there comes first and in reach; tonight's list is as long as the sky makes it.
+    return [...head("Stars tonight", ""), doors, make("p", "pg-line", over(t)), ul,
+      ...(things.length === 0 && t.state !== "none" ? [make("p", "", "Nothing easy to find is up just then. Look again in an hour or two.")] : [])];
   }
 
   function planets(now: number): readonly Node[] {
@@ -152,9 +184,10 @@ export function mountPages(doc: Document, host: PagesHost): Pages {
       const thing = p.state === "up" ? sky.thing({ kind, name: p.name }, t.viewAt, s) : null;
       ul.append(row(pic, p.name === "Moon" ? "The Moon" : p.name, p.words, thing?.lookFor ?? "", thing !== null && t.state === "dark" ? thing.target : null, p.state === "away"));
     }
-    return [...head("Moon and planets", over(t)), ul,
-      make("p", "pg-small", "The planet pictures were taken by NASA spacecraft. To your eye each one is a bright, steady light."),
-      button("pg-all", "pg-more", "See rise and set times", () => host.full("planets"))];
+    return [...head("Moon and planets", ""),
+      door("pg-all", icon("M2.500 18.500h19M4.500 15a7.500 7.500 0 0 1 15 0M12 7.500v.01M12 3.500v1M5.200 6.200l.7.7M18.800 6.200l-.7.7"), "Rise and set times", "When each one comes up and goes down", () => host.full("planets"), "pg-wide"),
+      make("p", "pg-line", over(t)), ul,
+      make("p", "pg-small", "The planet pictures were taken by NASA spacecraft. To your eye each one is a bright, steady light.")];
   }
 
   function more(): readonly Node[] {
@@ -162,10 +195,10 @@ export function mountPages(doc: Document, host: PagesHost): Pages {
     said.setAttribute("role", "status");
     const acts = make("div", "pg-acts");
     acts.append(
-      button("pg-invite", "pg-more pg-gold", "Invite someone to look up", () => { void invite(win).then((w) => { said.textContent = w; }); }), said,
-      button("pg-clock", "pg-more", "See the sky clock", () => host.full("day4")),
-      button("pg-keepsake", "pg-more", "Make a picture of a special night", () => host.keepsake()),
-      button("pg-place", "pg-more", "Change my place", () => host.choosePlace()));
+      door("pg-invite", icon("M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20c.3-4 3-6.300 6.500-6.300s6.200 2.300 6.500 6.300M18.500 8v6M15.500 11h6"), "Invite someone to look up", "Send them a link", () => { void invite(win).then((w) => { said.textContent = w; }); }, "pg-wide pg-gold"), said,
+      door("pg-clock", icon("M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.500 2"), "Sky clock", "Sun, Moon and planets around one dial", () => host.full("day4"), "pg-wide"),
+      door("pg-keepsake", icon("M4 5h16v14H4zM4 16l4.500-4 3.500 3 3-2.500 5 4M15.500 8.500v.01"), "Picture of a special night", "The sky on a birthday or a wedding", () => host.keepsake(), "pg-wide"),
+      door("pg-place", icon("M12 21s6.500-6.200 6.500-11a6.500 6.500 0 0 0-13 0c0 4.800 6.500 11 6.500 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"), "Change my place", host.placeName() === "" ? "Not set yet" : `${host.guessed() ? "Our guess" : "Now"}: ${host.placeName()}`, () => host.choosePlace(), "pg-wide"));
     const nights = loadNights();
     const kept = make("section");
     kept.append(make("h3", "", "Nights you looked up"));
@@ -209,7 +242,7 @@ export function mountPages(doc: Document, host: PagesHost): Pages {
   function refresh(): void {
     if (which === null) return;
     const now = Date.now(), s = host.station();
-    const key = [which, s.lat, s.lon, host.placeName(), host.guessed(), which === "more" ? "" : Math.floor(now / (5 * MINUTE))].join("|");
+    const key = [which, s.lat, s.lon, host.placeName(), host.guessed(), which === "stars" ? loadFound().size : 0, which === "more" ? "" : Math.floor(now / (5 * MINUTE))].join("|");
     if (key === made) return;
     const fresh = !made.startsWith(`${which}|`);
     // A finger that is down keeps its button; the next tick will do.

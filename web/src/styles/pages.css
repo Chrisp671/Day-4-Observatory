@@ -23,12 +23,23 @@ html[data-page] :is(body>header,body>main,body>footer,#firmament){display:none!i
 #page button{font:700 20px/1.1 var(--serif);cursor:pointer;color:#F3ECDA;background:#12233C;border:1.5px solid #8FA9C6;border-radius:30px;min-height:50px;padding:6px 20px;
   touch-action:manipulation}
 #page .pg-show{margin-top:12px;white-space:nowrap}
-#page .pg-more{display:block;width:100%;min-height:58px;font-size:21px;margin-top:22px}
-#page .pg-gold{background:#F0B310;border-color:#F0B310;color:#0A1526}
-#page button:active{transform:scale(.98)}
+/* A door is a place to go and has a picture; a pill does something here. */
+.pg-doors{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+#page .pg-door{--f-text:#F3ECDA;--f-line:#4C7197;display:grid;justify-items:center;align-content:start;gap:10px;width:100%;padding:16px 10px 14px;border-radius:22px;
+text-align:center;background:linear-gradient(#18345C,#12233C);border:1px solid #4C7197;box-shadow:inset 0 1px rgba(155,185,214,.3),0 6px 16px rgba(0,0,0,.35)}
+.pg-door :is(.pg-pic,.ms-eye){width:84px;height:84px}
+.pg-words{display:grid;gap:3px} .pg-words b{font-size:21px;line-height:1.08;text-wrap:balance} .pg-words span{font-size:18px;font-weight:600;line-height:1.15;color:#F7DE93}
+#page .pg-wide{grid-template-columns:44px minmax(0,1fr);justify-items:start;align-items:center;align-content:center;gap:14px;text-align:left;min-height:76px;padding:12px 40px 12px 16px;margin-top:12px;position:relative}
+.pg-wide::after{content:"";position:absolute;right:20px;top:50%;width:11px;height:11px;margin-top:-7px;border:solid currentColor;border-width:2.500px 2.500px 0 0;transform:rotate(45deg)}
+.pg-icon{width:36px;height:36px;margin:auto;fill:none;stroke:#F7DE93;stroke-width:1.600;stroke-linecap:round;stroke-linejoin:round}
+#page .pg-gold{background:#F0B310;border-color:#F0B310;color:#0A1526} .pg-gold .pg-words span{color:#0A1526} .pg-gold .pg-icon{stroke:#0A1526}
+.pg-doors+.pg-line,.pg-wide+.pg-line{margin-top:26px!important}
+/* All of a row finds its star, not only the pill in it. */
+.pg-row{position:relative} .pg-row .pg-show::after{content:"";position:absolute;inset:0}
+#page button:active{transform:scale(.98)} #page .pg-row .pg-show:active{transform:none;background:#173A63}
 #page :is(button,a):focus-visible{outline:3px solid #F7DE93;outline-offset:3px}
 .pg-small{font-size:18px;color:#C3D0DE;margin-top:18px!important}
-.pg-acts{margin-top:18px} #page .pg-acts .pg-more{margin-top:12px}
+.pg-acts{margin-top:18px}
 .pg-said{color:#F7DE93;text-align:center;margin-top:8px!important;overflow-wrap:anywhere} .pg-said:empty{display:none}
 .pg-in section{margin-top:34px}
 .pg-in section h3{font-size:27px;font-weight:700;margin-bottom:6px}

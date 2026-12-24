@@ -16,6 +16,7 @@
 // Uses the review pipeline's pinned Playwright (npm ci --prefix scripts/review).
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { onClock } from "./instrument.mjs";
 
 const playwright = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
 
@@ -55,7 +56,7 @@ for (const engine of ENGINES) {
         localStorage.clear();
         localStorage.setItem("day4-observatory.station", JSON.stringify({ lat: 40, lon: -74 }));
       });
-      await page.goto(target.href, { waitUntil: "networkidle" });
+      await page.goto(target.href, { waitUntil: "networkidle" }); await onClock(page);
       await page.locator("#rise").waitFor({ state: "visible" });
       // The city list is in once the station is named by a city.
       await page.waitForFunction(() => !/^\d+\.\d°/.test(document.getElementById("station").textContent.trim()));

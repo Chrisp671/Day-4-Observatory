@@ -19,6 +19,7 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
+import { onClock } from "./instrument.mjs";
 
 const { chromium } = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
 
@@ -135,7 +136,7 @@ try {
       localStorage.clear();
       localStorage.setItem("day4-observatory.station", JSON.stringify({ lat: 40, lon: -74 }));
     });
-    await page.goto(target.href, { waitUntil: "networkidle" });
+    await page.goto(target.href, { waitUntil: "networkidle" }); await onClock(page);
     await page.locator("#tonight-list .lrow").first().waitFor({ state: "visible" });
     await settle(page);
     const say = (line) => console.log(`timecontrols: ${vp.name} ${line}`);

@@ -1,6 +1,7 @@
 // DEC-066: check the actual local-to-screen transform at the terminator.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { onClock } from "./instrument.mjs";
 const { chromium, webkit } = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
 const url = new URL(process.argv[2] ?? "http://127.0.0.1:4173/");
 assert(url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname));
@@ -22,7 +23,7 @@ for (const engine of [chromium, webkit]) {
           return ellipse.apply(this, args);
         };
       });
-      await page.goto(url.href, { waitUntil: "networkidle" });
+      await page.goto(url.href, { waitUntil: "networkidle" }); await onClock(page);
       await page.locator("#observing-toggle").click();
       for (const top of ["noon", "midnight"]) {
         if (top === "midnight") {

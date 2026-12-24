@@ -2,6 +2,7 @@
 // usage: node scripts/zipsearch.mjs [http://127.0.0.1:4173/]
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { onClock } from "./instrument.mjs";
 
 const { chromium, webkit } = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
 const url = new URL(process.argv[2] ?? "http://127.0.0.1:4173/");
@@ -19,7 +20,7 @@ for (const engine of [chromium, webkit]) await Promise.all([[320, 568], [390, 84
       return page;
     };
     const ready = async (page) => {
-      await page.goto(url.href, { waitUntil: "networkidle" });
+      await page.goto(url.href, { waitUntil: "networkidle" }); await onClock(page);
       await page.locator("#station").tap();
       await page.locator("#city-in").tap();
     };

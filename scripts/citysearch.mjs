@@ -21,6 +21,7 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
+import { onClock } from "./instrument.mjs";
 
 const { chromium } = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
 
@@ -63,7 +64,7 @@ async function open(browser, vp, prepare = async () => {}) {
     }
   });
   await prepare(page);
-  await page.goto(target.href, { waitUntil: "networkidle" });
+  await page.goto(target.href, { waitUntil: "networkidle" }); await onClock(page);
   await page.locator("#rise").waitFor({ state: "visible" });
   await settle(page);
   return { context, page, errors };
@@ -157,7 +158,7 @@ try {
     await shot(page, `${vp.name}-tokyo.png`);
     say(`picked: Tokyo, "${await text(page, "#when")}", zone ${await text(page, "#zone")}`);
 
-    await page.reload({ waitUntil: "networkidle" });
+    await page.reload({ waitUntil: "networkidle" }); await onClock(page);
     await page.locator("#rise").waitFor({ state: "visible" });
     await settle(page);
     assert.equal(await text(page, "#station"), "Tokyo");

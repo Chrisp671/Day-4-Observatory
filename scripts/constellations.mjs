@@ -13,6 +13,7 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
+import { onClock } from "./instrument.mjs";
 
 const { chromium } = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
 
@@ -93,7 +94,7 @@ try {
         return original.call(this, text, ...args);
       };
     });
-    await page.goto(url, { waitUntil: "networkidle" });
+    await page.goto(url, { waitUntil: "networkidle" }); await onClock(page);
     await page.locator("#tonight-list .lrow").nth(1).waitFor({ state: "visible" });
     await settle(page);
     assert.deepEqual(chartRequests, [], "no chart data is fetched on Day 4");

@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { onClock } from "./instrument.mjs";
 
 const { chromium, webkit } = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
 const url = new URL(process.argv[2] ?? "http://127.0.0.1:4173/");
@@ -51,7 +52,7 @@ async function drive(engine, webFont) {
       let loaded = false;
       for (let tries = 0; tries < (webFont ? 4 : 1) && !loaded; tries++) {
         await page.clock.setFixedTime(new Date(TIMES[0]));
-        await page.goto(url.href);
+        await page.goto(url.href); await onClock(page);
         if (webFont) await page.waitForFunction(cinzel, null, { timeout: 8000 }).catch(() => {});
         loaded = await page.evaluate(cinzel);
       }

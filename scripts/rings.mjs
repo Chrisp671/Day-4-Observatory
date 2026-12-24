@@ -21,6 +21,7 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
+import { onClock } from "./instrument.mjs";
 
 const { chromium } = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
 
@@ -164,7 +165,7 @@ try {
       localStorage.clear();
       localStorage.setItem("day4-observatory.station", JSON.stringify({ lat: 40, lon: -74 }));
     });
-    await page.goto(target.href, { waitUntil: "networkidle" });
+    await page.goto(target.href, { waitUntil: "networkidle" }); await onClock(page);
     await page.locator("#tonight-list .lrow").nth(1).waitFor({ state: "visible" });
     await settle(page);
     console.log(`\nrings: ${vp.name} (${vp.width}×${vp.height})`);
@@ -233,7 +234,7 @@ try {
         firstTap = false;
         await shot(page, `${vp.name}-lit-${name.toLowerCase()}.png`);
         // Persistence: the ring and the hint's retirement both survive a reload.
-        await page.reload({ waitUntil: "networkidle" });
+        await page.reload({ waitUntil: "networkidle" }); await onClock(page);
         await page.locator("#tonight-list .lrow").nth(1).waitFor({ state: "visible" });
         await settle(page);
         assert.equal(await lit(page), name, `${vp.name}: day4.lit did not survive the reload`);

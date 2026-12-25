@@ -16,7 +16,7 @@
 .fi[data-screen=look] .fi-foot .fi-go{--k-text:var(--b-text);--k-face:var(--b-tone);--k-rim:var(--b-line);--k-edge:var(--b-under);--k-down:var(--b-down)}
 :is(#home #home-camera,#home #home-go,#home #home-names button,#page .pg-show,.fi .fi-go,.fi .fi-quiet,.exp .exp-go,.exp .exp-quiet,.keepsake .ks-actions button,.keepsake .ks-main){
   min-height:var(--b-tall);border:1.5px solid var(--k-rim,var(--b-line));border-radius:999px;color:var(--k-text,var(--b-text));background:var(--k-face,var(--b-tone));
-  box-shadow:0 3px 0 var(--k-edge,var(--b-under));transition:transform .08s,box-shadow .08s}
+  box-shadow:0 3px 0 var(--k-edge,var(--b-under));transition:transform .08s} /* the edge turns red at once with the light */
 /* Those that act and look like words or rows are as tall as the rest. */
 .fi .fi-plain:not(.fi-toggle,.fi-head *),.keepsake .ks-hits button{min-height:var(--b-tall)}
 /* Under a thumb. */
@@ -52,7 +52,7 @@ body #modes{gap:0;width:max-content;max-width:calc(100% - 24px);margin-inline:au
 #modes button{font:700 20px/1.1 var(--serif);letter-spacing:0;min-height:44px;padding:4px 18px;color:var(--b-text);border:0;border-radius:999px;text-shadow:none}
 #modes button::after{inset:-4px 1px}
 #modes button[aria-selected=true]{color:var(--b-on-ink);background:var(--b-on)}
-:is(#findit-open,#tonight-begin,.pdetail .finddoor,.chart-head .finddoor,.guess button,.stepper button,.rail-acts button,.stationbar button,.sites button,.observing button,.bay .jump,.ptimes .jump,#darkened-open){
+:is(#findit-open,#tonight-begin,.pdetail .finddoor,.chart-head .finddoor,.guess button,.stepper button,.rail-acts button,.stationbar button,.sites button,.observing button,.trouble button,.bay .jump,.ptimes .jump,#darkened-open){
   min-height:var(--b-tall);font-family:var(--serif);font-weight:700;letter-spacing:0;color:var(--k-text,var(--b-text));background:var(--k-face,var(--b-tone));border:1.5px solid var(--k-rim,var(--b-line));
   border-radius:var(--k-round,999px);box-shadow:0 3px 0 var(--k-edge,var(--b-under));text-decoration:none}
 :is(#findit-open,#tonight-begin){--k-text:var(--b-ink);--k-face:var(--b-main);--k-rim:var(--b-rim);--k-edge:var(--b-edge);--k-down:var(--b-main-down)}
@@ -65,8 +65,9 @@ body #modes{gap:0;width:max-content;max-width:calc(100% - 24px);margin-inline:au
 /* Away from the present, the way back to it is what to do next. */
 #now.armed{--k-text:var(--b-ink);--k-face:var(--b-main);--k-rim:var(--b-rim);--k-edge:var(--b-edge);--k-down:var(--b-main-down)}
 :is(#freeze[aria-pressed=true],#time-toggle[aria-expanded=true],#observing-toggle[aria-expanded=true],.observing button[aria-pressed=true]){--k-text:var(--b-on-ink);--k-face:var(--b-on);--k-rim:var(--b-on);--k-down:var(--b-on)}
+.trouble button{font-size:18px;padding:4px 16px}
 #darkened-open{margin-top:8px;font-size:18px;font-style:normal;padding:4px 16px}
-:is(#findit-open,.finddoor,.guess button,.stepper button,.rail-acts button,.stationbar button,.sites button,.observing button,.bay .jump,.ptimes .jump,#darkened-open):active{
+:is(#findit-open,.finddoor,.guess button,.stepper button,.rail-acts button,.stationbar button,.sites button,.observing button,.trouble button,.bay .jump,.ptimes .jump,#darkened-open):active{
   color:var(--k-text,var(--b-text));background:var(--k-down,var(--b-down));box-shadow:none}
 /* A tablet has the width for rise beside set, and the dial and the hours stay in one view. */
 @media (min-width:721px) and (min-height:700px){.bays{grid-template-columns:1.1fr 1.25fr .8fr}

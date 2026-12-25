@@ -206,6 +206,9 @@ try {
         await p.locator(id).tap();
         assert.deepEqual(await bad(clock), [], `${id} pressed`);
       }
+      // The notice that something failed is of the family too; it is only looked at here.
+      await p.evaluate(() => { for (const id of ["trouble", "trouble-report"]) document.getElementById(id).hidden = false; });
+      assert.deepEqual(await bad(".trouble button"), [], "the notice that something failed");
       for (const id of ["#station", "#orbit-open", "#earth-open"]) {
         await p.locator(id).evaluate((b) => b.click());
         assert.deepEqual(await bad(clock), [], `${id} open`);
@@ -286,6 +289,21 @@ try {
       });
       await p.waitForFunction(() => document.querySelector("#page [data-old]") === null, null, { timeout: 70_000 });
       assert.equal(await p.evaluate(() => document.activeElement.getAttribute("aria-label") ?? document.activeElement.textContent), name);
+      await p.context().close();
+    })(),
+    (async () => { // what was found stays as it was found, however long it is looked at
+      const p = await visit(browser, [390, 780], NIGHT);
+      await p.emulateMedia({ reducedMotion: "reduce" });
+      await go(p, "planets");
+      await p.locator(".pg-show").first().tap();
+      await p.locator("#fi-main", { hasText: "I see" }).tap();
+      await p.waitForFunction(() => document.querySelector("#findit .fi-words").textContent === "You found it.");
+      await p.waitForTimeout(1300);
+      const picture = () => p.locator("#findit .fi-sky").evaluate((c) => c.toDataURL());
+      const then = await picture();
+      await p.evaluate(() => { globalThis.__later = 3 * 3_600_000; });
+      await p.waitForTimeout(2500);
+      assert(await picture() === then, "the sky moved on from what was found in it");
       await p.context().close();
     })(),
     (async () => { // a star that has moved is still the same star to a keyboard

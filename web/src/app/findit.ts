@@ -583,7 +583,9 @@ export const mountFindIt: MountFindIt = (doc, host) => {
     if (dialog.open) draw();
   });
 
-  const at = (): number => when ?? host.at();
+  /** What was found is shown as it stood then: the sky about it does not move on without it. */
+  let foundAt = 0;
+  const at = (): number => when ?? (screen === "joy" ? foundAt : host.at());
   const moment = (): SkyMoment => sky.moment(at(), host.station());
   /** The figure being looked for is drawn even when it is too faint to be among
    * the easy ones: that is when a picture helps most. */
@@ -937,6 +939,8 @@ export const mountFindIt: MountFindIt = (doc, host) => {
   /** What was found lights up star by star, and a verse is said over it. */
   function startJoy(): void {
     if (thing === null) return;
+    foundAt = host.at();
+    thing = sky.thing(thing.target, foundAt, host.station()) ?? thing;
     const { target: it, title: name } = thing, v = verseForFinding(it.kind, it.name, finds++);
     show("joy");
     dialog.dataset["stage"] = "joy";

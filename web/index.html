@@ -489,19 +489,14 @@
     #trouble-open{font-family:var(--caps);font-weight:700;font-size:14px;
       letter-spacing:.1em;color:var(--gold-soft);background:transparent;min-height:44px;
       border:1px solid var(--hair);padding:6px 12px;cursor:pointer}
-    #trouble-open:hover,#trouble-open[aria-expanded="true"]{color:var(--sunlight)}
     .trouble-report{margin-top:8px;display:flex;flex-direction:column;
       align-items:center;gap:6px}
-    /* DISMISS is deliberately quiet next to REPORT: reporting is the act the
-       owner wants, dismissing is the visitor declining it, and the two should
-       not compete for the same emphasis. */
     .trouble-ask{display:flex;align-items:center;gap:12px;flex-wrap:wrap;
       justify-content:center}
     #trouble-dismiss{font-family:var(--mono);font-size:14px;letter-spacing:.06em;
       color:var(--ink-mid);background:transparent;border:0;padding:6px 8px;min-height:44px;
       cursor:pointer;text-decoration:underline;
       text-underline-offset:2px;text-decoration-color:var(--hair)}
-    #trouble-dismiss:hover{color:var(--ink-hi)}
     #trouble-text{width:100%;max-width:52ch;font-family:var(--mono);font-size:16px;
       line-height:1.45;color:var(--ink-hi);background:var(--print-0);
       border:1px solid var(--hair);border-radius:3px;padding:7px 8px;
@@ -511,7 +506,6 @@
     #trouble-copy{font-family:var(--caps);font-weight:700;font-size:14px;
       letter-spacing:.1em;color:var(--gold-soft);background:transparent;min-height:44px;
       border:1px solid var(--hair);padding:5px 14px;cursor:pointer}
-    #trouble-copy:hover{color:var(--sunlight)}
     #trouble-copied{font-family:var(--mono);font-size:14px;color:var(--ink-mid)}
     .trouble-hint{font-family:var(--serif);font-style:italic;font-size:16px;
       color:var(--ink-mid);max-width:46ch;text-wrap:pretty}
@@ -1167,14 +1161,14 @@
         <p class="trouble-note" id="trouble-note" role="status"></p>
         <div class="trouble-ask">
           <button id="trouble-open" aria-expanded="false" aria-controls="trouble-report"
-            aria-label="Compose a report about this problem">REPORT THIS PROBLEM?</button>
-          <button id="trouble-dismiss" aria-label="Hide this notice">DISMISS</button>
+            aria-label="Compose a report about this problem">Report this problem?</button>
+          <button id="trouble-dismiss" aria-label="Hide this notice">Dismiss</button>
         </div>
         <div class="trouble-report" id="trouble-report" hidden>
           <label class="sr-only" for="trouble-text">The composed problem report</label>
           <textarea id="trouble-text" readonly rows="10" spellcheck="false"></textarea>
           <div class="trouble-actions">
-            <button id="trouble-copy" aria-label="Copy the report to the clipboard">COPY</button>
+            <button id="trouble-copy" aria-label="Copy the report to the clipboard">Copy</button>
             <span id="trouble-copied" role="status"></span>
           </div>
           <p class="trouble-hint">Nothing was sent. Copy this and send it however you

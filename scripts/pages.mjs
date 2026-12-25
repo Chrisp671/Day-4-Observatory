@@ -207,7 +207,14 @@ try {
       await p.locator(".pg-sky").first().tap();
       assert.match(await text(p, ".fi-words"), /^At \d+:\d\d [ap]m, look /);
       assert.equal(await p.evaluate(() => globalThis.__asked), 0, "a picture of later asked for the sensors");
+      // An evening sky and not midnight's: over the hill it still has the light of dusk.
+      const dusk = () => p.locator("#findit .fi-sky").evaluate((c) => {
+        const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+        return Math.max(...Array.from({ length: Math.floor(c.height * 0.9) }, (_, y) => { const i = (y * c.width + 4) * 4; return d[i] + d[i + 1] + d[i + 2]; }));
+      });
+      await p.waitForTimeout(400);
       if (out) await p.screenshot({ path: `${out}/${engine}-later.png` });
+      assert(await dusk() > 350, `the evening is painted as deep night: ${await dusk()}`);
       await p.locator("#fi-main").tap();
       assert.equal(await p.locator("#findit").evaluate((d) => d.open), false);
       await go(p, "home");

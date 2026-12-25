@@ -1026,7 +1026,7 @@ export const mountFindIt: MountFindIt = (doc, host) => {
     const drawnTo = calm.matches ? 1 : Math.min(1, age);
     still.paint(ctx, {
       pane, gaze: gazeOver(aim, [aim, ...(figure?.lines.flat() ?? [])], pane, (wide.matches ? 0 : said.bottom) + (figure === null ? 34 : 12)),
-      moment: m, sun: m.sun ?? { azimuthDeg: 0, altitudeDeg: -40 }, figure, drawn: drawnTo, chosen: goal?.direction ?? null,
+      moment: m, sun: sky.light(at(), host.station()).sun, figure, drawn: drawnTo, chosen: goal?.direction ?? null,
       nightfall: 1, seconds: calm.matches || red ? 0 : t / 1000, words: clear, facing: compassWord(aim.azimuthDeg), shine: goal !== null,
       drawMoon: (c, x, y, r) => drawMoon(c, x, y, r, THEME.moonlight, moonLook()),
     }, dpr());

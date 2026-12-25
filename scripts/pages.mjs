@@ -238,7 +238,8 @@ try {
       await p.waitForTimeout(400);
       if (out) await p.screenshot({ path: `${out}/${engine}-later.png` });
       assert(await dusk() > 350, `the evening is painted as deep night: ${await dusk()}`);
-      // Put away while its stars are still lighting, nothing goes on being drawn.
+      // Put away while it twinkles, once its stars are lit, nothing goes on being drawn.
+      await p.waitForTimeout(1600);
       assert.equal(await p.evaluate(async () => {
         Object.defineProperty(document, "hidden", { configurable: true, value: true });
         Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });

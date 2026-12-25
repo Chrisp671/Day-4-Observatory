@@ -628,7 +628,8 @@ export const mountFindIt: MountFindIt = (doc, host) => {
       if (wasLined && trust !== "lined-up") lose();
       wasLined = trust === "lined-up";
       if (wasLined) lost = false;
-      wake();
+      // Found: the picture stands still. The sensors run on only to keep the line-up.
+      if (screen !== "joy") wake();
     }, (s) => {
       sensor = s;
       // Old readings say nothing about where the phone points now.

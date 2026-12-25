@@ -793,6 +793,14 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "w
       await fits(page, `${name} the moment`);
       await shot(page, `${name}-5-joy`);
       await onlyRed(page, `${name} the moment`);
+      // Its stars lit, it rests: the hand still moves the sensors, and nothing is drawn for that.
+      await wait(page, 2800);
+      const drawn = await page.evaluate(async () => {
+        const before = window.__frames.asked;
+        await new Promise((r) => setTimeout(r, 600));
+        return window.__frames.asked - before;
+      });
+      assert(drawn < 3, `found, and still drawn ${drawn} times in 0.6 s`);
       await tap(page, "#fi-main");
       assert.match(await text(page, ".fi-seen"), /You found the Moon/);
       await fits(page, `${name} list again`);

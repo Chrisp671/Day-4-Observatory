@@ -17,6 +17,8 @@
 :is(#home #home-camera,#home #home-go,#home #home-names button,#page .pg-show,.fi .fi-go,.fi .fi-quiet,.exp .exp-go,.exp .exp-quiet,.keepsake .ks-actions button,.keepsake .ks-main){
   min-height:var(--b-tall);border:1.5px solid var(--k-rim,var(--b-line));border-radius:999px;color:var(--k-text,var(--b-text));background:var(--k-face,var(--b-tone));
   box-shadow:0 3px 0 var(--k-edge,var(--b-under));transition:transform .08s,box-shadow .08s}
+/* Those that act and look like words or rows are as tall as the rest. */
+.fi .fi-plain:not(.fi-toggle,.fi-head *),.keepsake .ks-hits button{min-height:var(--b-tall)}
 /* Under a thumb. */
 :is(#home #home-camera,#home #home-go,#home #home-names button,#page .pg-row .pg-show,#page .pg-show,.fi .fi-go,.fi .fi-quiet,.exp .exp-go,.exp .exp-quiet,.keepsake .ks-actions button,.keepsake .ks-main):active{
   transform:translateY(3px);box-shadow:none;background:var(--k-down,var(--b-down))}

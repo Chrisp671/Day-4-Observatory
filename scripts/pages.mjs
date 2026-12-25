@@ -156,6 +156,22 @@ try {
       assert.deepEqual(await low("#scope", ".fi-go,.fi-quiet"), []);
       await p.context().close();
     })(),
+    ...[[390, 844, 60], [320, 568, 50]].map(async ([w, h, tall]) => { // and so is every button that acts, whatever it looks like
+      const p = await visit(browser, [w, h], NIGHT);
+      const low = (sel) => p.evaluate(([s, t]) => [...document.querySelectorAll(s)].filter((b) => b.getClientRects().length > 0 && b.offsetHeight < t).map((b) => `${b.textContent} ${b.offsetHeight}`), [sel, tall]);
+      const acts = "button:not(.fi-toggle,.fi-head *,.ks-close)";
+      await p.locator("#home-place").tap();
+      await p.locator("#pl-exact").waitFor();
+      assert.deepEqual(await low(`#place ${acts}`), []);
+      await p.locator("#place").evaluate((d) => d.close());
+      // Find it shows these two only with a compass; their height is set all the same.
+      assert.deepEqual(await p.evaluate(() => ["fi-no", "fi-line"].map((id) => getComputedStyle(document.getElementById(id)).minHeight)), [`${tall}px`, `${tall}px`]);
+      await p.locator("#keepsake-open").evaluate((b) => b.click());
+      await p.locator("#ks-place").fill("Fort Worth");
+      await p.locator(".ks-hits button").first().waitFor();
+      assert.deepEqual(await low(`.keepsake ${acts}`), []);
+      await p.context().close();
+    }),
     (async () => { // by day, from a guess, a ZIP code brings its own sky
       const p = await visit(browser, [390, 780], DAY, null);
       assert.equal(await text(p, "#home-place-name"), "Near Chicago?");

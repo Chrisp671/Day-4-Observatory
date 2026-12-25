@@ -117,6 +117,14 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "w
     assert(await p.locator("#findit").evaluate((d) => d.classList.contains("red")), "the red light was lost on the way");
     await p.locator("#findit").evaluate((d) => d.close());
     await p.waitForFunction(() => document.activeElement?.id === "ms-show");
+    // Looking comes before finding: the foot offers what is next, and says so once.
+    const foot = () => p.locator("#messier .fi-foot .fi-go").innerText();
+    assert.equal(await foot(), "Show me where");
+    await p.locator("#ms-show").tap();
+    await p.locator("#findit .fi-go").tap(); // I see it
+    await p.waitForFunction(() => !document.getElementById("findit").open && document.activeElement?.id === "ms-found");
+    assert.equal(await foot(), "I found it");
+    assert.equal(await p.locator("#ms-show").count(), 1, "the way to it is gone");
     await p.locator("#ms-found").tap();
     assert.equal(await p.locator("#messier .ms-big").innerText(), "Your first of the 110.");
     assert.equal(await p.locator("#messier .ms-board .new").count(), 1, "its light did not come on");

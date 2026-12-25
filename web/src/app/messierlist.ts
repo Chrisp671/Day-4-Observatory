@@ -72,7 +72,8 @@ export function mountMessier(doc: Document, host: MessierHost): MessierList {
   top.append(head, count, title);
   const body = el("div", "fi-body");
   const back = button("ms-back", "fi-quiet", "Back", () => leave());
-  const main = button("ms-found", "fi-go", "I found it", () => mark());
+  /** What to do next, always in the same place: go and look, and then say it was found. */
+  const main = button("ms-found", "fi-go", "I found it", () => (main.id === "ms-show" ? seek() : mark()));
   const foot = el("div", "fi-foot sc-foot");
   foot.append(back, main);
   dialog.append(glowDefs(doc), top, body, foot);
@@ -85,6 +86,8 @@ export function mountMessier(doc: Document, host: MessierHost): MessierList {
   let one: Messier | null = null;
   /** Where the list was left, to come back to. */
   let left = { y: 0, id: "" };
+  /** Find it was asked for this one, and it was seen. */
+  let seen = 0;
   let found: Found = new Map();
   /** The device refused to write it: this page is the only copy, until one is kept. */
   let unsaved = false;
@@ -260,6 +263,26 @@ export function mountMessier(doc: Document, host: MessierHost): MessierList {
     body.scrollTop = left.y;
     (doc.getElementById(left.id) ?? title).focus({ preventScroll: true });
   }
+  const canSeek = (now: number): boolean => {
+    if (one === null || (host.guessed() && host.placeName() === "")) return false;
+    const s = host.station(), sky = skyTime(now, s);
+    return sky.state === "dark" && bestTime(one, sky.viewAt, s).state === "up";
+  };
+  /** Nothing is asked to be marked before it has been looked for. */
+  const toSeek = (): boolean => one !== null && !found.has(one.n) && seen !== one.n && canSeek(Date.now());
+  function seek(): void {
+    if (one === null) return;
+    const m = one;
+    host.findIt.open({
+      target: { kind: "spot", name: m.name }, red,
+      onDone: (r) => {
+        setRed(r.red);
+        if (r.found && !found.has(m.n)) seen = m.n;
+        remake("");
+        queueMicrotask(() => doc.getElementById(seen === m.n && !found.has(m.n) ? "ms-found" : "ms-show")?.focus());
+      },
+    });
+  }
   function mark(): void {
     if (one === null) return;
     if (found.has(one.n)) return leave();
@@ -290,17 +313,16 @@ export function mountMessier(doc: Document, host: MessierHost): MessierList {
       when.append(el("p", "sc-rank", sky.state === "dark" ? "Right now" : `At ${fmt12(sky.viewAt)}, when it gets dark`), el("p", "fi-where", whereLine(aim)));
     }
     when.append(el("p", "fi-look", best.line));
-    if (best.state === "up" && sky.state === "dark" && !(host.guessed() && host.placeName() === "")) {
-      const acts = el("div", "sc-acts");
-      const b = button("ms-show", "fi-quiet", "Show me where", () => host.findIt.open({
-        target: { kind: "spot", name: m.name }, red,
-        onDone: (r) => { setRed(r.red); queueMicrotask(() => doc.getElementById(r.found && !found.has(m.n) ? "ms-found" : "ms-show")?.focus()); },
-      }));
-      b.setAttribute("aria-label", `Show me where ${inline(m.name)} is`);
-      acts.append(b);
-      when.append(acts);
-    }
     out.push(when);
+    // The one that is not next stands under the words; the next one is at the foot.
+    if (canSeek(now)) {
+      if (toSeek()) out.push(button("ms-found", "fi-quiet sc-wide", "I found it", () => mark()));
+      else {
+        const b = button("ms-show", "fi-quiet sc-wide", "Show me where", () => seek());
+        b.setAttribute("aria-label", `Show me where ${inline(m.name)} is`);
+        out.push(b);
+      }
+    }
     const facts = el("div", "ms-facts");
     facts.append(el("h3", "ms-group", "For your telescope"),
       el("p", "sc-num", `On the keypad: ${m.code}${m.other === "" ? "" : `, or ${m.other}`}.`),
@@ -350,7 +372,11 @@ export function mountMessier(doc: Document, host: MessierHost): MessierList {
     body.replaceChildren(...(one === null ? listNodes(now) : oneNodes(one, now)));
     if (unsaved) body.prepend(el("p", "sc-note", "This device could not save your list. What you changed will be forgotten when you close the page."));
     foot.hidden = one === null;
-    main.textContent = one !== null && found.has(one.n) ? "Done" : "I found it";
+    const first = toSeek();
+    main.id = first ? "ms-show" : "ms-found";
+    main.textContent = first ? "Show me where" : one !== null && found.has(one.n) ? "Done" : "I found it";
+    if (first) main.setAttribute("aria-label", `Show me where ${inline(one!.name)} is`);
+    else main.removeAttribute("aria-label");
     if (force) return;
     body.scrollTop = y;
     if (held !== "") (doc.getElementById(held) ?? title).focus({ preventScroll: true });

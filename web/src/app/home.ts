@@ -85,7 +85,7 @@ export function mountHome(doc: Document, host: HomeHost): Home {
   };
   const root = need("home"), canvas = need<HTMLCanvasElement>("home-sky"), panel = need("home-ground");
   const title = need("home-title"), line = need("home-line"), when = need("home-when"), chips = need("home-names");
-  const go = need<HTMLButtonElement>("home-go"), where = need("home-place-name");
+  const go = need<HTMLButtonElement>("home-go"), goWord = need("home-go-word"), where = need("home-place-name");
   const verse = need("home-verse");
   let words: WindowPicture["words"] = null;
   const ctx = canvas.getContext("2d");
@@ -135,7 +135,9 @@ export function mountHome(doc: Document, host: HomeHost): Home {
     put(line, picked === null ? host.notice() || companyWords(plan, loadNights().length) : `${picked.where}. ${firstSentence(picked.lookFor)}`);
     // Pointing the phone only helps once the thing is really up there.
     const showing = picked !== null && live;
-    go.textContent = showing ? "Show me where" : plan.state === "waiting" ? "See the plan" : "Begin tonight";
+    goWord.textContent = showing ? "Show me where" : plan.state === "waiting" ? "See the plan" : "Begin tonight";
+    // One main button: the camera, until something is picked and the way to it comes first.
+    go.classList.toggle("main", showing);
     if (showing) go.setAttribute("aria-label", `Show me where ${picked!.title.replace(/^The /, "the ")} is`);
     else go.removeAttribute("aria-label");
     for (const b of chips.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset["name"] === picked?.target.name));

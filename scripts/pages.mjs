@@ -124,6 +124,38 @@ try {
       assert.equal(await text(p, "#fi-title"), name);
       await p.context().close();
     }),
+    (async () => { // one gold button to a screen, a centimetre tall, and it goes down under a thumb
+      const p = await visit(browser, [390, 780], NIGHT);
+      const gold = (root) => p.evaluate((r) => [...document.querySelectorAll(`${r} button`)].filter((b) => b.getClientRects().length > 0 && getComputedStyle(b).backgroundColor === "rgb(240, 179, 16)").map((b) => b.id || b.textContent.trim()), root);
+      const low = (root, sel) => p.evaluate(([r, s]) => [...document.querySelectorAll(`${r} :is(${s})`)].filter((b) => b.getClientRects().length > 0 && b.offsetHeight < 60).map((b) => `${b.textContent} ${b.offsetHeight}`), [root, sel]);
+      assert.deepEqual(await gold("#home"), ["home-camera"]);
+      assert.deepEqual(await low("#home", "#home-ground button"), []);
+      await p.locator("#home-names button").nth(1).tap();
+      assert.deepEqual(await gold("#home"), ["home-go"], "what was picked has its own way on, and it is the main one");
+      const cam = p.locator("#home-camera"), box = await cam.boundingBox();
+      const look = () => cam.evaluate((b) => { const s = getComputedStyle(b); return [s.backgroundColor, s.boxShadow].join(); });
+      const up = await look();
+      await p.mouse.move(box.x + 40, box.y + 20);
+      await p.mouse.down();
+      await p.waitForTimeout(200);
+      assert.notEqual(await look(), up, "pressed, it looks the same");
+      await p.mouse.move(5, 300);
+      await p.mouse.up();
+      await go2("#home-go", "#findit");
+      async function go2(open, root) {
+        await p.locator(open).tap();
+        await p.waitForFunction((r) => document.querySelector(r).open, root);
+        assert((await gold(root)).length <= 1, `${root}: more than one main button`);
+        assert.deepEqual(await low(root, ".fi-go,.fi-quiet,.exp-go,.exp-quiet"), []);
+        await p.evaluate((r) => document.querySelector(r).close(), root);
+      }
+      await go2("#home-place", "#place");
+      await go(p, "scope");
+      await p.locator("#sc-hand").tap();
+      await p.locator("#sc-flat").tap();
+      assert.deepEqual(await low("#scope", ".fi-go,.fi-quiet"), []);
+      await p.context().close();
+    })(),
     (async () => { // by day, from a guess, a ZIP code brings its own sky
       const p = await visit(browser, [390, 780], DAY, null);
       assert.equal(await text(p, "#home-place-name"), "Near Chicago?");

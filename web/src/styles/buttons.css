@@ -1,0 +1,45 @@
+/* One family of buttons for every screen (DEC-090). Loaded last.
+   Main: gold, one to a screen, what to do next. Second: blue, everything else
+   that acts. Each stands on an edge and goes down onto it under a thumb.
+   60px is a centimetre on a phone, which is what an older hand needs. */
+:root{--b-main:#F0B310;--b-ink:#0A1526;--b-rim:#F0B310;--b-edge:#8A5A00;--b-main-down:#E7BE5A;
+  --b-tone:#18345C;--b-text:#F3ECDA;--b-line:#4C7197;--b-under:#0A1C33;--b-down:#46648A;--b-on:#F3ECDA;--b-on-ink:#0A1526;--b-tall:60px}
+:is(.fi,.exp).red{--b-main:#3A0804;--b-ink:#FF5440;--b-rim:#FF5440;--b-edge:#8E2217;--b-main-down:#5E150D;
+  --b-tone:#150201;--b-text:#F04A36;--b-line:#8E2217;--b-under:#2A0603;--b-down:#3A0804;--b-on:#3A0804;--b-on-ink:#FF5440}
+/* A small phone, or one on its side, has no height to give. */
+@media (max-height:640px){:root{--b-tall:50px}}
+
+/* What kind a button is only names its inks; how it is made is said once, below. */
+.home-acts:not(:has(.main)) #home-camera,#home-go.main,.fi-go,.exp-go,.ks-main{--k-text:var(--b-ink);--k-face:var(--b-main);--k-rim:var(--b-rim);--k-edge:var(--b-edge);--k-down:var(--b-main-down)}
+#home-names [aria-pressed=true]{--k-text:var(--b-on-ink);--k-face:var(--b-on);--k-rim:var(--b-on);--k-down:var(--b-on)}
+/* Looking around, the sky is what was asked for: its button stands back. */
+.fi[data-screen=look] .fi-foot .fi-go{--k-text:var(--b-text);--k-face:var(--b-tone);--k-rim:var(--b-line);--k-edge:var(--b-under);--k-down:var(--b-down)}
+:is(#home #home-camera,#home #home-go,#home #home-names button,#page .pg-show,.fi .fi-go,.fi .fi-quiet,.exp .exp-go,.exp .exp-quiet,.keepsake .ks-actions button,.keepsake .ks-main){
+  min-height:var(--b-tall);border:1.5px solid var(--k-rim,var(--b-line));border-radius:999px;color:var(--k-text,var(--b-text));background:var(--k-face,var(--b-tone));
+  box-shadow:0 3px 0 var(--k-edge,var(--b-under));transition:transform .08s,box-shadow .08s}
+/* Under a thumb. */
+:is(#home #home-camera,#home #home-go,#home #home-names button,#page .pg-row .pg-show,#page .pg-show,.fi .fi-go,.fi .fi-quiet,.exp .exp-go,.exp .exp-quiet,.keepsake .ks-actions button,.keepsake .ks-main):active{
+  transform:translateY(3px);box-shadow:none;background:var(--k-down,var(--b-down))}
+/* Its reach is the whole row, and moving it would drop the finger that is on the row. */
+#page#page#page .pg-row .pg-show:active{transform:none}
+#page .pg-door:active{transform:translateY(2px);box-shadow:none;filter:brightness(1.25)}
+:is(.fi .fi-thing,.fi .fi-plain,.exp .exp-bar button,#bar button,#home #home-place):active{background:var(--b-down)}
+
+/* Close and the switches look like buttons, and can be hit a little outside themselves. */
+.fi .fi-head .fi-plain,.exp .exp-bar button{position:relative;border-color:var(--b-line);background:var(--b-tone);color:var(--b-text)}
+#home #home-place{position:relative}
+:is(.fi .fi-head .fi-plain,.exp .exp-bar button,#home #home-place)::after{content:"";position:absolute;inset:-6px 0}
+
+#home #home-go{display:flex;align-items:center;justify-content:center;gap:8px}
+#home-go.main svg{display:none}
+#home-go svg{width:27px;height:27px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round}
+
+/* Two views of one list: one control in two halves. */
+.ms-tabs button{--k-face:transparent;--k-rim:transparent;--k-edge:transparent}
+.ms-tabs [aria-selected=true]{--k-text:var(--b-on-ink);--k-face:var(--b-on);--k-rim:var(--b-on)}
+.ms.red .ms-tabs [aria-selected=true]{--k-rim:var(--b-ink)}
+.ms .ms-tabs{gap:0;padding:4px;border:1.5px solid var(--b-line);border-radius:999px;background:var(--b-tone)}
+.fi .fi-head .fi-plain:last-child{margin-right:-4px}
+
+@media (max-width:350px){#home-go svg{display:none} .exp .exp-bar button{padding:0 5px;letter-spacing:-.01em}}
+@media (prefers-reduced-motion:reduce){#home button,#page button,.fi button,.exp button,.keepsake button{transition:none!important;transform:none!important}}

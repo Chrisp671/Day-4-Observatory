@@ -16,7 +16,7 @@ it("lets the new screens' stylesheets hold no colour the theme does not (AGENTS.
   const ours = owned(theme);
   const strays: string[] = [];
   let seen = 0;
-  for (const name of ["home", "pages", "scope", "findit"]) {
+  for (const name of ["home", "pages", "scope", "findit", "buttons"]) {
     const css = readFileSync(new URL(`../styles/${name}.css`, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     for (const [, block] of css.matchAll(/\{([^{}]*)\}/g)) {
       const colours = [

@@ -16,6 +16,7 @@ import "./styles/home.css";
 import "./styles/scope.css";
 import "./styles/messier.css";
 import "./styles/pages.css";
+import "./styles/buttons.css";
 import { readView, shareFragment } from "./app/share";
 import { midnightUp } from "./app/playback";
 import { scene, type Scene } from "./app/scene";
@@ -528,6 +529,8 @@ const place = mountPlace(document, {
   },
 });
 const findIt = mountFindIt(document, host);
+// Safari shows a button going down only on a page that listens for touches.
+document.addEventListener("touchstart", () => {}, { passive: true });
 const experience = mountExperience(document, host, findIt);
 
 /* ————— the front door, and the bar that leads everywhere ————— */

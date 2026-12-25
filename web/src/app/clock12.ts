@@ -5,11 +5,11 @@
  * translate 2100 into 9 o'clock. The engine keeps 24-hour math internally;
  * this module owns the words: 12:00 am is midnight, 12:00 pm is noon.
  */
-import { civil } from "../engine/civil";
+import { civil, civilIn } from "../engine/civil";
 
-/** "9:07 pm", "12:00 am" (midnight), "12:30 pm" (after noon). */
-export function fmt12(unixMillis: number): string {
-  const d = civil(unixMillis);
+/** "9:07 pm", "12:00 am" (midnight), "12:30 pm" (after noon). By the page's clock, or by that of a zone. */
+export function fmt12(unixMillis: number, tz?: string): string {
+  const d = tz === undefined ? civil(unixMillis) : civilIn(tz, unixMillis);
   const h24 = d.hour;
   const h = h24 % 12 === 0 ? 12 : h24 % 12;
   const m = String(d.minute).padStart(2, "0");

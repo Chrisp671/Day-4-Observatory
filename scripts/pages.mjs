@@ -168,7 +168,7 @@ try {
       assert.deepEqual(await gold("body > header, main"), ["findit-open"]);
       const odd = await p.evaluate(() => [...document.querySelectorAll(".stepper button,.rail-acts button,.bay .jump,#darkened-open")].filter((b) => {
         const s = getComputedStyle(b);
-        return s.backgroundColor !== "rgb(24, 52, 92)" || !/Cormorant/.test(s.fontFamily) || parseFloat(s.fontSize) < 16 || b.offsetHeight < 44;
+        return s.backgroundColor !== "rgb(24, 52, 92)" || !/Cormorant/.test(s.fontFamily) || parseFloat(s.fontSize) < 16;
       }).map((b) => b.id || b.textContent));
       assert.deepEqual(odd, [], "buttons of another family on the sky clock");
       await p.locator('[aria-label="Forward one hour"]').first().tap();
@@ -180,6 +180,29 @@ try {
       assert.deepEqual(await low("#scope", ".fi-go,.fi-quiet"), []);
       await p.context().close();
     })(),
+    ...[[390, 844, 60], [820, 1180, 60], [320, 568, 50]].map(async ([w, h, tall]) => { // the sky clock's too, and each can be read however it stands
+      const p = await visit(browser, [w, h], NIGHT);
+      await go(p, "stars");
+      await p.locator(".pg-sky").nth(3).waitFor();
+      assert.equal(await p.evaluate(() => new Set([...document.querySelectorAll(".pg-sky")].map((b) => Math.round(b.getBoundingClientRect().left))).size), 2, "the stars are not two to a row");
+      await go(p, "day4");
+      const bad = (sel) => p.evaluate(([s, t]) => {
+        const light = (c) => { const [r, g, b] = c.match(/[\d.]+/g).slice(0, 3).map((v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+        return [...document.querySelectorAll(s)].filter((b) => b.getClientRects().length > 0).flatMap((b) => {
+          const c = getComputedStyle(b), [x, y] = [light(c.color), light(c.backgroundColor)].sort((m, n) => n - m), k = (x + 0.05) / (y + 0.05);
+          return k < 4.5 || b.offsetHeight < t ? [`${b.id || b.textContent} ${b.offsetHeight}px ${k.toFixed(1)}:1`] : [];
+        });
+      }, [sel, tall]);
+      const clock = "#findit-open,.stepper button,.rail-acts button,.bay .jump,.ptimes .jump,#darkened-open";
+      assert.deepEqual(await bad(clock), [], "the sky clock as it opens");
+      await p.locator('[aria-label="Forward one hour"]').first().tap();
+      assert.deepEqual(await bad(clock), [], "away from the present");
+      for (const id of ["#freeze", "#time-toggle", "#observing-toggle"]) {
+        await p.locator(id).tap();
+        assert.deepEqual(await bad(clock), [], `${id} pressed`);
+      }
+      await p.context().close();
+    }),
     ...[[390, 844, 60], [320, 568, 50]].map(async ([w, h, tall]) => { // and so is every button that acts, whatever it looks like
       const p = await visit(browser, [w, h], NIGHT);
       const low = (sel) => p.evaluate(([s, t]) => [...document.querySelectorAll(s)].filter((b) => b.getClientRects().length > 0 && b.offsetHeight < t).map((b) => `${b.textContent} ${b.offsetHeight}`), [sel, tall]);
@@ -215,6 +238,21 @@ try {
       await p.waitForTimeout(400);
       if (out) await p.screenshot({ path: `${out}/${engine}-later.png` });
       assert(await dusk() > 350, `the evening is painted as deep night: ${await dusk()}`);
+      // Put away while its stars are still lighting, nothing goes on being drawn.
+      assert.equal(await p.evaluate(async () => {
+        Object.defineProperty(document, "hidden", { configurable: true, value: true });
+        Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+        document.dispatchEvent(new Event("visibilitychange"));
+        const ask = globalThis.requestAnimationFrame;
+        let asked = 0;
+        globalThis.requestAnimationFrame = (f) => { asked++; return ask(f); };
+        await new Promise((r) => setTimeout(r, 500));
+        globalThis.requestAnimationFrame = ask;
+        delete document.hidden;
+        delete document.visibilityState;
+        document.dispatchEvent(new Event("visibilitychange"));
+        return asked;
+      }), 0, "drawn for nobody");
       await p.locator("#fi-main").tap();
       assert.equal(await p.locator("#findit").evaluate((d) => d.open), false);
       await go(p, "home");

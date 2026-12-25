@@ -655,7 +655,7 @@ export const mountFindIt: MountFindIt = (doc, host) => {
   }
   /** Draw soon, and only while there is something to follow. */
   function wake(): void {
-    if (frame !== 0 || paused || !dialog.open || (!aiming() && screen !== "joy" && screen !== "later")) return;
+    if (frame !== 0 || paused || doc.hidden || !dialog.open || (!aiming() && screen !== "joy" && screen !== "later")) return;
     // Less motion means one step a second, not none.
     if (calm.matches && now() - lastDraw < 950) return;
     frame = win.requestAnimationFrame(() => {
@@ -1427,6 +1427,7 @@ export const mountFindIt: MountFindIt = (doc, host) => {
     backdrop.stop();
     stopSensors();
     tell(""); // the list has words of its own to stop
+    win.clearTimeout(glimmer); // a still picture twinkles for nobody
     if (!aiming()) return;
     show(over);
     paused = true;

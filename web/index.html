@@ -340,16 +340,12 @@
     #now{flex:0 0 auto;font-family:var(--caps);font-weight:700;font-size:14px;
       letter-spacing:.1em;color:var(--gold-soft);background:transparent;
       border:0;padding:9px 12px;cursor:pointer}
-    #now:hover{color:var(--scripture)}
-    #now.armed{color:var(--sunlight)}
     /* Freeze-time (DEC-051): dressed as the rail's own word, because it is one
        of its controls. A pressed state that reads in gold and says so, rather
        than a tint on the button alone. */
     #freeze{flex:0 0 auto;font-family:var(--caps);font-weight:700;font-size:14px;
       letter-spacing:.1em;color:var(--ink-mid);background:transparent;
       border:0;border-left:1px solid var(--hair-soft);padding:9px 12px;cursor:pointer}
-    #freeze:hover{color:var(--ink-hi)}
-    #freeze[aria-pressed="true"]{color:var(--sunlight)}
     /* SET TIME (DEC-057): the rail's third word, and the door to typing a date
        and time. It is a word that is always there, not a gesture: the entry
        it opens is absent until asked for, so the rail pays for it only then. */
@@ -357,8 +353,6 @@
       letter-spacing:.1em;color:var(--ink-mid);background:transparent;
       border:0;border-left:1px solid var(--hair-soft);padding:9px 12px;cursor:pointer;
       white-space:nowrap}
-    :is(#time-toggle,#observing-toggle):hover{color:var(--ink-hi)}
-    :is(#time-toggle,#observing-toggle)[aria-expanded="true"]{color:var(--sunlight)}
     /* Pressed and focused, the same for every control on the rail. A press
        lights the control in the gold leaf's own soft gold, at an alpha the
        contrast gate measures (PRESSED in ui/contrast.ts), and turns its word

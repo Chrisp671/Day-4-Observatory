@@ -16,7 +16,7 @@
 .fi[data-screen=look] .fi-foot .fi-go{--k-text:var(--b-text);--k-face:var(--b-tone);--k-rim:var(--b-line);--k-edge:var(--b-under);--k-down:var(--b-down)}
 :is(#home #home-camera,#home #home-go,#home #home-names button,#page .pg-show,.fi .fi-go,.fi .fi-quiet,.exp .exp-go,.exp .exp-quiet,.keepsake .ks-actions button,.keepsake .ks-main){
   min-height:var(--b-tall);border:1.5px solid var(--k-rim,var(--b-line));border-radius:999px;color:var(--k-text,var(--b-text));background:var(--k-face,var(--b-tone));
-  box-shadow:0 3px 0 var(--k-edge,var(--b-under));transition:transform .08s,box-shadow .08s}
+  box-shadow:0 3px 0 var(--k-edge,var(--b-under));transition:transform .08s} /* the edge turns red at once with the light */
 /* Those that act and look like words or rows are as tall as the rest. */
 .fi .fi-plain:not(.fi-toggle,.fi-head *),.keepsake .ks-hits button{min-height:var(--b-tall)}
 /* Under a thumb. */
@@ -45,3 +45,35 @@
 
 @media (max-width:350px){#home-go svg{display:none} .exp .exp-bar button{padding:0 5px;letter-spacing:-.01em}}
 @media (prefers-reduced-motion:reduce){#home button,#page button,.fi button,.exp button,.keepsake button{transition:none!important;transform:none!important}}
+
+/* The sky clock behind More: the same family on the instrument. Its three views
+   are one control in halves, as the Messier list's two are. */
+body #modes{gap:0;width:max-content;max-width:calc(100% - 24px);margin-inline:auto;padding:4px;border:1.5px solid var(--b-line);border-radius:999px;background:var(--b-tone)}
+#modes button{font:700 20px/1.1 var(--serif);letter-spacing:0;min-height:44px;padding:4px 18px;color:var(--b-text);border:0;border-radius:999px;text-shadow:none}
+#modes button::after{inset:-4px 1px}
+#modes button[aria-selected=true]{color:var(--b-on-ink);background:var(--b-on)}
+:is(#findit-open,#tonight-begin,.pdetail .finddoor,.chart-head .finddoor,.guess button,.stepper button,.rail-acts button,.stationbar button,.sites button,.observing button,.trouble button,.bay .jump,.ptimes .jump,#darkened-open){
+  min-height:var(--b-tall);font-family:var(--serif);font-weight:700;letter-spacing:0;color:var(--k-text,var(--b-text));background:var(--k-face,var(--b-tone));border:1.5px solid var(--k-rim,var(--b-line));
+  border-radius:var(--k-round,999px);box-shadow:0 3px 0 var(--k-edge,var(--b-under));text-decoration:none}
+:is(#findit-open,#tonight-begin){--k-text:var(--b-ink);--k-face:var(--b-main);--k-rim:var(--b-rim);--k-edge:var(--b-edge);--k-down:var(--b-main-down)}
+#findit-open,.finddoor{font-size:20px}
+.stepper button,.bay .jump,.ptimes .jump{--k-round:14px}
+.bay .jump:not(:has(.prose)){font-size:19px} .rail .stepper{padding:4px 0}
+.stepper select{background:var(--b-tone);border:1.5px solid var(--b-line);border-radius:14px;min-height:48px}
+.rail-acts{gap:8px;padding:5px 0 7px;border-top:0!important}
+:is(#now,#freeze,#time-toggle,#observing-toggle){font-size:18px;padding:6px 4px}
+/* Away from the present, the way back to it is what to do next. */
+#now.armed{--k-text:var(--b-ink);--k-face:var(--b-main);--k-rim:var(--b-rim);--k-edge:var(--b-edge);--k-down:var(--b-main-down)}
+:is(#freeze[aria-pressed=true],#time-toggle[aria-expanded=true],#observing-toggle[aria-expanded=true],.observing button[aria-pressed=true]){--k-text:var(--b-on-ink);--k-face:var(--b-on);--k-rim:var(--b-on);--k-down:var(--b-on)}
+.trouble button{font-size:18px;padding:4px 16px}
+#darkened-open{margin-top:8px;font-size:18px;font-style:normal;padding:4px 16px}
+:is(#findit-open,.finddoor,.guess button,.stepper button,.rail-acts button,.stationbar button,.sites button,.observing button,.trouble button,.bay .jump,.ptimes .jump,#darkened-open):active{
+  color:var(--k-text,var(--b-text));background:var(--k-down,var(--b-down));box-shadow:none}
+/* A tablet has the width for rise beside set, and the dial and the hours stay in one view. */
+@media (min-width:721px) and (min-height:700px){.bays{grid-template-columns:1.1fr 1.25fr .8fr}
+  .bay:not(#station-bay){display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;align-content:start} .bay:not(#station-bay) .k{grid-column:1/-1} .bay .jump{margin:0!important;width:100%}}
+/* On its side, the question of place stands beside the way in, and the dial keeps its height. */
+@media screen and (min-width:1024px) and (orientation:landscape){html[data-mode="day4"] main:has(>.guess:not([hidden]))>.invite{grid-area:1/1} html[data-mode="day4"] main>.guess{grid-area:1/2} html[data-mode="day4"] main>:is(.guess,.invite){padding-top:5px} html[data-mode="day4"] #stage#stage{padding-top:2px}
+  .bays{grid-template-columns:1fr 1.35fr .7fr} .bay .jump:not(:has(.prose)){font-size:18px;padding:0 6px;white-space:nowrap}}
+@media (max-width:430px){body #modes{margin-top:1px;padding:3px} #modes button{font-size:18px;padding:4px 11px}}
+@media (max-width:350px){#modes button{font-size:17px;padding:4px 7px}}

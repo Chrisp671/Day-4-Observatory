@@ -198,6 +198,12 @@ export interface FindItOptions {
   /** Look around with the camera: everything named, nothing sought. */
   readonly look?: boolean;
   readonly red?: boolean;
+  /** Not now but then: the sky as it will stand, with no sensors and no finding. */
+  readonly when?: number;
+  /** For setting up a telescope: "I see it" is an answer, and nothing is made of it. */
+  readonly plain?: boolean;
+  /** What the way on is called once it is found. Omitted: "Find another", which does. */
+  readonly next?: string;
   /** Read aloud, for whoever asked the caller for it: each line as it changes,
    * paced for the ear. "" stops what is being said. */
   readonly say?: (words: string) => void;

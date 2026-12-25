@@ -73,7 +73,7 @@ for (const viewport of VIEWPORTS) {
   await settle(page);
 
   // It is a real button, and it says what it does both ways.
-  assert.equal(await page.locator("#freeze").textContent(), "HOLD", `${viewport.name}: the control is not labelled HOLD`);
+  assert.equal(await page.locator("#freeze").textContent(), "Hold", `${viewport.name}: the control is not labelled Hold`);
   assert.equal(await pressed(page), "false", `${viewport.name}: HOLD starts pressed`);
   assert.match(await page.locator("#freeze").getAttribute("aria-label"), /hold/i,
     `${viewport.name}: HOLD does not say it holds`);

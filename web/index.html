@@ -340,16 +340,12 @@
     #now{flex:0 0 auto;font-family:var(--caps);font-weight:700;font-size:14px;
       letter-spacing:.1em;color:var(--gold-soft);background:transparent;
       border:0;padding:9px 12px;cursor:pointer}
-    #now:hover{color:var(--scripture)}
-    #now.armed{color:var(--sunlight)}
     /* Freeze-time (DEC-051): dressed as the rail's own word, because it is one
        of its controls. A pressed state that reads in gold and says so, rather
        than a tint on the button alone. */
     #freeze{flex:0 0 auto;font-family:var(--caps);font-weight:700;font-size:14px;
       letter-spacing:.1em;color:var(--ink-mid);background:transparent;
       border:0;border-left:1px solid var(--hair-soft);padding:9px 12px;cursor:pointer}
-    #freeze:hover{color:var(--ink-hi)}
-    #freeze[aria-pressed="true"]{color:var(--sunlight)}
     /* SET TIME (DEC-057): the rail's third word, and the door to typing a date
        and time. It is a word that is always there, not a gesture: the entry
        it opens is absent until asked for, so the rail pays for it only then. */
@@ -357,8 +353,6 @@
       letter-spacing:.1em;color:var(--ink-mid);background:transparent;
       border:0;border-left:1px solid var(--hair-soft);padding:9px 12px;cursor:pointer;
       white-space:nowrap}
-    :is(#time-toggle,#observing-toggle):hover{color:var(--ink-hi)}
-    :is(#time-toggle,#observing-toggle)[aria-expanded="true"]{color:var(--sunlight)}
     /* Pressed and focused, the same for every control on the rail. A press
        lights the control in the gold leaf's own soft gold, at an alpha the
        contrast gate measures (PRESSED in ui/contrast.ts), and turns its word
@@ -495,19 +489,14 @@
     #trouble-open{font-family:var(--caps);font-weight:700;font-size:14px;
       letter-spacing:.1em;color:var(--gold-soft);background:transparent;min-height:44px;
       border:1px solid var(--hair);padding:6px 12px;cursor:pointer}
-    #trouble-open:hover,#trouble-open[aria-expanded="true"]{color:var(--sunlight)}
     .trouble-report{margin-top:8px;display:flex;flex-direction:column;
       align-items:center;gap:6px}
-    /* DISMISS is deliberately quiet next to REPORT: reporting is the act the
-       owner wants, dismissing is the visitor declining it, and the two should
-       not compete for the same emphasis. */
     .trouble-ask{display:flex;align-items:center;gap:12px;flex-wrap:wrap;
       justify-content:center}
     #trouble-dismiss{font-family:var(--mono);font-size:14px;letter-spacing:.06em;
       color:var(--ink-mid);background:transparent;border:0;padding:6px 8px;min-height:44px;
       cursor:pointer;text-decoration:underline;
       text-underline-offset:2px;text-decoration-color:var(--hair)}
-    #trouble-dismiss:hover{color:var(--ink-hi)}
     #trouble-text{width:100%;max-width:52ch;font-family:var(--mono);font-size:16px;
       line-height:1.45;color:var(--ink-hi);background:var(--print-0);
       border:1px solid var(--hair);border-radius:3px;padding:7px 8px;
@@ -517,7 +506,6 @@
     #trouble-copy{font-family:var(--caps);font-weight:700;font-size:14px;
       letter-spacing:.1em;color:var(--gold-soft);background:transparent;min-height:44px;
       border:1px solid var(--hair);padding:5px 14px;cursor:pointer}
-    #trouble-copy:hover{color:var(--sunlight)}
     #trouble-copied{font-family:var(--mono);font-size:14px;color:var(--ink-mid)}
     .trouble-hint{font-family:var(--serif);font-style:italic;font-size:16px;
       color:var(--ink-mid);max-width:46ch;text-wrap:pretty}
@@ -1070,10 +1058,10 @@
         <!-- One stepper and its unit picker, built by the shell (DEC-073). -->
         <div id="steppers" class="stepper"></div>
         <div class="rail-acts">
-          <button id="now" aria-label="Return to the present">NOW</button>
-          <button id="freeze" aria-pressed="false" aria-label="Hold the clock where it is">HOLD</button>
-          <button id="time-toggle" aria-expanded="false" aria-controls="time-entry">SET TIME</button>
-          <button id="observing-toggle" aria-label="Observing tools" aria-expanded="false" aria-controls="observing view-options">TOOLS</button>
+          <button id="now" aria-label="Return to the present">Now</button>
+          <button id="freeze" aria-pressed="false" aria-label="Hold the clock where it is">Hold</button>
+          <button id="time-toggle" aria-expanded="false" aria-controls="time-entry">Set time</button>
+          <button id="observing-toggle" aria-label="Observing tools" aria-expanded="false" aria-controls="observing view-options">Tools</button>
         </div>
         <!-- Typing a date and time (DEC-057): the browser's own field, so a
              phone shows its own picker. Absent until SET TIME is pressed. -->
@@ -1081,7 +1069,7 @@
           <label for="time-input">DATE AND TIME</label>
           <input id="time-input" type="datetime-local" step="1" autocomplete="off"
             aria-describedby="time-entry-note">
-          <p class="timeentry-note" id="time-entry-note">The dial follows what you enter. NOW returns to the present.</p>
+          <p class="timeentry-note" id="time-entry-note">The dial follows what you enter. Now returns to the present.</p>
         </div>
       </div>
       <p class="jumpnote" role="status" id="jump-feedback" hidden></p>
@@ -1173,14 +1161,14 @@
         <p class="trouble-note" id="trouble-note" role="status"></p>
         <div class="trouble-ask">
           <button id="trouble-open" aria-expanded="false" aria-controls="trouble-report"
-            aria-label="Compose a report about this problem">REPORT THIS PROBLEM?</button>
-          <button id="trouble-dismiss" aria-label="Hide this notice">DISMISS</button>
+            aria-label="Compose a report about this problem">Report this problem?</button>
+          <button id="trouble-dismiss" aria-label="Hide this notice">Dismiss</button>
         </div>
         <div class="trouble-report" id="trouble-report" hidden>
           <label class="sr-only" for="trouble-text">The composed problem report</label>
           <textarea id="trouble-text" readonly rows="10" spellcheck="false"></textarea>
           <div class="trouble-actions">
-            <button id="trouble-copy" aria-label="Copy the report to the clipboard">COPY</button>
+            <button id="trouble-copy" aria-label="Copy the report to the clipboard">Copy</button>
             <span id="trouble-copied" role="status"></span>
           </div>
           <p class="trouble-hint">Nothing was sent. Copy this and send it however you
@@ -1273,7 +1261,7 @@
             <circle cx="70" cy="26" r="5" fill="currentColor"/>
             <text x="48" y="12">NOON</text><text x="48" y="94">MIDNIGHT</text>
           </svg>
-          <figcaption><strong>One turn is one day</strong>In Stargazer, read clockwise from noon at the top. Drag the Sun to change time. Open TOOLS to put midnight at the top instead.</figcaption>
+          <figcaption><strong>One turn is one day</strong>In Stargazer, read clockwise from noon at the top. Drag the Sun to change time. Open Tools to put midnight at the top instead.</figcaption>
         </figure>
         <figure>
           <svg aria-hidden="true" viewBox="0 0 96 96">

@@ -213,7 +213,7 @@ describe("the date and time, and the controls that set them (REQ-017, DEC-057)",
     const toggle = tag("time-toggle");
     expect(toggle).toContain('aria-expanded="false"');
     expect(toggle).toContain('aria-controls="time-entry"');
-    expect(indexHtml).toMatch(/id="time-toggle"[^>]*>SET TIME<\/button>/);
+    expect(indexHtml).toMatch(/id="time-toggle"[^>]*>Set time<\/button>/);
     expect(tag("time-entry")).toMatch(/\bhidden\b/);
     // `display:flex` on the row would otherwise beat the hidden attribute.
     expect(rule(".timeentry[hidden]")).toMatch(/display\s*:\s*none/);

@@ -173,7 +173,7 @@ describe("the Sun", () => {
 
 describe("why not, kindly", () => {
   it("needs the present, then a place", () => {
-    expect(blocked(false, false)?.line).toMatch(/press NOW/);
+    expect(blocked(false, false)?.line).toMatch(/press Now/);
     expect(blocked(true, false)?.action).toBe("location");
     expect(blocked(true, true)).toBeNull();
   });

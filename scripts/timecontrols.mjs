@@ -221,7 +221,7 @@ try {
     const toggle = page.locator("#time-toggle");
     const entry = page.locator("#time-entry");
     const field = page.locator("#time-input");
-    assert.equal(await toggle.textContent(), "SET TIME", `${vp.name}: the control is not labelled SET TIME`);
+    assert.equal(await toggle.textContent(), "Set time", `${vp.name}: the control is not labelled SET TIME`);
     assert.equal(await toggle.getAttribute("aria-expanded"), "false", `${vp.name}: SET TIME starts open`);
     assert.equal(await entry.isVisible(), false, `${vp.name}: the entry is on a page that did not ask for it`);
     const dialClosed = (await page.locator("#sky").boundingBox()).width;

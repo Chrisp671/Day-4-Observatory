@@ -12,8 +12,13 @@ const HOME = { lat: 32.65, lon: -97.38, tz: "America/Chicago", city: "Fort Worth
 const SIZES = [[320, 568], [390, 780], [844, 390], [820, 1180]];
 const errors = [];
 
+/** Six pages at a time: more than that, and a slow computer fails what the app does not. */
+let open = 0;
 async function visit(browser, [width, height], iso, station = HOME) {
+  while (open >= 6) await new Promise((r) => setTimeout(r, 50));
+  open++;
   const c = await browser.newContext({ viewport: { width, height }, hasTouch: true, timezoneId: "America/Chicago" });
+  c.once("close", () => { open--; });
   const p = await c.newPage();
   p.setDefaultTimeout(15000);
   p.on("pageerror", (e) => errors.push(e.message));
@@ -100,7 +105,7 @@ try {
       assert.equal(await p.locator(".pg-nights").count(), 0);
       assert.equal(await p.evaluate(() => localStorage.getItem("day4.nights")), null);
       await go(p, "stars");
-      await p.locator(".pg-show").first().tap();
+      await p.locator(".pg-sky").first().tap();
       assert(await p.locator("#findit").evaluate((d) => d.open), "Show me where opens Find it");
       await p.context().close();
     })(),
@@ -114,7 +119,21 @@ try {
         }, ids);
         assert.deepEqual(low, [], `${to}: a way on is out of reach or has no picture`);
       }
+      // Tonight's stars are pictures of themselves, with one short line, and the first are in sight.
       await go(p, "stars");
+      await p.waitForFunction(() => document.querySelector(".pg-sky"));
+      const cards = await p.evaluate(() => {
+        const bar = document.getElementById("bar").getBoundingClientRect().top;
+        return [...document.querySelectorAll(".pg-sky")].map((b) => {
+          const c = b.querySelector("canvas"), r = c.getBoundingClientRect(), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+          let ink = 0;
+          for (let i = 3; i < d.length; i += 4) if (d[i] > 0) ink++;
+          return { ink, wide: r.width / innerWidth, seen: r.top + r.height * 0.6 < bar, words: b.innerText.length };
+        });
+      });
+      assert(cards.length > 3 && cards.every((c) => c.ink > 200 && c.wide > 0.38 && c.words < 60), JSON.stringify(cards));
+      assert(cards.filter((c) => c.seen).length >= 2, "none of tonight's stars can be seen without scrolling");
+      await go(p, "planets");
       await p.waitForFunction(() => document.querySelector(".pg-row h3"));
       const name = await text(p, ".pg-row h3 >> nth=0");
       await p.locator(".pg-row h3").first().evaluate((e) => e.scrollIntoView({ block: "center" }));
@@ -150,12 +169,53 @@ try {
         await p.evaluate((r) => document.querySelector(r).close(), root);
       }
       await go2("#home-place", "#place");
+      await go(p, "day4"); // the instrument's buttons are of the same family
+      assert.deepEqual(await gold("body > header, main"), ["findit-open"]);
+      const odd = await p.evaluate(() => [...document.querySelectorAll(".stepper button,.rail-acts button,.bay .jump,#darkened-open")].filter((b) => {
+        const s = getComputedStyle(b);
+        return s.backgroundColor !== "rgb(24, 52, 92)" || !/Cormorant/.test(s.fontFamily) || parseFloat(s.fontSize) < 16;
+      }).map((b) => b.id || b.textContent));
+      assert.deepEqual(odd, [], "buttons of another family on the sky clock");
+      await p.locator('[aria-label="Forward one hour"]').first().tap();
+      assert((await gold("main")).includes("now"), "away from the present, the way back is not the main one");
+      await p.locator("#now").tap();
       await go(p, "scope");
       await p.locator("#sc-hand").tap();
       await p.locator("#sc-flat").tap();
       assert.deepEqual(await low("#scope", ".fi-go,.fi-quiet"), []);
       await p.context().close();
     })(),
+    ...[[390, 844, 60], [820, 1180, 60], [320, 568, 50]].map(async ([w, h, tall]) => { // the sky clock's too, and each can be read however it stands
+      const p = await visit(browser, [w, h], NIGHT);
+      await go(p, "stars");
+      await p.locator(".pg-sky").nth(3).waitFor();
+      assert.equal(await p.evaluate(() => new Set([...document.querySelectorAll(".pg-sky")].map((b) => Math.round(b.getBoundingClientRect().left))).size), 2, "the stars are not two to a row");
+      await go(p, "day4");
+      const bad = (sel) => p.evaluate(([s, t]) => {
+        const light = (c) => { const [r, g, b] = c.match(/[\d.]+/g).slice(0, 3).map((v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+        return [...document.querySelectorAll(s)].filter((b) => b.getClientRects().length > 0).flatMap((b) => {
+          const c = getComputedStyle(b), [x, y] = [light(c.color), light(c.backgroundColor)].sort((m, n) => n - m), k = (x + 0.05) / (y + 0.05);
+          return k < 4.5 || b.offsetHeight < t ? [`${b.id || b.textContent} ${b.offsetHeight}px ${k.toFixed(1)}:1`] : [];
+        });
+      }, [sel, tall]);
+      const clock = "#findit-open,.stepper button,.rail-acts button,.bay .jump,.ptimes .jump,#darkened-open,:is(.stationbar,.sites,.observing,#share,#view-options) button:not([id$=-close])";
+      assert.deepEqual(await bad(clock), [], "the sky clock as it opens");
+      await p.locator('[aria-label="Forward one hour"]').first().tap();
+      assert.deepEqual(await bad(clock), [], "away from the present");
+      for (const id of ["#freeze", "#time-toggle", "#observing-toggle"]) {
+        await p.locator(id).tap();
+        assert.deepEqual(await bad(clock), [], `${id} pressed`);
+      }
+      // The notice that something failed is of the family too; it is only looked at here.
+      await p.evaluate(() => { for (const id of ["trouble", "trouble-report"]) document.getElementById(id).hidden = false; });
+      assert.deepEqual(await bad(".trouble button"), [], "the notice that something failed");
+      for (const id of ["#station", "#orbit-open", "#earth-open"]) {
+        await p.locator(id).evaluate((b) => b.click());
+        assert.deepEqual(await bad(clock), [], `${id} open`);
+        await p.evaluate(() => document.querySelector("dialog[open]")?.close());
+      }
+      await p.context().close();
+    }),
     ...[[390, 844, 60], [320, 568, 50]].map(async ([w, h, tall]) => { // and so is every button that acts, whatever it looks like
       const p = await visit(browser, [w, h], NIGHT);
       const low = (sel) => p.evaluate(([s, t]) => [...document.querySelectorAll(s)].filter((b) => b.getClientRects().length > 0 && b.offsetHeight < t).map((b) => `${b.textContent} ${b.offsetHeight}`), [sel, tall]);
@@ -177,7 +237,38 @@ try {
       assert.equal(await text(p, "#home-place-name"), "Near Chicago?");
       await go(p, "planets");
       assert.match(await text(p, ".pg-line"), /What you can see at .* near Chicago/);
-      assert.equal(await p.locator(".pg-show").count(), 0, "nothing to point at by day");
+      // By day nothing is pointed at: the sky as it will stand is shown, and what time that is.
+      await p.evaluate(() => { globalThis.__asked = 0; const add = globalThis.addEventListener; globalThis.addEventListener = function (t, ...a) { if (/^device/.test(t)) globalThis.__asked++; return add.call(this, t, ...a); }; });
+      await go(p, "stars");
+      await p.locator(".pg-sky").first().tap();
+      assert.match(await text(p, ".fi-words"), /^At \d+:\d\d [ap]m, look /);
+      assert.equal(await p.evaluate(() => globalThis.__asked), 0, "a picture of later asked for the sensors");
+      // An evening sky and not midnight's: over the hill it still has the light of dusk.
+      const dusk = () => p.locator("#findit .fi-sky").evaluate((c) => {
+        const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+        return Math.max(...Array.from({ length: Math.floor(c.height * 0.9) }, (_, y) => { const i = (y * c.width + 4) * 4; return d[i] + d[i + 1] + d[i + 2]; }));
+      });
+      await p.waitForTimeout(400);
+      if (out) await p.screenshot({ path: `${out}/${engine}-later.png` });
+      assert(await dusk() > 350, `the evening is painted as deep night: ${await dusk()}`);
+      // Put away while it twinkles, once its stars are lit, nothing goes on being drawn.
+      await p.waitForTimeout(1600);
+      assert.equal(await p.evaluate(async () => {
+        Object.defineProperty(document, "hidden", { configurable: true, value: true });
+        Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+        document.dispatchEvent(new Event("visibilitychange"));
+        const ask = globalThis.requestAnimationFrame;
+        let asked = 0;
+        globalThis.requestAnimationFrame = (f) => { asked++; return ask(f); };
+        await new Promise((r) => setTimeout(r, 500));
+        globalThis.requestAnimationFrame = ask;
+        delete document.hidden;
+        delete document.visibilityState;
+        document.dispatchEvent(new Event("visibilitychange"));
+        return asked;
+      }), 0, "drawn for nobody");
+      await p.locator("#fi-main").tap();
+      assert.equal(await p.locator("#findit").evaluate((d) => d.open), false);
       await go(p, "home");
       await p.locator("#home-place").tap();
       await p.locator("#pl-in").fill("76133");
@@ -198,6 +289,34 @@ try {
       });
       await p.waitForFunction(() => document.querySelector("#page [data-old]") === null, null, { timeout: 70_000 });
       assert.equal(await p.evaluate(() => document.activeElement.getAttribute("aria-label") ?? document.activeElement.textContent), name);
+      await p.context().close();
+    })(),
+    (async () => { // what was found stays as it was found, however long it is looked at
+      const p = await visit(browser, [390, 780], NIGHT);
+      await p.emulateMedia({ reducedMotion: "reduce" });
+      await go(p, "planets");
+      await p.locator(".pg-show").first().tap();
+      await p.locator("#fi-main", { hasText: "I see" }).tap();
+      await p.waitForFunction(() => document.querySelector("#findit .fi-words").textContent === "You found it.");
+      await p.waitForTimeout(1300);
+      const picture = () => p.locator("#findit .fi-sky").evaluate((c) => c.toDataURL());
+      const then = await picture();
+      await p.evaluate(() => { globalThis.__later = 3 * 3_600_000; });
+      await p.waitForTimeout(2500);
+      assert(await picture() === then, "the sky moved on from what was found in it");
+      await p.context().close();
+    })(),
+    (async () => { // a star that has moved is still the same star to a keyboard
+      const p = await visit(browser, [390, 780], NIGHT);
+      await go(p, "stars");
+      const held = () => p.evaluate(() => [...document.activeElement.querySelectorAll("b,.pg-words span")].map((e) => e.textContent));
+      await p.locator(".pg-sky", { hasText: "Orion" }).focus();
+      const [name, where] = await held();
+      await p.evaluate(() => { globalThis.__later = 2 * 3_600_000; });
+      await p.waitForFunction((w) => ![...document.querySelectorAll(".pg-sky")].some((b) => b.textContent === w), name + where, { timeout: 70_000 });
+      const [still, now] = await held();
+      assert.equal(still, name, "the keyboard lost its star");
+      assert.notEqual(now, where);
       await p.context().close();
     })(),
     (async () => { // a minute passing leaves the sky where a hand turned it

@@ -136,7 +136,7 @@ export function mountScope(doc: Document, host: ScopeHost): Scope {
 
   const show = (id: string, target: SkyTarget, name: string): HTMLButtonElement => {
     const b = button(id, "fi-quiet", "Show me where", () =>
-      host.findIt.open({ target, red, onDone: (r) => { setRed(r.red); queueMicrotask(() => doc.getElementById(id)?.focus()); } }));
+      host.findIt.open({ target, red, plain: true, onDone: (r) => { setRed(r.red); queueMicrotask(() => doc.getElementById(id)?.focus()); } }));
     b.setAttribute("aria-label", `Show me where ${name} is`);
     return b;
   };

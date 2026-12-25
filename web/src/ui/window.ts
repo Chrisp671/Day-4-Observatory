@@ -96,7 +96,21 @@ export interface WindowPicture {
   /** The words over the sky: no name and no star is drawn behind them. */
   readonly words: { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number } | null;
   readonly drawMoon: (ctx: CanvasRenderingContext2D, x: number, y: number, r: number) => void;
+  /** Said on the ground beneath the chosen thing: the way to face. The compass
+   * words of the horizon give way to it. */
+  readonly facing?: string;
+  /** Each star of the figure lights as its line comes to it. */
+  readonly shine?: boolean;
 }
+
+/** Face a thing so that all of it stands clear of the words above `clearY`. */
+export function gazeOver(aim: SkyDirection, points: readonly SkyDirection[], pane: Pane, clearY: number): Gaze {
+  let pitchDeg = REST_PITCH;
+  const top = (): number => Math.min(...points.map((d) => place(d, { azimuthDeg: aim.azimuthDeg, pitchDeg }, pane)?.y ?? Infinity));
+  while (pitchDeg < MAX_PITCH && top() < clearY) pitchDeg++;
+  return { azimuthDeg: aim.azimuthDeg, pitchDeg };
+}
+export const compassWord = (azimuthDeg: number): string => COMPASS[Math.round((((azimuthDeg % 360) + 360) % 360) / 45) % 8]!;
 
 /** A repeatable 0..1 for a whole number. */
 const chance = (n: number): number => {
@@ -186,7 +200,7 @@ export function windowPainter(doc: Document): WindowPainter {
       if (!(pane.width > 0 && pane.height > 0 && pane.groundY > 0)) return;
       const now = [
         ctx, width, height, dpr, pane, gaze.azimuthDeg, gaze.pitchDeg, pic.moment, pic.sun, pic.figure, pic.drawn, pic.chosen,
-        pic.nightfall, pic.words, doc.fonts?.check("700 21px Cormorant"),
+        pic.nightfall, pic.words, pic.facing, pic.shine, doc.fonts?.check("700 21px Cormorant"),
       ];
       const same = now.length === last.length && now.every((v, i) => v === last[i]);
       last = now;
@@ -290,6 +304,34 @@ function paintBehind(ctx: CanvasRenderingContext2D, pic: WindowPicture): void {
     trace(pic.figure.lines, pic.drawn);
   }
   ctx.globalAlpha = 1;
+  if (pic.shine === true) {
+    const gold: Rgb = [247, 222, 147];
+    if (pic.figure !== null) {
+      const lines = pic.figure.lines;
+      const reached = pic.drawn * lines.reduce((n, l) => n + Math.max(0, l.length - 1), 0);
+      const lit = new Set<string>();
+      const seen = lines.flat().map(at).filter((p) => p !== null);
+      const wide = Math.max(...seen.map((p) => p.x)) - Math.min(...seen.map((p) => p.x));
+      // A small figure keeps its shape: its lights must not run together.
+      const r = clamp(wide / 6, 9, 20);
+      let i = 0;
+      for (const line of lines) {
+        line.forEach((d, j) => {
+          const age = reached - (i + j), key = `${d.azimuthDeg.toFixed(2)},${d.altitudeDeg.toFixed(2)}`;
+          const p = age < 0 || lit.has(key) ? null : at(d);
+          if (p === null) return;
+          lit.add(key);
+          // It flares as it is reached, and settles.
+          const flare = pic.drawn >= 1 ? 0 : Math.max(0, 1 - age / 2);
+          glow(p.x, p.y, r * (1 + 1.2 * flare), gold, 0.55 + 0.35 * flare);
+        });
+        i += Math.max(0, line.length - 1);
+      }
+    } else if (pic.chosen !== null) {
+      const p = at(pic.chosen);
+      if (p !== null) glow(p.x, p.y, 20 + 100 * smooth(pic.drawn, 0, 1), gold, 0.6);
+    }
+  }
 
   const dots = grain(ctx.canvas.ownerDocument);
   const weave = dots === null ? null : ctx.createPattern(dots, "repeat");
@@ -360,7 +402,7 @@ function paintBefore(ctx: CanvasRenderingContext2D, pic: WindowPicture): void {
   const moonAt = moonOf(pic);
   if (moonAt !== null) {
     // It passes behind the brand and the place, as a moon behind a cloud.
-    const under = moonAt.y < 84 && (moonAt.x < 190 || moonAt.x > w - 200);
+    const under = pic.facing === undefined && moonAt.y < 84 && (moonAt.x < 190 || moonAt.x > w - 200);
     ctx.globalAlpha = under ? 0.16 : 1;
     pic.drawMoon(ctx, moonAt.x, moonAt.y, clamp(scaleOf(pane) * 0.062, 18, 30));
     ctx.globalAlpha = 1;
@@ -399,7 +441,11 @@ function names(ctx: CanvasRenderingContext2D, pic: WindowPicture, at: (d: SkyDir
     const x = p.x;
     let y = Math.max(p.y + off, ...feet.map((v) => v + 20));
     // No room beneath, so it goes above.
-    if (y > pane.groundY - crest(x, pane.width) - 22) y = p.y - off;
+    if (y > pane.groundY - crest(x, pane.width) - 22) {
+      // Its name is over the picture already, and would lie across its own lines.
+      if (pic.facing !== undefined && lines.length > 0) continue;
+      y = p.y - off;
+    }
     if (x - half < 6 || x + half > pane.width - 6 || p.y > pane.groundY - 24 || y < 64 || within(pic, x, y, 14, half)) continue;
     if (y > pane.groundY - tall && x + half > body[0] && x - half < body[1]) continue;
     if (taken.some((b) => x + half > b[0]! - 8 && x - half < b[1]! + 8 && Math.abs(y - b[2]!) < px)) continue;
@@ -455,7 +501,7 @@ function land(ctx: CanvasRenderingContext2D, pic: WindowPicture, at: (d: SkyDire
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = WINDOW.compass;
-  COMPASS.forEach((word, i) => {
+  if (pic.facing === undefined) COMPASS.forEach((word, i) => {
     const p = at({ azimuthDeg: i * 45, altitudeDeg: 0 });
     // Clear of the two people, and only while the horizon itself is in view.
     if (p === null || p.x < 44 || p.x > w * 0.6 || p.y > groundY + 24 || p.y < groundY - 58) return;
@@ -474,6 +520,18 @@ function land(ctx: CanvasRenderingContext2D, pic: WindowPicture, at: (d: SkyDire
   ctx.lineTo(w + 6, h);
   ctx.closePath();
   ctx.fill();
+  if (pic.facing !== undefined) {
+    const x = w / 2, y = groundY + 13;
+    ctx.font = "700 25px Cormorant, Georgia, serif";
+    ctx.fillStyle = WINDOW.chosen;
+    ctx.fillText(pic.facing, x, y);
+    ctx.beginPath();
+    ctx.moveTo(x, y - 27);
+    ctx.lineTo(x - 8, y - 15);
+    ctx.lineTo(x + 8, y - 15);
+    ctx.closePath();
+    ctx.fill();
+  }
 }
 
 /** Where the two people stand, as a share of the width. */

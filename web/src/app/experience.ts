@@ -890,6 +890,7 @@ export const mountExperience = (doc: Document, host: ExperienceHost, findIt: Fin
     findIt.open({
       target: s.stop.target,
       red,
+      next: "Go on",
       // Eyes are on the sky: whoever asked to be read to is told the way.
       say: (words) => say(words.split(/(?<=[.!?])\s+/).filter((w) => w !== "")),
       onDone: (result) => win.queueMicrotask(() => {

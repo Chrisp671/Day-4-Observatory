@@ -290,6 +290,8 @@ export function mountMessier(doc: Document, host: MessierHost): MessierList {
     fresh = one.n;
     render(true);
     body.scrollTop = 0;
+    // The button under the words is gone now; Done is what comes next.
+    main.focus({ preventScroll: true });
   }
 
   function oneNodes(m: Messier, now: number): readonly Node[] {

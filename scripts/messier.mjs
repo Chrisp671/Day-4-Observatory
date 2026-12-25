@@ -139,6 +139,13 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ["chromium", "w
     await p.reload({ waitUntil: "networkidle" });
     await open(p);
     assert.equal(await p.locator("#messier .ms-board .on").count(), 1, "what was found was forgotten");
+    // Already found it: the button under the words says so at once, and a keyboard keeps its place.
+    await p.locator("#ms-42").tap();
+    await p.locator("#messier .fi-body #ms-found").press("Enter");
+    assert.equal(await p.locator("#messier .ms-big").innerText(), "Your 2nd of the 110.");
+    assert.equal(await p.evaluate(() => document.activeElement?.closest(".fi-foot") ? document.activeElement.textContent : "lost"), "Done");
+    await p.locator("#ms-undo").tap();
+    await p.locator("#ms-back").tap();
     await p.locator("#ms-37").tap();
     await p.locator("#ms-undo").tap();
     assert.equal(await p.locator("#messier .sc-count").innerText(), "110 to find");

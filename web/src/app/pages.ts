@@ -191,6 +191,7 @@ export function mountPages(doc: Document, host: PagesHost): Pages {
       const li = make("li"), words = make("span", "pg-words");
       // What to look for is on the screen it opens, beside the sky itself.
       const b = button("", "pg-door pg-sky", "", () => host.findIt.open({ target: x.target, ...(t.state === "dark" ? {} : { when: t.viewAt }) }));
+      b.dataset["is"] = x.target.name; // where it stands is in its words, and that changes
       words.append(make("b", "", x.title), make("span", "", x.where));
       b.append(c, words);
       li.append(b);
@@ -292,7 +293,7 @@ export function mountPages(doc: Document, host: PagesHost): Pages {
     if (!fresh && inner.querySelector("button:active") !== null) return;
     made = key;
     const y = root.scrollTop;
-    const nameOf = (e: Element | null): string => e?.getAttribute("aria-label") ?? e?.textContent ?? "";
+    const nameOf = (e: Element | null): string => e?.getAttribute("data-is") ?? e?.getAttribute("aria-label") ?? e?.textContent ?? "";
     const held = !fresh && inner.contains(doc.activeElement) ? doc.activeElement : null;
     inner.replaceChildren(...(which === "stars" ? stars(now) : which === "planets" ? planets(now) : more()));
     if (held !== null) {

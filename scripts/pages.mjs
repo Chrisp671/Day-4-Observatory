@@ -193,13 +193,18 @@ try {
           return k < 4.5 || b.offsetHeight < t ? [`${b.id || b.textContent} ${b.offsetHeight}px ${k.toFixed(1)}:1`] : [];
         });
       }, [sel, tall]);
-      const clock = "#findit-open,.stepper button,.rail-acts button,.bay .jump,.ptimes .jump,#darkened-open";
+      const clock = "#findit-open,.stepper button,.rail-acts button,.bay .jump,.ptimes .jump,#darkened-open,:is(.stationbar,.sites,.observing,#share,#view-options) button:not([id$=-close])";
       assert.deepEqual(await bad(clock), [], "the sky clock as it opens");
       await p.locator('[aria-label="Forward one hour"]').first().tap();
       assert.deepEqual(await bad(clock), [], "away from the present");
       for (const id of ["#freeze", "#time-toggle", "#observing-toggle"]) {
         await p.locator(id).tap();
         assert.deepEqual(await bad(clock), [], `${id} pressed`);
+      }
+      for (const id of ["#station", "#orbit-open", "#earth-open"]) {
+        await p.locator(id).evaluate((b) => b.click());
+        assert.deepEqual(await bad(clock), [], `${id} open`);
+        await p.evaluate(() => document.querySelector("dialog[open]")?.close());
       }
       await p.context().close();
     }),
@@ -276,6 +281,19 @@ try {
       });
       await p.waitForFunction(() => document.querySelector("#page [data-old]") === null, null, { timeout: 70_000 });
       assert.equal(await p.evaluate(() => document.activeElement.getAttribute("aria-label") ?? document.activeElement.textContent), name);
+      await p.context().close();
+    })(),
+    (async () => { // a star that has moved is still the same star to a keyboard
+      const p = await visit(browser, [390, 780], NIGHT);
+      await go(p, "stars");
+      const held = () => p.evaluate(() => [...document.activeElement.querySelectorAll("b,.pg-words span")].map((e) => e.textContent));
+      await p.locator(".pg-sky", { hasText: "Orion" }).focus();
+      const [name, where] = await held();
+      await p.evaluate(() => { globalThis.__later = 2 * 3_600_000; });
+      await p.waitForFunction((w) => ![...document.querySelectorAll(".pg-sky")].some((b) => b.textContent === w), name + where, { timeout: 70_000 });
+      const [still, now] = await held();
+      assert.equal(still, name, "the keyboard lost its star");
+      assert.notEqual(now, where);
       await p.context().close();
     })(),
     (async () => { // a minute passing leaves the sky where a hand turned it

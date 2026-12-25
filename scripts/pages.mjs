@@ -12,8 +12,13 @@ const HOME = { lat: 32.65, lon: -97.38, tz: "America/Chicago", city: "Fort Worth
 const SIZES = [[320, 568], [390, 780], [844, 390], [820, 1180]];
 const errors = [];
 
+/** Six pages at a time: more than that, and a slow computer fails what the app does not. */
+let open = 0;
 async function visit(browser, [width, height], iso, station = HOME) {
+  while (open >= 6) await new Promise((r) => setTimeout(r, 50));
+  open++;
   const c = await browser.newContext({ viewport: { width, height }, hasTouch: true, timezoneId: "America/Chicago" });
+  c.once("close", () => { open--; });
   const p = await c.newPage();
   p.setDefaultTimeout(15000);
   p.on("pageerror", (e) => errors.push(e.message));

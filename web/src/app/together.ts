@@ -4,7 +4,7 @@
  * The message it writes names no place: only the two clocks, and where to look.
  */
 import { civilIn, civil } from "../engine/civil";
-import { sunAltitude } from "../engine/nightsky";
+import { separationDeg, sunAltitude } from "../engine/nightsky";
 import { fmt12 } from "./clock12";
 import { DARK_ENOUGH_ALTITUDE_DEG } from "./constellations";
 import type { FindSky, SkyThing } from "./findit-contract";
@@ -57,11 +57,18 @@ function sharedDark(from: number, a: Station, b: Station): number[] {
   return dark;
 }
 
+/** What it costs to wait for the next night: with this, what is left of tonight is
+ * kept while either end of it is a decent hour, late evening or early morning, and
+ * nobody is asked out at three when tomorrow evening would do. */
+const WAIT = 6;
+
 /** The best of those moments. */
 function best(dark: readonly number[], here: Station, there: Station, sky: FindSky): Meeting | null {
-  const times = dark.map((at) => {
+  let later = false;
+  const times = dark.map((at, i) => {
+    if (i > 0 && at - dark[i - 1]! > STEP) later = true; // it was light between: another night
     const a = unkind(hourAt(at, here)), b = unkind(hourAt(at, there));
-    return { at, cost: 1.5 * Math.max(a, b) + Math.min(a, b) };
+    return { at, cost: 1.5 * Math.max(a, b) + Math.min(a, b) + (later ? WAIT : 0) };
   });
   times.sort((a, b) => a.cost - b.cost || a.at - b.at);
   let found: Meeting | null = null, least = Infinity;
@@ -86,6 +93,10 @@ export function meet(from: number, here: Station, there: Station, sky: FindSky):
   }
   return null;
 }
+
+/** The stars far enough from the Moon to be drawn beside it, for it is drawn larger than it is. */
+export const besideMoon = <T extends { readonly direction: SkyThing["direction"] }>(stars: readonly T[], moon: SkyThing["direction"]): T[] =>
+  stars.filter((s) => separationDeg(s.direction, moon) > 6);
 
 /** How far the Moon's face is turned, clockwise, for whoever sees it there: its
  * north keeps to the pole of the sky, so over Sydney it hangs upside down. */

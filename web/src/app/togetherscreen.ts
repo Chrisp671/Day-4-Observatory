@@ -10,8 +10,7 @@ import { findSky } from "./findsky";
 import { pass } from "./invite";
 import type { Station } from "./location";
 import { drawPatch } from "./skypatch";
-import { APART_WORDS, dayWord, faceTurn, inline, meet, message, plainDay, type Meeting } from "./together";
-import { separationDeg } from "../engine/nightsky";
+import { APART_WORDS, besideMoon, dayWord, faceTurn, inline, meet, message, plainDay, type Meeting } from "./together";
 import { THEME } from "../ui/theme";
 
 export interface Town { readonly label: string; readonly station: Station }
@@ -119,7 +118,7 @@ export function mountTogether(doc: Document, host: TogetherHost): Together {
     c.setAttribute("aria-hidden", "true");
     const kind = thing.target.kind, aim = thing.direction, stars = sky.behind(at, s).stars;
     drawPatch(c, aim, kind === "constellation" ? sky.figure(thing.target.name, at, s) : null,
-      kind === "moon" ? stars.filter((x) => separationDeg(x.direction, aim) > 6) : kind === "planet" ? [...stars, { direction: aim, mag: -2.5, name: thing.target.name }] : stars, dpr);
+      kind === "moon" ? besideMoon(stars, aim) : kind === "planet" ? [...stars, { direction: aim, mag: -2.5, name: thing.target.name }] : stars, dpr);
     const ctx = c.getContext("2d");
     if (kind === "moon" && ctx !== null) {
       // The same Moon hangs differently over each of them: its whole face turns.

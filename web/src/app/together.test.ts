@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { sunAltitude } from "../engine/nightsky";
 import { findSky } from "./findsky";
 import type { Station } from "./location";
-import { dayWord, faceTurn, meet, message, unkind } from "./together";
+import { besideMoon, dayWord, faceTurn, meet, message, unkind } from "./together";
 
 const place = (lat: number, lon: number, tz: string, city: string): Station => ({ lat, lon, tz, city });
 const TEXAS = place(32.65, -97.38, "America/Chicago", "Fort Worth, Texas, US");
@@ -81,6 +81,17 @@ describe("one moment for two places", () => {
     expect(performance.now() - began).toBeLessThan(3000);
   });
 
+  it("keeps tonight while it is not too late, and lets the small hours go", () => {
+    // Fort Worth, December 22: the Moon is up all evening and all night, and tomorrow evening too.
+    const at = (h: string): number => meet(Date.parse(h), TEXAS, TEXAS, sky)!.at - Date.parse(h);
+    expect(at("2026-12-23T04:40:00Z")).toBeLessThan(HOUR); // asked at 10:40 pm
+    expect(at("2026-12-23T05:20:00Z")).toBeLessThan(8 * HOUR); // at 11:20 pm: this night still, before it is light
+    for (const h of ["2026-12-23T05:20:00Z", "2026-12-23T07:00:00Z", "2026-12-23T08:30:00Z"]) { // and at 1 and 2:30 am
+      const hour = new Date(Date.parse(h) + at(h) - 6 * HOUR).getUTCHours();
+      expect(hour >= 5 && hour < 23, `asked at ${h}, sent out at ${hour}`).toBe(true);
+    }
+  });
+
   it("costs most in the small hours", () => {
     expect(unkind(20)).toBe(0);
     for (const h of [0, 6, 23]) expect(unkind(h)).toBeLessThan(unkind(3));
@@ -88,6 +99,10 @@ describe("one moment for two places", () => {
 });
 
 describe("the face of the Moon", () => {
+  it("has no star drawn on it", () => {
+    const s = (az: number) => ({ direction: { azimuthDeg: az, altitudeDeg: 0 } });
+    expect(besideMoon([s(100), s(104), s(108)], { azimuthDeg: 100, altitudeDeg: 0 })).toEqual([s(108)]);
+  });
   const deg = (az: number, alt: number, lat: number): number => faceTurn({ azimuthDeg: az, altitudeDeg: alt }, lat) * 180 / Math.PI;
   it("is upright due south of a northern town, and upside down due north of a southern one", () => {
     expect(deg(180, 40, 45)).toBeCloseTo(0, 5);

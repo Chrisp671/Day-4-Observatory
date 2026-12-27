@@ -34,10 +34,12 @@ export function unkind(hour: number): number {
 }
 const hourAt = (at: number, s: Station): number => { const c = readAt(at, s.tz); return c.hour + c.minute / 60; };
 
-/** The Moon is what two people look at; then a planet nobody can mistake; then the stars. */
-function plain(a: SkyThing, b: SkyThing): number {
-  const kind = a.target.kind === "moon" ? 0 : a.target.name === "Venus" || a.target.name === "Jupiter" ? 2 : 3;
-  return kind + (Math.min(a.direction.altitudeDeg, b.direction.altitudeDeg) < 15 ? 1.5 : 0);
+/** The Moon is what two people look at; then a planet, best one nobody can mistake;
+ * then the stars. Being low costs less than the step from any planet to the stars. */
+export function plain(a: SkyThing, b: SkyThing): number {
+  const { kind, name } = a.target;
+  const rank = kind === "moon" ? 0 : kind === "planet" ? (name === "Venus" || name === "Jupiter" ? 2 : 2.5) : 4.5;
+  return rank + (Math.min(a.direction.altitudeDeg, b.direction.altitudeDeg) < 15 ? 1.5 : 0);
 }
 
 const bothBelow = (altitudeDeg: number, at: number, a: Station, b: Station): boolean =>
@@ -144,5 +146,5 @@ export function message(m: Meeting, now: number, here: Station, there: Station):
     : `${/^(To|This)/.test(day) ? day : `On ${day}`} at ${theirs}${theirs === mine ? "" : ` your time, ${mine} mine`}`;
   return `${when}, let's look at ${inline(m.there.title)} together. ${whereWords(m.there.direction)} I'll be looking at the same moment.`;
 }
-/** For two whose nights never meet. */
+/** For two who never have one thing well up in the dark at one moment. */
 export const APART_WORDS = "I looked up at the night sky and thought of you. When it gets dark where you are, look up too.";

@@ -176,6 +176,7 @@ function moveStation(next: Station, action: "preview" | "restore" | "keep" = "ke
   if (action === "restore") refine();
   home.refresh();
   pages.refresh();
+  together.moved();
   if (action === "keep") place.done();
 }
 /** Settle a map preview: this place from now on, or back to the one before it. */

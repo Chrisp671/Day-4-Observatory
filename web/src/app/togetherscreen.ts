@@ -28,6 +28,8 @@ export interface Together {
   open(): void;
   /** The list of towns arrived. */
   again(): void;
+  /** The viewer's own place changed. */
+  moved(): void;
 }
 const HOUR = 3_600_000;
 
@@ -132,10 +134,11 @@ export function mountTogether(doc: Document, host: TogetherHost): Together {
     f.append(c, cap);
     return f;
   }
-  let paint = (): void => {};
+  let paint = (): void => {}, asked = 0;
   function look(from: number): void {
     if (town === null) return;
     const now = Date.now(), here = host.station(), there = town.station, first = from < now + HOUR;
+    asked = from;
     found = meet(from, here, there, reckon);
     paint = () => {};
     const to = town.label.split(",")[0]!;
@@ -147,16 +150,16 @@ export function mountTogether(doc: Document, host: TogetherHost): Together {
     const after = make("p", "sc-note", "A link to this app goes with it. No place does.");
     if (found === null) {
       words = APART_WORDS;
-      title.textContent = "Your nights take turns";
+      title.textContent = "Each on your own night";
       const why = make("p", "sc-lead");
-      why.append("When it is dark where you are, it is light in ", make("span", "tg-name", to), ", all year. You cannot look at one moment, but you can each look on your own night.");
+      why.append("You and ", make("span", "tg-name", to), " are so far apart that no one thing is high in the dark for you both at the same moment, all year. But you can each look up on your own night.");
       body.replaceChildren(why, letter, after, said);
     } else {
       words = message(found, now, here, there);
       const m = found, day = dayWord(m.at, now, here.tz);
       title.textContent = `${day}, look at ${inline(m.here.title)}`;
       const lead = make("p", "sc-lead");
-      if (first && m.at > now + 24 * HOUR) lead.append("Your dark skies do not meet tonight. This is the first night they do.");
+      if (first && m.at > now + 24 * HOUR) lead.append("Tonight has no moment that works for you both. This is the first night that does.");
       else lead.append("One moment, and you can both see it.");
       const pair = make("div", "tg-pair");
       paint = () => pair.replaceChildren(half("You", m.here, m.at, here, plainDay(m.at, now, here.tz)), half(to, m.there, m.at, there, plainDay(m.at, now, there.tz)));
@@ -183,5 +186,16 @@ export function mountTogether(doc: Document, host: TogetherHost): Together {
       ask();
     },
     again: () => { if (dialog.open && town === null) find(); },
+    moved() {
+      if (!dialog.open) return;
+      if (town !== null) {
+        look(asked);
+        said.textContent = "Your location has changed, so this is worked out again.";
+        return;
+      }
+      const typing = doc.activeElement === input;
+      ask();
+      if (typing) input.focus();
+    },
   };
 }

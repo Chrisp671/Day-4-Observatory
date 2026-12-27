@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { sunAltitude } from "../engine/nightsky";
 import { findSky } from "./findsky";
 import type { Station } from "./location";
-import { afterNight, besideMoon, dayWord, faceTurn, meet, message, unkind } from "./together";
+import { afterNight, besideMoon, dayWord, faceTurn, meet, message, plain, unkind } from "./together";
 
 const place = (lat: number, lon: number, tz: string, city: string): Station => ({ lat, lon, tz, city });
 const TEXAS = place(32.65, -97.38, "America/Chicago", "Fort Worth, Texas, US");
@@ -103,6 +103,16 @@ describe("one moment for two places", () => {
         at = next;
       }
     });
+
+  it("puts the Moon before any planet, and any planet before the stars, each as low or as high", () => {
+    const thing = (kind: "moon" | "planet" | "constellation", name: string, altitudeDeg: number) =>
+      ({ target: { kind, name }, direction: { azimuthDeg: 180, altitudeDeg } }) as never;
+    const cost = (...a: Parameters<typeof thing>) => plain(thing(...a), thing(...a));
+    for (const p of ["Mercury", "Venus", "Mars", "Jupiter", "Saturn"]) {
+      expect(cost("planet", p, 9), p).toBeLessThan(cost("constellation", "Orion", 60));
+      expect(cost("moon", "Moon", 9), p).toBeLessThan(cost("planet", p, 60));
+    }
+  });
 
   it("costs most in the small hours", () => {
     expect(unkind(20)).toBe(0);

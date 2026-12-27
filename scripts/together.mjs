@@ -11,14 +11,14 @@ const HOME = { lat: 32.65, lon: -97.38, tz: "America/Chicago", city: "Fort Worth
 const OPPOSITE = { lat: 31.95, lon: -64.14, tz: "America/Chicago", city: "At sea" }; // from Perth
 const SIZES = [[320, 568], [390, 780], [844, 390], [820, 1180]];
 
-async function visit(browser, { size = [390, 780], iso = NIGHT, station = HOME, share = true, slow = null } = {}) {
+async function visit(browser, { size = [390, 780], iso = NIGHT, station = HOME, share = true, slow = null, held = false } = {}) {
   const c = await browser.newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 2, hasTouch: true, timezoneId: "America/Chicago" });
   const p = await c.newPage();
   p.setDefaultTimeout(15000);
   p.errors = []; p.asked = [];
   p.on("pageerror", (e) => p.errors.push(e.message));
   p.on("request", (r) => p.asked.push(r.url()));
-  await p.addInitScript(([from, s, can]) => {
+  await p.addInitScript(([from, s, can, hold]) => {
     const by = from - Date.now(), Real = Date;
     globalThis.Date = class extends Real {
       constructor(...a) { if (a.length === 0) super(Real.now() + by); else super(...a); }
@@ -26,15 +26,22 @@ async function visit(browser, { size = [390, 780], iso = NIGHT, station = HOME, 
     };
     if (s) localStorage.setItem("day4-observatory.station", JSON.stringify(s));
     globalThis.__sent = [];
+    if (hold) navigator.geolocation.getCurrentPosition = (yes) => { globalThis.__answer = yes; };
     Object.defineProperty(navigator, "share", { configurable: true, value: can ? async (d) => { globalThis.__sent.push(d); } : undefined });
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (t) => { globalThis.__sent.push(t); } } });
-  }, [Date.parse(iso), station, share]);
+  }, [Date.parse(iso), station, share, held]);
   await p.goto(url, { waitUntil: "networkidle" });
   await p.locator("#bar [data-go=more]").tap();
   if (size[0] < 700) assert(await p.evaluate(() => { // on a phone, in reach without scrolling, and with its picture
     const b = document.getElementById("pg-together"), bar = document.getElementById("bar").getBoundingClientRect().top;
     return b !== null && b.getBoundingClientRect().top + 48 <= bar && b.querySelector("svg,canvas") !== null;
   }), "Look up together is not there, is out of reach, or has no picture");
+  if (held) { // asked where it is, and the sheet closed before the answer
+    await p.locator("#pg-place").tap();
+    await p.locator("#pl-locate").tap();
+    await p.locator("#pl-close").tap();
+    await p.waitForFunction(() => globalThis.__answer !== undefined && !document.querySelector("dialog[open]"));
+  }
   if (slow) await p.route("**/brightsky.json*", async (r) => { await slow; await r.continue(); });
   await p.locator("#pg-together").tap();
   return p;
@@ -118,12 +125,12 @@ try {
   { // the ends of the earth
     const p = await visit(browser, { iso: JUNE });
     await pick(p, "Murmansk", "Murmansk");
-    assert.match(await text(p, "#together .fi-body"), /do not meet tonight/);
+    assert.match(await text(p, "#together .fi-body"), /Tonight has no moment that works/);
     await sound(p, `${engine}-later`);
     await done(p);
     const q = await visit(browser, { station: OPPOSITE });
     await pick(q, "Perth", "Western Australia");
-    assert.equal(await text(q, "#tg-title"), "Your nights take turns");
+    assert.equal(await text(q, "#tg-title"), "Each on your own night");
     await sound(q, `${engine}-never`);
     await done(q);
   }
@@ -143,6 +150,19 @@ try {
     const after = await ink();
     assert(after.length === 2 && after.every((n, i) => n > before[i] + 50), `the stars came and were not painted: ${before} then ${after}, ${await text(p, "#tg-title")}`);
     assert.equal(await text(p, "#tg-words"), words, "the stars arriving changed the moment");
+    await done(p);
+  }
+
+  { // the phone says where it is after the choice is made: "You" is then the new place, and so are the words
+    const p = await visit(browser, { station: { lat: 40.71, lon: -74.01, tz: "America/New_York", city: "New York, New York, US" }, held: true });
+    await pick(p, "Portland", "Oregon");
+    const before = await text(p, "#tg-words"), mine = await text(p, ".tg-time >> nth=0");
+    await p.evaluate(() => globalThis.__answer({ coords: { latitude: 32.65, longitude: -97.38, accuracy: 20 } }));
+    await p.waitForFunction((w) => document.getElementById("tg-words").innerText !== w, before);
+    const now = flat(await text(p, ".tg-time >> nth=0"));
+    assert.notEqual(now, flat(mine), "the old place's clock is still shown as yours");
+    assert(flat(await text(p, "#tg-words")).includes(`${now} mine`));
+    assert.match(await text(p, "#tg-said"), /location has changed/);
     await done(p);
   }
 

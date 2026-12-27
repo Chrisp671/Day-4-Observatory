@@ -6,12 +6,13 @@
 import { civilIn, civil } from "../engine/civil";
 import { separationDeg, sunAltitude } from "../engine/nightsky";
 import { fmt12 } from "./clock12";
-import { DARK_ENOUGH_ALTITUDE_DEG } from "./constellations";
 import type { FindSky, SkyThing } from "./findit-contract";
 import type { Station } from "./location";
 import { whereWords } from "./tonight";
 
 const HOUR = 3_600_000, DAY = 24 * HOUR, STEP = HOUR / 4;
+/** The Sun this low, and the sky that findsky.ts answers with has its stars. */
+const DARK_ENOUGH_ALTITUDE_DEG = -6;
 /** After this long with no shared dark there will be none: the year has gone round. */
 const YEAR_DAYS = 367;
 

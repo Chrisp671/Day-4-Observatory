@@ -111,7 +111,7 @@ try {
     })(),
     ...[[390, 780], [320, 568]].map(async (size) => { // the ways on are in reach without scrolling, and all of a row finds its star
       const p = await visit(browser, size, NIGHT);
-      for (const [to, ids] of [["stars", ["pg-messier", "pg-all"]], ["planets", ["pg-all"]], ["more", ["pg-together", "pg-invite", "pg-clock", "pg-keepsake", "pg-place"]]]) {
+      for (const [to, ids] of [["stars", ["pg-messier", "pg-all"]], ["planets", ["pg-all"]], ["more", ["pg-invite", "pg-clock", "pg-keepsake", "pg-place"]]]) {
         await go(p, to);
         const low = await p.evaluate((all) => {
           const bar = document.getElementById("bar").getBoundingClientRect().top;

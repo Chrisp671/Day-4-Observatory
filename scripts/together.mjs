@@ -31,6 +31,10 @@ async function visit(browser, { size = [390, 780], iso = NIGHT, station = HOME, 
   }, [Date.parse(iso), station, share]);
   await p.goto(url, { waitUntil: "networkidle" });
   await p.locator("#bar [data-go=more]").tap();
+  if (size[0] < 700) assert(await p.evaluate(() => { // on a phone, in reach without scrolling, and with its picture
+    const b = document.getElementById("pg-together"), bar = document.getElementById("bar").getBoundingClientRect().top;
+    return b !== null && b.getBoundingClientRect().top + 48 <= bar && b.querySelector("svg,canvas") !== null;
+  }), "Look up together is not there, is out of reach, or has no picture");
   await p.locator("#pg-together").tap();
   return p;
 }

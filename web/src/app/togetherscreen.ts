@@ -133,10 +133,12 @@ export function mountTogether(doc: Document, host: TogetherHost): Together {
     f.append(c, cap);
     return f;
   }
+  let paint = (): void => {};
   function look(from: number): void {
     if (town === null) return;
     const now = Date.now(), here = host.station(), there = town.station, first = from < now + HOUR;
     found = meet(from, here, there, reckon);
+    paint = () => {};
     const to = town.label.split(",")[0]!;
     foot.hidden = false;
     said.textContent = "";
@@ -158,7 +160,8 @@ export function mountTogether(doc: Document, host: TogetherHost): Together {
       if (first && m.at > now + 24 * HOUR) lead.append("Your dark skies do not meet tonight. This is the first night they do.");
       else lead.append("One moment, and you can both see it.");
       const pair = make("div", "tg-pair");
-      pair.append(half("You", m.here, m.at, here, plainDay(m.at, now, here.tz)), half(to, m.there, m.at, there, plainDay(m.at, now, there.tz)));
+      paint = () => pair.replaceChildren(half("You", m.here, m.at, here, plainDay(m.at, now, here.tz)), half(to, m.there, m.at, there, plainDay(m.at, now, there.tz)));
+      paint();
       body.replaceChildren(lead, pair, letter, after, said, button("tg-next", "fi-quiet sc-wide", "Try another night", () => {
         // From the middle of the next day, by this one: the night after it.
         look(m.at + 12 * HOUR);
@@ -175,7 +178,8 @@ export function mountTogether(doc: Document, host: TogetherHost): Together {
   return {
     open() {
       if (dialog.open) return;
-      void sky.load();
+      // Someone may choose before the stars arrive: then the same two skies are painted again, with them.
+      void sky.load().then((ok) => { if (ok && dialog.open && town !== null) paint(); });
       input.value = "";
       dialog.showModal();
       ask();

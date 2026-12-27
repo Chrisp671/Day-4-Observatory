@@ -14,8 +14,6 @@ import { whereWords } from "./tonight";
 const HOUR = 3_600_000, DAY = 24 * HOUR, STEP = HOUR / 4;
 /** After this long with no shared dark there will be none: the year has gone round. */
 const YEAR_DAYS = 367;
-/** How far two nights overlap changes slowly, so far-apart places are looked at every few days. */
-const SKIP_DAYS = 3;
 
 export interface Meeting {
   readonly at: number;
@@ -42,19 +40,31 @@ function plain(a: SkyThing, b: SkyThing): number {
   return kind + (Math.min(a.direction.altitudeDeg, b.direction.altitudeDeg) < 15 ? 1.5 : 0);
 }
 
-const bothDark = (at: number, a: Station, b: Station): boolean =>
-  sunAltitude(at, a.lat, a.lon) < DARK_ENOUGH_ALTITUDE_DEG && sunAltitude(at, b.lat, b.lon) < DARK_ENOUGH_ALTITUDE_DEG;
+const bothBelow = (altitudeDeg: number, at: number, a: Station, b: Station): boolean =>
+  sunAltitude(at, a.lat, a.lon) < altitudeDeg && sunAltitude(at, b.lat, b.lon) < altitudeDeg;
+/** The Sun moves 15 degrees an hour at most, so in the 22 and a half minutes from the
+ * middle of four quarter hours to either end, under 6: a Sun higher than this at the
+ * middle is not down at any of the four. */
+const NEAR_DARK_ALTITUDE_DEG = DARK_ENOUGH_ALTITUDE_DEG + 6.5;
 
-/** The best moment of the day that begins at `from`. */
-function within(from: number, here: Station, there: Station, sky: FindSky): Meeting | null {
-  const times: { readonly at: number; readonly cost: number }[] = [];
-  for (let at = Math.ceil(from / STEP) * STEP; at < from + DAY; at += STEP) {
-    if (!bothDark(at, here, there)) continue;
-    const a = unkind(hourAt(at, here)), b = unkind(hourAt(at, there));
-    times.push({ at, cost: 1.5 * Math.max(a, b) + Math.min(a, b) });
+/** The quarter hours of the day that begins at `from` at which it is dark for both. */
+function sharedDark(from: number, a: Station, b: Station): number[] {
+  const dark: number[] = [];
+  for (let four = Math.ceil(from / STEP) * STEP; four < from + DAY; four += 4 * STEP) {
+    if (!bothBelow(NEAR_DARK_ALTITUDE_DEG, four + 1.5 * STEP, a, b)) continue;
+    for (let at = four; at < four + 4 * STEP && at < from + DAY; at += STEP) if (bothBelow(DARK_ENOUGH_ALTITUDE_DEG, at, a, b)) dark.push(at);
   }
+  return dark;
+}
+
+/** The best of those moments. */
+function best(dark: readonly number[], here: Station, there: Station, sky: FindSky): Meeting | null {
+  const times = dark.map((at) => {
+    const a = unkind(hourAt(at, here)), b = unkind(hourAt(at, there));
+    return { at, cost: 1.5 * Math.max(a, b) + Math.min(a, b) };
+  });
   times.sort((a, b) => a.cost - b.cost || a.at - b.at);
-  let best: Meeting | null = null, least = Infinity;
+  let found: Meeting | null = null, least = Infinity;
   for (const { at, cost } of times) {
     if (cost >= least) break;
     const theirs = sky.moment(at, there).things;
@@ -62,29 +72,17 @@ function within(from: number, here: Station, there: Station, sky: FindSky): Meet
       const same = theirs.find((t) => t.target.kind === mine.target.kind && t.target.name === mine.target.name);
       if (same === undefined || cost + plain(mine, same) >= least) continue;
       least = cost + plain(mine, same);
-      best = { at, here: mine, there: same };
+      found = { at, here: mine, there: same };
     }
   }
-  return best;
+  return found;
 }
 
 /** The first night, from `from` on, on which both can see one thing; null when no night of the year will do. */
 export function meet(from: number, here: Station, there: Station, sky: FindSky): Meeting | null {
-  let skipped = false, close = 0;
-  for (let d = 0; d < YEAR_DAYS;) {
-    const day = from + d * DAY;
-    let shared = false;
-    for (let h = 0; h < 24 && !shared; h += 0.5) shared = bothDark(day + h * HOUR, here, there);
-    if (shared && skipped) { // it may have begun on a day that was passed over
-      close = d;
-      d -= SKIP_DAYS - 1;
-      skipped = false;
-      continue;
-    }
-    const found = shared ? within(day, here, there, sky) : null;
+  for (let d = 0; d < YEAR_DAYS; d++) {
+    const found = best(sharedDark(from + d * DAY, here, there), here, there, sky);
     if (found !== null) return found;
-    skipped = !shared && d >= close;
-    d += skipped ? SKIP_DAYS : 1;
   }
   return null;
 }

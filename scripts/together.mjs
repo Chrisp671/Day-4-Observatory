@@ -11,7 +11,7 @@ const HOME = { lat: 32.65, lon: -97.38, tz: "America/Chicago", city: "Fort Worth
 const OPPOSITE = { lat: 31.95, lon: -64.14, tz: "America/Chicago", city: "At sea" }; // from Perth
 const SIZES = [[320, 568], [390, 780], [844, 390], [820, 1180]];
 
-async function visit(browser, { size = [390, 780], iso = NIGHT, station = HOME, share = true } = {}) {
+async function visit(browser, { size = [390, 780], iso = NIGHT, station = HOME, share = true, slow = null } = {}) {
   const c = await browser.newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 2, hasTouch: true, timezoneId: "America/Chicago" });
   const p = await c.newPage();
   p.setDefaultTimeout(15000);
@@ -35,6 +35,7 @@ async function visit(browser, { size = [390, 780], iso = NIGHT, station = HOME, 
     const b = document.getElementById("pg-together"), bar = document.getElementById("bar").getBoundingClientRect().top;
     return b !== null && b.getBoundingClientRect().top + 48 <= bar && b.querySelector("svg,canvas") !== null;
   }), "Look up together is not there, is out of reach, or has no picture");
+  if (slow) await p.route("**/brightsky.json*", async (r) => { await slow; await r.continue(); });
   await p.locator("#pg-together").tap();
   return p;
 }
@@ -126,6 +127,25 @@ try {
     await sound(q, `${engine}-never`);
     await done(q);
   }
+  { // the stars arrive after the choice is made: the same moment, painted again with them
+    let arrive;
+    const p = await visit(browser, { iso: "2026-08-12T22:00:00Z", slow: new Promise((r) => { arrive = r; }) });
+    await pick(p, "Portland", "Oregon");
+    const ink = () => p.evaluate(() => [...document.querySelectorAll(".tg-pair canvas")].map((c) => {
+      const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++;
+      return n;
+    }));
+    const before = await ink(), words = await text(p, "#tg-words");
+    arrive();
+    await p.waitForTimeout(1200);
+    const after = await ink();
+    assert(after.length === 2 && after.every((n, i) => n > before[i] + 50), `the stars came and were not painted: ${before} then ${after}, ${await text(p, "#tg-title")}`);
+    assert.equal(await text(p, "#tg-words"), words, "the stars arriving changed the moment");
+    await done(p);
+  }
+
   { // no share sheet; and no place of one's own
     const s = await visit(browser);
     await pick(s, "Sydney", "New South Wales");

@@ -57,6 +57,24 @@ describe("one moment for two places", () => {
     }
   });
 
+  it("takes a shared dark of a few minutes, whatever minute it is asked at", () => {
+    // So far north in June the dark lasts minutes: a quarter hour falls in it, and it may miss every half hour.
+    let short = 0;
+    for (let lat = 59.9; lat < 60; lat += 0.005) {
+      const b = place(lat, -97, "America/Winnipeg", "North"), from = Date.parse("2026-06-20T20:13:00Z");
+      const dark: number[] = [];
+      for (let t = Math.ceil(from / (HOUR / 4)) * (HOUR / 4); t < from + 24 * HOUR; t += HOUR / 4) {
+        if (sunAltitude(t, TEXAS.lat, TEXAS.lon) < -6 && sunAltitude(t, b.lat, b.lon) < -6) dark.push(t);
+      }
+      if (dark.length !== 1 || sky.moment(dark[0]!, TEXAS).things.length === 0) continue;
+      const theirs = sky.moment(dark[0]!, b).things.map((t) => t.target.name);
+      if (!sky.moment(dark[0]!, TEXAS).things.some((t) => theirs.includes(t.target.name))) continue;
+      short++;
+      expect(meet(from, TEXAS, b, sky)?.at, `latitude ${lat}`).toBe(dark[0]);
+    }
+    expect(short).toBeGreaterThan(3);
+  });
+
   it("says never, and soon, where the nights take turns", () => {
     const began = performance.now();
     expect(meet(NOW, TEXAS, FAR, sky)).toBeNull();

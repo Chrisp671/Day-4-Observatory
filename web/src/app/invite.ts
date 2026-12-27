@@ -11,11 +11,13 @@ export const bareLink = (href: string): string => {
 };
 
 /** What to say about it, or "" when the share sheet said it all. */
-export async function invite(win: Window): Promise<string> {
+export const invite = (win: Window): Promise<string> => pass(win, INVITE_WORDS);
+
+export async function pass(win: Window, words: string): Promise<string> {
   const url = bareLink(win.location.href), nav = win.navigator;
   if (typeof nav.share === "function") {
     try {
-      await nav.share({ title: "Day4 Observatory", text: INVITE_WORDS, url });
+      await nav.share({ title: "Day4 Observatory", text: words, url });
       return "";
     } catch (e) {
       // Closing the sheet is an answer, not a fault.
@@ -23,9 +25,9 @@ export async function invite(win: Window): Promise<string> {
     }
   }
   try {
-    await nav.clipboard.writeText(`${INVITE_WORDS} ${url}`);
+    await nav.clipboard.writeText(`${words} ${url}`);
     return "Copied. Paste it into a message.";
   } catch {
-    return `Send them this: ${url}`;
+    return `Send them this: ${words === INVITE_WORDS ? "" : `${words} `}${url}`;
   }
 }

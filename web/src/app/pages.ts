@@ -4,20 +4,20 @@
  * full lists and their figures are one tap on, for whoever wants every one.
  */
 import { PLANET_PHOTOS } from "../ui/photos";
-import { STAR_TINT, THEME, WINDOW } from "../ui/theme";
-import { place } from "../ui/window";
+import { THEME, WINDOW } from "../ui/theme";
 import { fmt12, unbroken } from "./clock12";
 import { eyepiece } from "./eyepiece";
 import { foundWords, loadFound, MESSIER } from "./messier";
 import { drawMoon } from "./experience";
-import type { FindIt, SkyFigure, SkyStar } from "./findit-contract";
+import type { FindIt, SkyFigure } from "./findit-contract";
 import { findSky } from "./findsky";
 import { invite } from "./invite";
 import type { Station } from "./location";
 import { planetLines } from "./planetlines";
 import { countWords, dayWords, forgetNights, listWords, loadNights } from "./nights";
+import { drawPatch } from "./skypatch";
 import { skyTime, type SkyTime } from "./telescope";
-import type { SkyDirection, SkyTarget } from "./tonight-contract";
+import type { SkyTarget } from "./tonight-contract";
 
 export type PageName = "stars" | "planets" | "more";
 export interface PagesHost {
@@ -30,6 +30,7 @@ export interface PagesHost {
   /** The Messier list, a screen of its own over this one. */
   messier(): void;
   keepsake(): void;
+  together(): void;
 }
 export interface Pages {
   show(which: PageName): void;
@@ -71,39 +72,6 @@ function drawFigure(canvas: HTMLCanvasElement, f: SkyFigure, dpr: number): void 
   ctx.stroke();
   ctx.fillStyle = WINDOW.star;
   for (const d of all) { ctx.beginPath(); ctx.arc(...at(d), 2.5 * dpr, 0, 7); ctx.fill(); }
-}
-
-/** A thing among its own stars, as it hangs in the sky at that moment, to fill a card. */
-function drawPatch(canvas: HTMLCanvasElement, aim: SkyDirection, f: SkyFigure | null, stars: readonly SkyStar[], dpr: number): void {
-  const ctx = canvas.getContext("2d"), w = canvas.width, h = canvas.height;
-  if (ctx === null) return;
-  const flat = { width: 0, height: 0, groundY: 100 }, gaze = { azimuthDeg: aim.azimuthDeg, pitchDeg: aim.altitudeDeg };
-  const at = (d: SkyDirection) => place(d, gaze, flat);
-  const pts = (f?.lines.flat() ?? [aim]).map(at).filter((p) => p !== null);
-  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), pad = 20 * dpr;
-  // Never closer than about fifteen degrees, or a small thing would be lost among nothing.
-  const k = Math.min((w - pad * 2) / Math.max(x1 - x0, 20), (h - pad * 2) / Math.max(y1 - y0, 20));
-  const on = (d: SkyDirection): readonly [number, number] | null => {
-    const p = at(d);
-    return p === null ? null : [w / 2 + (p.x - (x0 + x1) / 2) * k, h / 2 + (p.y - (y0 + y1) / 2) * k];
-  };
-  ctx.strokeStyle = WINDOW.chosen;
-  ctx.lineWidth = 1.8 * dpr;
-  ctx.lineJoin = ctx.lineCap = "round";
-  ctx.globalAlpha = 0.85;
-  ctx.beginPath();
-  for (const l of f?.lines ?? []) l.forEach((d, i) => { const p = on(d); if (p !== null) { if (i === 0) ctx.moveTo(...p); else ctx.lineTo(...p); } });
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-  for (const s of stars) {
-    const p = on(s.direction);
-    if (p === null || p[0] < 0 || p[0] > w || p[1] < 0 || p[1] > h) continue;
-    const r = Math.min(4.6, Math.max(1.1, 3.9 - 0.72 * s.mag)) * dpr;
-    ctx.fillStyle = STAR_TINT[s.name] ?? (s.mag < 2 ? WINDOW.star : WINDOW.faint);
-    if (s.mag < 2.2) { ctx.globalAlpha = 0.22; ctx.beginPath(); ctx.arc(...p, r * 2.5, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
-    ctx.beginPath(); ctx.arc(...p, r, 0, 7); ctx.fill();
-  }
 }
 
 export function mountPages(doc: Document, host: PagesHost): Pages {
@@ -239,10 +207,14 @@ export function mountPages(doc: Document, host: PagesHost): Pages {
     said.setAttribute("role", "status");
     const acts = make("div", "pg-acts");
     acts.append(
-      door("pg-invite", icon("M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20c.3-4 3-6.300 6.500-6.300s6.200 2.300 6.500 6.300M18.500 8v6M15.500 11h6"), "Invite someone to look up", "Send them a link", () => { void invite(win).then((w) => { said.textContent = w; }); }, "pg-wide pg-gold"), said,
-      door("pg-clock", icon("M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.500 2"), "Sky clock", "Sun, Moon and planets around one dial", () => host.full("day4"), "pg-wide"),
-      door("pg-keepsake", icon("M4 5h16v14H4zM4 16l4.500-4 3.500 3 3-2.500 5 4M15.500 8.500v.01"), "Picture of a special night", "The sky on a birthday or a wedding", () => host.keepsake(), "pg-wide"),
-      door("pg-place", icon("M12 21s6.500-6.200 6.500-11a6.500 6.500 0 0 0-13 0c0 4.800 6.500 11 6.500 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"), "Change my place", host.placeName() === "" ? "Not set yet" : `${host.guessed() ? "Our guess" : "Now"}: ${host.placeName()}`, () => host.choosePlace(), "pg-wide"));
+      door("pg-together", icon("M3 20c.3-3.600 2-5.600 4.500-5.600S11.700 16.400 12 20M12 20c.3-3.600 2-5.600 4.500-5.600S20.700 16.400 21 20M7.500 12.200a2.200 2.200 0 1 0 0-4.400 2.200 2.200 0 0 0 0 4.400zM16.500 12.200a2.200 2.200 0 1 0 0-4.400 2.200 2.200 0 0 0 0 4.400zM12 1.800v3M10.500 3.300h3"), "Look up together", "Share a moment with someone far away", () => host.together(), "pg-wide pg-gold"), said);
+    const doors = make("div", "pg-doors");
+    doors.append(
+      door("pg-invite", icon("M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20c.3-4 3-6.300 6.500-6.300s6.200 2.300 6.500 6.300M18.500 8v6M15.500 11h6"), "Invite someone to look up", "Send them a link", () => { void invite(win).then((w) => { said.textContent = w; }); }),
+      door("pg-clock", icon("M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.500 2"), "Sky clock", "Sun, Moon and planets around one dial", () => host.full("day4")),
+      door("pg-keepsake", icon("M4 5h16v14H4zM4 16l4.500-4 3.500 3 3-2.500 5 4M15.500 8.500v.01"), "Picture of a special night", "The sky on a birthday or a wedding", () => host.keepsake()),
+      door("pg-place", icon("M12 21s6.500-6.200 6.500-11a6.500 6.500 0 0 0-13 0c0 4.800 6.500 11 6.500 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"), "Change my place", host.placeName() === "" ? "Not set yet" : `${host.guessed() ? "Our guess" : "Now"}: ${host.placeName()}`, () => host.choosePlace()));
+    acts.append(doors);
     const nights = loadNights();
     const kept = make("section");
     kept.append(make("h3", "", "Nights you looked up"));

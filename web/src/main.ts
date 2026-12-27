@@ -37,6 +37,7 @@ import { mountScope } from "./app/scope";
 import { mountMessier } from "./app/messierlist";
 import { mountPages, type PageName } from "./app/pages";
 import { mountPlace } from "./app/place";
+import { mountTogether } from "./app/togetherscreen";
 import { cityIndex, cityLabel, coordinateName, placeName, type City, type CityIndex } from "./app/cities";
 import { loadCities } from "./app/citydata";
 import { answerZip, loadZips, zipTyped, type ZipState } from "./app/zips";
@@ -96,6 +97,7 @@ let citiesLost = false;
 const searchAgain = (): void => {
   shell.searchAgain();
   keepsake.searchAgain();
+  together.again();
   place.again();
 };
 /** US ZIP codes (DEC-077): fetched once, whole, when a digit is first typed. */
@@ -174,6 +176,7 @@ function moveStation(next: Station, action: "preview" | "restore" | "keep" = "ke
   if (action === "restore") refine();
   home.refresh();
   pages.refresh();
+  together.moved();
   if (action === "keep") place.done();
 }
 /** Settle a map preview: this place from now on, or back to the one before it. */
@@ -571,6 +574,7 @@ const pages = mountPages(document, {
   full: (which) => leaveHome(which),
   messier: () => messier.open(),
   keepsake: () => keepsake.open(),
+  together: () => together.open(),
 });
 /** The new screens are about here and now: a clock moved in the instrument is let
  * go, and so is a place that was only being looked at on the map. */
@@ -618,16 +622,20 @@ const hitFor = (c: City, zip = "") => ({
   label: zip === "" ? cityLabel(c) : `${cityLabel(c)} ${zip}`,
   station: { lat: c.lat, lon: c.lon, tz: c.tz, city: cityLabel(c) },
 });
-const keepsake = mountKeepsake(document, {
+const searchTowns = (query: string): readonly ReturnType<typeof hitFor>[] | string => {
+  const typed = zipTyped(query);
+  const answer = typed === null ? null : (wantZips(), answerZip(typed, zips));
+  if (answer !== null) return "city" in answer ? [hitFor(answer.city, answer.zip)] : answer.note;
+  if (cities === null) return citiesLost ? "The city list could not be loaded. Try again later." : "Looking up that place…";
+  return cities.search(query, 6).map((c) => hitFor(c));
+};
+const keepsake = mountKeepsake(document, { station: () => station, placeName: shownName, searchCities: searchTowns });
+const together = mountTogether(document, {
   station: () => station,
-  placeName: shownName,
-  searchCities: (query) => {
-    const typed = zipTyped(query);
-    const answer = typed === null ? null : (wantZips(), answerZip(typed, zips));
-    if (answer !== null) return "city" in answer ? [hitFor(answer.city, answer.zip)] : answer.note;
-    if (cities === null) return citiesLost ? "The city list could not be loaded. Try again later." : "Looking up that place…";
-    return cities.search(query, 6).map((c) => hitFor(c));
-  },
+  placeName: host.placeName,
+  guessed: host.guessed,
+  chooseLocation: () => place.open(() => together.open()),
+  search: searchTowns,
 });
 
 /** The invitation is a search over the night, so it is made once a minute at

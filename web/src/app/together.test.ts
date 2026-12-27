@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { sunAltitude } from "../engine/nightsky";
 import { findSky } from "./findsky";
 import type { Station } from "./location";
-import { besideMoon, dayWord, faceTurn, meet, message, unkind } from "./together";
+import { afterNight, besideMoon, dayWord, faceTurn, meet, message, unkind } from "./together";
 
 const place = (lat: number, lon: number, tz: string, city: string): Station => ({ lat, lon, tz, city });
 const TEXAS = place(32.65, -97.38, "America/Chicago", "Fort Worth, Texas, US");
@@ -91,6 +91,18 @@ describe("one moment for two places", () => {
       expect(hour >= 5 && hour < 23, `asked at ${h}, sent out at ${hour}`).toBe(true);
     }
   });
+
+  it.each([["one town", TEXAS, TEXAS], ["two time zones", TEXAS, OREGON], ["an ocean", TEXAS, LONDON], ["a long winter night", LONDON, LONDON],
+    ["almost no day", TROMSO, TROMSO], ["no day at all", place(78.2, 15.6, "Arctic/Longyearbyen", "Longyearbyen"), OREGON]] as const)(
+    "goes on to another night, each time, and passes none over: %s", (_, a, b) => {
+      let at = meet(Date.parse("2026-12-22T22:00:00Z"), a, b, sky)!.at;
+      for (let n = 0; n < 6; n++) {
+        const next = meet(afterNight(at, a, b), a, b, sky)!.at;
+        expect(next - at, new Date(at).toISOString()).toBeGreaterThan(16 * HOUR);
+        expect(next - at, new Date(at).toISOString()).toBeLessThan(40 * HOUR);
+        at = next;
+      }
+    });
 
   it("costs most in the small hours", () => {
     expect(unkind(20)).toBe(0);

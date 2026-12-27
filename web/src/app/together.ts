@@ -94,6 +94,14 @@ export function meet(from: number, here: Station, there: Station, sky: FindSky):
   return null;
 }
 
+/** Where to look from for another night: the end of the dark they share at `at`. Where
+ * that dark has no end, the middle of the next day by it. */
+export function afterNight(at: number, here: Station, there: Station): number {
+  const dark = sharedDark(at, here, there), light = dark.findIndex((t, i) => t !== dark[0]! + i * STEP);
+  const end = (light < 0 ? dark.at(-1)! : dark[light - 1]!) + STEP;
+  return end < at + DAY ? end : at + DAY / 2;
+}
+
 /** The stars far enough from the Moon to be drawn beside it, for it is drawn larger than it is. */
 export const besideMoon = <T extends { readonly direction: SkyThing["direction"] }>(stars: readonly T[], moon: SkyThing["direction"]): T[] =>
   stars.filter((s) => separationDeg(s.direction, moon) > 6);

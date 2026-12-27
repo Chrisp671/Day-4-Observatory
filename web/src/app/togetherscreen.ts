@@ -10,7 +10,7 @@ import { findSky } from "./findsky";
 import { pass } from "./invite";
 import type { Station } from "./location";
 import { drawPatch } from "./skypatch";
-import { APART_WORDS, besideMoon, dayWord, faceTurn, inline, meet, message, plainDay, type Meeting } from "./together";
+import { afterNight, APART_WORDS, besideMoon, dayWord, faceTurn, inline, meet, message, plainDay, type Meeting } from "./together";
 import { THEME } from "../ui/theme";
 
 export interface Town { readonly label: string; readonly station: Station }
@@ -162,8 +162,7 @@ export function mountTogether(doc: Document, host: TogetherHost): Together {
       paint = () => pair.replaceChildren(half("You", m.here, m.at, here, plainDay(m.at, now, here.tz)), half(to, m.there, m.at, there, plainDay(m.at, now, there.tz)));
       paint();
       body.replaceChildren(lead, pair, letter, after, said, button("tg-next", "fi-quiet sc-wide", "Try another night", () => {
-        // From the middle of the next day, by this one: the night after it.
-        look(m.at + 12 * HOUR);
+        look(afterNight(m.at, here, there));
       }));
     }
     text.textContent = unbroken(words);

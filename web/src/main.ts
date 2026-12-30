@@ -35,6 +35,7 @@ import { mountKeepsake } from "./app/keepsake";
 import { mountHome } from "./app/home";
 import { mountScope } from "./app/scope";
 import { mountMessier } from "./app/messierlist";
+import { COPY_WORDS, keepCopy } from "./app/offline";
 import { mountPages, type PageName } from "./app/pages";
 import { mountPlace } from "./app/place";
 import { mountTogether } from "./app/togetherscreen";
@@ -575,7 +576,9 @@ const pages = mountPages(document, {
   messier: () => messier.open(),
   keepsake: () => keepsake.open(),
   together: () => together.open(),
+  copyWords: () => COPY_WORDS[copy()],
 });
+const copy = keepCopy(window, () => pages.refresh());
 /** The new screens are about here and now: a clock moved in the instrument is let
  * go, and so is a place that was only being looked at on the map. */
 function toPresent(): void {

@@ -31,6 +31,8 @@ export interface PagesHost {
   messier(): void;
   keepsake(): void;
   together(): void;
+  /** Whether the app will open with no signal, in words. */
+  copyWords(): readonly string[];
 }
 export interface Pages {
   show(which: PageName): void;
@@ -237,6 +239,8 @@ export function mountPages(doc: Document, host: PagesHost): Pages {
       });
       kept.append(forget);
     }
+    const away = make("section", "", "", "pg-copy");
+    away.append(make("h3", "", "Where there is no signal"), ...host.copyWords().map((w) => make("p", "", w)));
     const about = make("section");
     about.append(make("h3", "", "About"),
       make("p", "", "Day4 Observatory shows the real sky over the place you are, and helps you go out and find what is in it. It is named for the fourth day of creation, when God made the sun, the moon and the stars."),
@@ -252,13 +256,13 @@ export function mountPages(doc: Document, host: PagesHost): Pages {
       make("p", "", "Your place, your telescope, what you find and the nights you keep stay on this device. We do not receive them."),
       make("p", "", "The camera picture is only shown to you. It is never saved or sent."),
       make("p", "", "Like any website, the company that delivers this page, GitHub, can see that it was opened."));
-    return [...head("More", ""), acts, kept, about, priv];
+    return [...head("More", ""), acts, away, kept, about, priv];
   }
 
   function refresh(): void {
     if (which === null) return;
     const now = Date.now(), s = host.station();
-    const key = [which, s.lat, s.lon, host.placeName(), host.guessed(), which === "stars" ? loadFound().size : 0, which === "more" ? "" : Math.floor(now / (5 * MINUTE))].join("|");
+    const key = [which, s.lat, s.lon, host.placeName(), host.guessed(), which === "stars" ? loadFound().size : 0, which === "more" ? host.copyWords()[0] : Math.floor(now / (5 * MINUTE))].join("|");
     if (key === made) return;
     const fresh = !made.startsWith(`${which}|`);
     // A finger that is down keeps its button; the next tick will do.

@@ -1,0 +1,177 @@
+// The app with no signal (DEC-096), as someone driving out to a dark place meets it.
+//   ENGINE=chromium|webkit node scripts/nosignal.mjs <built folder> [folder for pictures]
+// It serves the build itself, so the signal can be good, gone, or a single bar
+// that never answers, and so a newer version can come out in the middle.
+import { createRequire } from "node:module";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { extname, join } from "node:path";
+import assert from "node:assert/strict";
+const playwright = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
+const dist = process.argv[2] ?? "web/dist", out = process.argv[3] ?? "", MOUNT = "/Day-4-Observatory/";
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2", ".txt": "text/plain", ".webmanifest": "application/manifest+json" };
+const net = { signal: "good", version: 1, stuck: null, spoilt: null, asked: [], hung: [] };
+// The browser looks for a new worker by itself, and that request ends when the signal comes back.
+// The page's own are left hanging: the worker has to let go of those.
+const signalBack = () => { net.signal = "good"; for (const s of net.hung.splice(0)) s.destroy(); };
+const first = await readFile(join(dist, "index.html"), "utf8"), script = /assets\/index-[\w-]+\.js/.exec(first)[0];
+const code = (v) => (v === 1 ? script : script.replace(".js", `-v${v}.js`));
+const page = (v) => (v === 1 ? first : first.replace(script, code(v)).replace("<html ", `<html data-version="${v}" `));
+const hash = (s) => createHash("sha256").update(s).digest("base64");
+async function body(path) {
+  const v = net.version;
+  if (path === "" || path === "index.html") return page(v);
+  if (path === code(v)) return readFile(join(dist, script));
+  if (path === "sw.js") return (await readFile(join(dist, path), "utf8")).replace(script, code(v)).replace(hash(first), hash(page(v)));
+  if (path === net.spoilt) return "[]";
+  return readFile(join(dist, path));
+}
+const server = createServer(async (req, res) => {
+  const path = decodeURIComponent(new URL(req.url, "http://x").pathname).slice(MOUNT.length);
+  net.asked.push(path);
+  if (net.signal === "none") return void req.socket.destroy();
+  if (net.signal === "one bar" || path === net.stuck) { if (path === "sw.js") net.hung.push(req.socket); return; } // never answered
+  try {
+    const b = await body(path);
+    res.writeHead(200, { "content-type": TYPES[extname(path)] ?? "text/html", "cache-control": "no-cache" }).end(b);
+  } catch { res.writeHead(404).end(); }
+});
+await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+const url = `http://127.0.0.1:${server.address().port}${MOUNT}`;
+const engine = process.env.ENGINE ?? "chromium", browser = await playwright[engine].launch();
+
+async function person(size = [390, 780]) {
+  const c = await browser.newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 2, hasTouch: true, timezoneId: "America/Chicago" });
+  c.elsewhere = [];
+  c.on("request", (r) => { if (!r.url().startsWith(url)) c.elsewhere.push(r.url()); });
+  await c.addInitScript(() => localStorage.setItem("day4-observatory.station", JSON.stringify({ lat: 32.65, lon: -97.38, tz: "America/Chicago", city: "Fort Worth, Texas, US" })));
+  return c;
+}
+async function visit(c) {
+  const p = await c.newPage(), from = Date.now();
+  p.errors = [];
+  p.on("pageerror", (e) => p.errors.push(e.message));
+  await p.goto(url, { waitUntil: "commit", timeout: 20000 });
+  await p.locator("#bar [data-go=more]").waitFor({ timeout: 10000 });
+  await p.waitForFunction(() => document.querySelector("#home")?.innerText.trim().length > 40, null, { timeout: 10000 });
+  p.took = Date.now() - from;
+  p.version = Number(await p.evaluate(() => document.documentElement.dataset.version ?? "1"));
+  return p;
+}
+const words = async (p, want, timeout = 40000) => {
+  await p.locator("#bar [data-go=more]").tap();
+  await p.waitForFunction((w) => document.getElementById("pg-copy")?.innerText.includes(w), want, { timeout }).catch(async () => {
+    assert.fail(`it does not say “${want}”: ${await p.evaluate(() => document.getElementById("pg-copy")?.innerText ?? "nothing at all")}`);
+  });
+};
+const store = (p) => p.evaluate(async () => {
+  const out = {};
+  for (const n of await caches.keys()) out[n] = (await (await caches.open(n)).keys()).length;
+  return out;
+});
+const updated = async (p, v) => { // the worker of this version is the one in charge
+  for (let i = 0; i < 100; i++) {
+    if (await p.evaluate(async (name) => (await caches.keys()).length > 0
+      && (await (await caches.open("day4-observatory")).keys()).some((r) => r.url.includes(name)) && (await navigator.serviceWorker.getRegistration())?.installing === null, code(v))) return;
+    await p.waitForTimeout(100);
+  }
+  assert.fail(`version ${v} was never saved`);
+};
+const done = (s) => console.log(`${engine}: ${s}`);
+try {
+  const c = await person();
+  // At home, where the signal is good.
+  let p = await visit(c);
+  await p.evaluate(async () => { await (await caches.open("someone-elses")).put("/other", new Response("x")); });
+  await words(p, "Ready.");
+  const whole = (await store(p))["day4-observatory"];
+  assert(whole > 100, `only ${whole} files were saved`);
+  assert.deepEqual(c.elsewhere, [], "another company was asked for something");
+  for (const size of out ? [[320, 568], [390, 780], [820, 1180]] : []) {
+    await p.setViewportSize({ width: size[0], height: size[1] });
+    await p.locator("#pg-copy").scrollIntoViewIfNeeded();
+    await p.locator("#page").screenshot({ path: `${out}/copy-${engine}-${size[0]}.png` });
+  }
+  await p.close();
+  done("the first visit saves the app, and says so");
+
+  // Out in the dark: nothing at all.
+  net.signal = "none"; net.asked = [];
+  p = await visit(c);
+  assert(await p.evaluate(async () => (await Promise.all(["700 21px Cormorant", "italic 500 18px Cormorant", "600 16px Cinzel", "400 16px 'IBM Plex Mono'"].map((f) => document.fonts.load(f)))).every((f) => f.length > 0 && f.every((x) => x.status === "loaded"))), "the lettering did not come");
+  if (out) await p.screenshot({ path: `${out}/none-${engine}.png` });
+  await p.locator("#bar [data-go=planets]").tap();
+  await p.waitForFunction(() => { const all = [...document.querySelectorAll("#page img")]; all.forEach((i) => { i.loading = "eager"; }); return all.length > 0 && all.every((i) => i.naturalWidth > 0); }, null, { timeout: 8000 });
+  await p.locator("#bar [data-go=stars]").tap();
+  await p.locator("#pg-all").tap();
+  assert(await p.evaluate(async () => (await fetch("charts/Ori.json")).ok), "a star chart is missing");
+  await p.locator("#bar [data-go=more]").tap();
+  await p.locator("#pg-place").tap();
+  for (const [typed, found] of [["76109", /76109|Fort Worth/], ["Kraków", /Krak/]]) {
+    await p.locator("#pl-in").fill(typed);
+    await p.waitForFunction(([s]) => new RegExp(s).test(document.querySelector("dialog[open]").innerText), [found.source], { timeout: 8000 });
+  }
+  await p.locator("#pl-close").tap();
+  await words(p, "Ready.");
+  assert.deepEqual(p.errors, []);
+  await p.close();
+  done("with no signal it opens, with its lettering, stars, pictures, ZIP codes and cities");
+
+  // One bar, which is worse than none: every request hangs.
+  net.signal = "one bar";
+  p = await visit(c);
+  assert(p.took < 8000, `one bar kept them waiting ${p.took} ms`);
+  await p.close();
+  done(`with one bar it opens anyway, in ${(p.took / 1000).toFixed(1)} s`);
+
+  // Home again, and there is a newer version.
+  signalBack(); net.version = 2; net.asked = [];
+  p = await visit(c);
+  assert.equal(p.version, 2, "a newer version was not shown on the first visit after it came out");
+  await updated(p, 2);
+  await words(p, "Ready.");
+  await p.waitForFunction(async (n) => (await (await caches.open("day4-observatory")).keys()).length === n, whole, { timeout: 8000 });
+  assert.deepEqual(net.asked.filter((a) => /zips|planets|icon-192/.test(a)), [], "what had not changed was fetched again");
+  assert.equal((await store(p))["someone-elses"], 1, "another project's files were touched");
+  await p.close();
+  net.signal = "none";
+  p = await visit(c);
+  assert.equal(p.version, 2);
+  await p.close();
+  done("a new version shows at once, replaces the old copy, and fetches only what changed");
+
+  // A newer page whose code never arrives must not leave a blank screen.
+  net.signal = "good"; net.version = 3; net.stuck = code(3);
+  p = await visit(c);
+  assert.equal(p.version, 2, "a page was shown without its code");
+  await p.close();
+  net.stuck = null;
+  done("half of a new version is never shown");
+
+  // The phone cleared something.
+  net.version = 2;
+  p = await visit(c);
+  await p.evaluate(async () => { const s = await caches.open("day4-observatory"); for (const r of await s.keys()) if (/zips|brightsky/.test(r.url)) await s.delete(r); });
+  await p.close();
+  p = await visit(c);
+  await words(p, "Ready.");
+  assert.equal(await p.evaluate(async () => (await (await caches.open("day4-observatory")).keys()).filter((r) => /zips\.txt|brightsky/.test(r.url)).length), 2, "what was cleared was not put back");
+  await c.close();
+  done("what a phone clears is put back");
+
+  // A file that is not the one the build made is refused, and nothing is promised.
+  net.version = 1; net.spoilt = "sky/brightsky.json";
+  const d = await person();
+  p = await visit(d);
+  await p.waitForTimeout(4000);
+  await p.locator("#bar [data-go=more]").tap();
+  assert.doesNotMatch(await p.locator("#pg-copy").innerText(), /Ready/, "a damaged copy was called ready");
+  await d.close();
+  done("a damaged file is refused");
+  console.log(`${engine}: all good`);
+} finally {
+  await browser.close();
+  server.closeAllConnections();
+  server.close();
+}

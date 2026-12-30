@@ -29,8 +29,9 @@ export function keepCopy(win: Window & typeof globalThis, changed: () => void): 
   const ask = (worker: ServiceWorker | null): void => {
     const { port1, port2 } = new MessageChannel();
     port1.onmessage = (e) => { win.clearTimeout(slow); say(e.data === true ? "kept" : "not yet"); };
-    worker?.postMessage("keep", [port2]);
+    worker?.postMessage({ keep: import.meta.url }, [port2]); // which version this page is: only its own copy answers
   };
+  workers.addEventListener("controllerchange", () => ask(workers.controller));
   const start = async (): Promise<void> => {
     // A copy from before answers for itself: looking for a newer one can hang on a poor signal.
     const before = (await workers.getRegistration().catch(() => undefined))?.active ?? null;
@@ -41,11 +42,7 @@ export function keepCopy(win: Window & typeof globalThis, changed: () => void): 
       if (before === null) say(win.navigator.onLine ? "cannot" : "not yet");
       return;
     }
-    if (before !== null) return;
-    const { active } = await workers.ready;
-    // Not "Ready" until this very page is served by the copy: it may be carried out of range still open.
-    if (workers.controller === null) await new Promise((ok) => workers.addEventListener("controllerchange", ok, { once: true }));
-    ask(active);
+    if (before === null) ask((await workers.ready).active);
   };
   const go = (): void => { void start().catch(() => say("not yet")); };
   if (win.document.readyState === "complete") go(); else win.addEventListener("load", go, { once: true });

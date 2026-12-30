@@ -47,10 +47,20 @@ self.addEventListener("install", (e) => e.waitUntil(keep().then((whole) => {
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
   const store = await caches.open(STORE), mine = new Set(Object.keys(FILES).map(key));
   for (const r of await store.keys()) if (!mine.has(r.url)) await store.delete(r);
-  await self.clients.claim(); // the page that saved the copy may be carried out of range still open
 })()));
+const inside = (url) => (url.startsWith(self.registration.scope) ? url.slice(self.registration.scope.length) : "");
+/** A page asks whether it is safe to go out of range, and says which code it runs.
+ * Only the copy of that same version answers, and it first takes charge of the
+ * page, which may be carried out still open. Any other stays silent: the page
+ * asks again when its own version has come. */
 self.addEventListener("message", (e) => {
-  if (e.data === "keep") e.waitUntil(keep().catch(() => false).then((whole) => e.ports[0]?.postMessage(whole)));
+  const running = e.data?.keep;
+  if (typeof running !== "string" || !has(inside(running))) return;
+  e.waitUntil((async () => {
+    const whole = await keep();
+    if (whole) await self.clients.claim();
+    return whole;
+  })().catch(() => false).then((whole) => e.ports[0]?.postMessage(whole)));
 });
 
 /** Pages opened on a newer version than this one: their files are not the ones kept here. */

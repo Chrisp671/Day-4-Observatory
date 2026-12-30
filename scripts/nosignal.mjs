@@ -12,8 +12,8 @@ const playwright = createRequire(new URL("./review/package.json", import.meta.ur
 const dist = process.argv[2] ?? "web/dist", out = process.argv[3] ?? "", MOUNT = "/Day-4-Observatory/";
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2", ".txt": "text/plain", ".webmanifest": "application/manifest+json" };
 const net = { signal: "good", version: 1, stuck: null, spoilt: null, asked: [], hung: [] };
-// The browser looks for a new worker by itself, and that request ends when the signal comes back.
-// The page's own are left hanging: the worker has to let go of those.
+// The browser looks for a new worker by itself, and that request, like one file made to stick, ends when
+// the signal comes back. The page's own are left hanging: the worker has to let go of those.
 const signalBack = () => { net.signal = "good"; for (const s of net.hung.splice(0)) s.destroy(); };
 const first = await readFile(join(dist, "index.html"), "utf8"), script = /assets\/index-[\w-]+\.js/.exec(first)[0];
 const code = (v) => (v === 1 ? script : script.replace(".js", `-v${v}.js`));
@@ -31,7 +31,7 @@ const server = createServer(async (req, res) => {
   const path = decodeURIComponent(new URL(req.url, "http://x").pathname).slice(MOUNT.length);
   net.asked.push(path);
   if (net.signal === "none") return void req.socket.destroy();
-  if (net.signal === "one bar" || path === net.stuck) { if (path === "sw.js") net.hung.push(req.socket); return; } // never answered
+  if (net.signal === "one bar" || path === net.stuck) { if (path === "sw.js" || path === net.stuck) net.hung.push(req.socket); return; } // never answered
   try {
     const b = await body(path);
     res.writeHead(200, { "content-type": TYPES[extname(path)] ?? "text/html", "cache-control": "no-cache" }).end(b);
@@ -156,11 +156,28 @@ try {
   p = await visit(c);
   assert.equal(p.version, 2, "a page was shown without its code");
   await p.close();
-  net.stuck = null;
+  net.stuck = null; signalBack();
   done("half of a new version is never shown");
 
+  // A newer page is here but its copy is not: the older copy may not answer for it.
+  net.version = 4; net.stuck = "sw.js";
+  p = await visit(c);
+  assert.equal(p.version, 4);
+  await p.locator("#bar [data-go=more]").tap();
+  await p.waitForTimeout(3000);
+  assert(!(await p.evaluate(async () => (await (await caches.open("day4-observatory")).keys()).map((r) => r.url).join())).includes(code(4)), "version 4 was not meant to be saved yet");
+  assert.doesNotMatch(await p.locator("#pg-copy").innerText(), /Ready/, "a page was called ready before its own version was saved");
+  await p.close();
+  net.stuck = null; signalBack();
+  p = await visit(c);
+  await words(p, "Ready.");
+  net.signal = "none";
+  await walk(p);
+  await p.close();
+  net.signal = "good";
+  done("a new version is called ready only once it is saved itself");
+
   // The phone cleared something.
-  net.version = 2;
   p = await visit(c);
   await p.evaluate(async () => { const s = await caches.open("day4-observatory"); for (const r of await s.keys()) if (/zips|brightsky/.test(r.url)) await s.delete(r); });
   await p.close();

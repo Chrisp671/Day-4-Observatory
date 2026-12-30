@@ -1,6 +1,7 @@
 // DEC-073. Drive the keepsake: errors in words, the daylight case, a long
 // title, the saved PNG, sharing, printing, focus and layout from 320 to 1180.
 //   node scripts/keepsake.mjs <url> [opener selector] [folder for pictures]
+// A worker that keeps a copy on the device would answer before the network this pretends to be, so none is let in.
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -20,7 +21,7 @@ for (const engine of [chromium, webkit]) {
     // A place typed before the city list is in is answered when it arrives, and
     // one whose list never comes is told so.
     for (const arrives of [true, false]) {
-      const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+      const page = await browser.newPage({ serviceWorkers: "block", viewport: { width: 390, height: 844 } });
       let settle;
       await page.route("**/cities.json", (r) => new Promise((go) => { settle = () => (arrives ? r.continue() : r.abort()).then(go); }));
       await page.goto(url.href); await onClock(page);
@@ -34,7 +35,7 @@ for (const engine of [chromium, webkit]) {
       await page.close();
     }
     for (const [width, height] of [[390, 844], [320, 568], [820, 1180], [1180, 820]]) {
-      const page = await browser.newPage({ viewport: { width, height }, acceptDownloads: true, timezoneId: "UTC" });
+      const page = await browser.newPage({ serviceWorkers: "block", viewport: { width, height }, acceptDownloads: true, timezoneId: "UTC" });
       page.setDefaultTimeout(15000);
       const faults = [];
       page.on("pageerror", (e) => faults.push(String(e)));

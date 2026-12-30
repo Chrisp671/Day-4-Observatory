@@ -17,6 +17,7 @@
 //
 // usage: node scripts/citysearch.mjs [http://127.0.0.1:4173/] [outDir]
 // Uses the review pipeline's pinned Playwright (npm ci --prefix scripts/review).
+// A worker that keeps a copy on the device would answer before the network this pretends to be, so none is let in.
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -44,7 +45,7 @@ const text = (page, sel) => page.locator(sel).evaluate((el) => el.textContent.tr
 const COORDS = /^\d+\.\d°[NS] \d+\.\d°[EW]$/;
 
 async function open(browser, vp, prepare = async () => {}) {
-  const context = await browser.newContext({
+  const context = await browser.newContext({ serviceWorkers: "block",
     viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: vp.mobile ? 2 : 1,
     isMobile: vp.mobile, hasTouch: vp.mobile,
     locale: "en-US", timezoneId: "America/New_York", reducedMotion: "reduce", serviceWorkers: "block",

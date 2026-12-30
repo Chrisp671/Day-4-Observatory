@@ -204,6 +204,8 @@ export function mountPages(doc: Document, host: PagesHost): Pages {
       make("p", "pg-small", "The planet pictures were taken by NASA spacecraft. To your eye each one is a bright, steady light.")];
   }
 
+  /** What More last said of the copy kept on the device. */
+  let copySaid = "";
   function more(): readonly Node[] {
     const said = make("p", "pg-said", "", "pg-said");
     said.setAttribute("role", "status");
@@ -239,8 +241,6 @@ export function mountPages(doc: Document, host: PagesHost): Pages {
       });
       kept.append(forget);
     }
-    const away = make("section", "", "", "pg-copy");
-    away.append(make("h3", "", "Where there is no signal"), ...host.copyWords().map((w) => make("p", "", w)));
     const about = make("section");
     about.append(make("h3", "", "About"),
       make("p", "", "Day4 Observatory shows the real sky over the place you are, and helps you go out and find what is in it. It is named for the fourth day of creation, when God made the sun, the moon and the stars."),
@@ -256,14 +256,25 @@ export function mountPages(doc: Document, host: PagesHost): Pages {
       make("p", "", "Your place, your telescope, what you find and the nights you keep stay on this device. We do not receive them."),
       make("p", "", "The camera picture is only shown to you. It is never saved or sent."),
       make("p", "", "Like any website, the company that delivers this page, GitHub, can see that it was opened."));
-    return [...head("More", ""), acts, away, kept, about, priv];
+    return [...head("More", ""), acts, kept, copy(), about, priv];
+  }
+  /** Below everything that can be pressed, so that nothing moves when its words change. */
+  function copy(): HTMLElement {
+    const away = make("section", "", "", "pg-copy"), words = host.copyWords();
+    copySaid = words[0] ?? "";
+    away.append(make("h3", "", "Where there is no signal"), ...words.map((w) => make("p", "", w)));
+    return away;
   }
 
   function refresh(): void {
     if (which === null) return;
     const now = Date.now(), s = host.station();
-    const key = [which, s.lat, s.lon, host.placeName(), host.guessed(), which === "stars" ? loadFound().size : 0, which === "more" ? host.copyWords()[0] : Math.floor(now / (5 * MINUTE))].join("|");
-    if (key === made) return;
+    const key = [which, s.lat, s.lon, host.placeName(), host.guessed(), which === "stars" ? loadFound().size : 0, which === "more" ? "" : Math.floor(now / (5 * MINUTE))].join("|");
+    if (key === made) {
+      // These words alone: the rest may be in the middle of something, such as the first of two taps.
+      if (which === "more" && host.copyWords()[0] !== copySaid) doc.getElementById("pg-copy")?.replaceWith(copy());
+      return;
+    }
     const fresh = !made.startsWith(`${which}|`);
     // A finger that is down keeps its button; the next tick will do.
     if (!fresh && inner.querySelector("button:active") !== null) return;

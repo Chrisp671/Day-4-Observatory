@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 const playwright = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
 const dist = process.argv[2] ?? "web/dist", out = process.argv[3] ?? "", MOUNT = "/Day-4-Observatory/";
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2", ".txt": "text/plain", ".webmanifest": "application/manifest+json" };
-const net = { signal: "good", version: 1, stuck: null, spoilt: null, asked: [], hung: [] };
+const net = { signal: "good", version: 1, stuck: null, spoilt: null, slow: null, asked: [], hung: [] };
 // The browser looks for a new worker by itself, and that request, like one file made to stick, ends when
 // the signal comes back. The page's own are left hanging: the worker has to let go of those.
 const signalBack = () => { net.signal = "good"; for (const s of net.hung.splice(0)) s.destroy(); };
@@ -25,6 +25,7 @@ async function body(path) {
   if (path === code(v)) return readFile(join(dist, script));
   if (path === "sw.js") return (await readFile(join(dist, path), "utf8")).replace(script, code(v)).replace(hash(first), hash(page(v)));
   if (path === net.spoilt) return "[]";
+  if (path === "zips/zips.txt") await net.slow;
   return readFile(join(dist, path));
 }
 const server = createServer(async (req, res) => {
@@ -195,6 +196,25 @@ try {
   assert.equal(await p.evaluate(async () => (await (await caches.open("day4-observatory")).keys()).filter((r) => /zips\.txt|brightsky/.test(r.url)).length), 2, "what was cleared was not put back");
   await c.close();
   done("what a phone clears is put back");
+
+  // The words change while someone is in the middle of something, and disturb none of it.
+  let arrive;
+  net.version = 1; net.slow = new Promise((go) => { arrive = go; });
+  const busy = await person();
+  await busy.addInitScript(() => localStorage.setItem("day4.nights", JSON.stringify([{ day: "2026-12-22", seen: ["the Moon"] }])));
+  p = await visit(busy);
+  await words(p, "Saving the app");
+  const forget = p.locator("#pg-forget");
+  await forget.scrollIntoViewIfNeeded();
+  await forget.tap();
+  const place = await forget.boundingBox();
+  arrive();
+  await p.waitForFunction(() => document.getElementById("pg-copy").innerText.includes("Ready."), null, { timeout: 40000 }); // and nothing pressed
+  assert.equal(await forget.innerText(), "Tap again to forget them all", "the first of two taps was lost when the words changed");
+  assert.deepEqual(await forget.boundingBox(), place, "the button moved from under the finger");
+  await busy.close();
+  net.slow = null;
+  done("the words change without disturbing the rest of the page");
 
   // A file that is not the one the build made is refused, and nothing is promised.
   net.version = 1; net.spoilt = "sky/brightsky.json";

@@ -49,10 +49,10 @@ for (const engine of [chromium, webkit].filter(e => (process.env.ENGINE ?? e.nam
       console.log(engine.name(), width, "layout passed");
       await page.close();
     }
-    // DEC-097. Held upright and on its side, with and without the browser's own bars: the time buttons stand whole above the bottom
+    // DEC-097. Held upright and on its side, and on two large screens, with and without the browser's own bars: the time buttons stand whole above the bottom
     // bar, the dial keeps its size, and what moved into the dial's corners stays off the dial. The smallest scrolls while it asks for the city.
     const tablets = [[744, 1133], [744, 1059], [768, 1024], [768, 950], [810, 1080], [810, 1006], [820, 1180], [820, 1106], [834, 1194], [1024, 1366],
-      [1024, 768], [1024, 694], [1080, 736], [1133, 744], [1133, 670], [1180, 746], [1366, 768]]
+      [1024, 768], [1024, 694], [1080, 736], [1133, 744], [1133, 670], [1180, 746], [1366, 768], [1920, 1080], [2560, 1300]]
       .flatMap(size => size[1] === 950 ? [[...size, true]] : [[...size, true], [...size, false]]);
     await Promise.all([0, 1, 2, 3].map(async () => {
       for (let next; (next = tablets.shift()) !== undefined;) {
@@ -68,13 +68,15 @@ for (const engine of [chromium, webkit].filter(e => (process.env.ENGINE ?? e.nam
           document.querySelector("#tonight-sign").textContent = "Venus, the morning star"; // the longest there is
           await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
           const box = s => document.querySelector(s).getBoundingClientRect(), sky = box("#sky");
+          const under = sky.top - box(".invite").bottom;
           const off = (x, y) => Math.hypot(x - sky.left - sky.width / 2, y - sky.top - sky.height / 2) - sky.height / 2;
           const door = box("#darkened-open"), sign = box("#tonight-sign");
-          return { room: box("#bar").top - box(".rail").bottom, dial: sky.width, door: off(door.left, door.top), sign: off(sign.right, sign.top) };
+          return { under, room: box("#bar").top - box(".rail").bottom, dial: sky.width, door: off(door.left, door.top), sign: off(sign.right, sign.top) };
         });
         assert(at.room >= 0, `${name}: the bottom bar covers ${-at.room}px of the time buttons`);
         assert(at.dial >= 320, `${name}: the dial shrank to ${at.dial}px`);
         assert(width > height || (at.door >= 4 && at.sign >= 4), `${name}: a corner stands on the dial: ${JSON.stringify(at)}`);
+        assert(width < height || at.under <= 24, `${name}: ${at.under}px of nothing between Find something and the dial`);
         await page.locator("#darkened-open").tap();
         await page.locator("dialog[open]").waitFor();
         console.log(name, "time buttons clear of the bar");

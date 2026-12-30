@@ -251,7 +251,7 @@ export function mountPages(doc: Document, host: PagesHost): Pages {
     priv.append(make("h3", "", "Your privacy"),
       make("p", "", "Your place, your telescope, what you find and the nights you keep stay on this device. We do not receive them."),
       make("p", "", "The camera picture is only shown to you. It is never saved or sent."),
-      make("p", "", "Like any website, the companies that deliver this page and its lettering, GitHub and Google Fonts, can see that it was opened."));
+      make("p", "", "Like any website, the company that delivers this page, GitHub, can see that it was opened."));
     return [...head("More", ""), acts, kept, about, priv];
   }
 

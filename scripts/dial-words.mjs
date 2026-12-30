@@ -26,7 +26,10 @@ async function drive(engine, webFont) {
   try {
     await Promise.all([[320, 568], [390, 844], [820, 1180]].map(async ([width, height]) => {
       const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2, timezoneId: "America/New_York" });
-      if (!webFont) await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+      if (!webFont) await page.route(/\.woff2$/, (r) => r.abort());
+      // The page and its lettering are asked of this site and no other (DEC-095).
+      const away = new Set();
+      page.on("request", (r) => { const to = new URL(r.url()); if (/^http/.test(to.protocol) && to.origin !== url.origin) away.add(to.origin); });
       await page.addInitScript(() => {
         localStorage.setItem("day4-observatory.station", JSON.stringify({ lat: 40, lon: -74 }));
         window.words = [];
@@ -48,7 +51,7 @@ async function drive(engine, webFont) {
       });
       // One load, then only the clock moves: the font comes from the network, so
       // ask for it once, and again only if the network dropped it.
-      const cinzel = () => [...document.fonts].some((f) => /Cinzel/.test(f.family) && f.weight === "600" && f.status === "loaded");
+      const cinzel = () => [...document.fonts].some((f) => /Cinzel/.test(f.family) && f.weight === "500 700" && f.status === "loaded");
       let loaded = false;
       for (let tries = 0; tries < (webFont ? 4 : 1) && !loaded; tries++) {
         await page.clock.setFixedTime(new Date(TIMES[0]));
@@ -57,6 +60,7 @@ async function drive(engine, webFont) {
         loaded = await page.evaluate(cinzel);
       }
       assert.equal(loaded, webFont, `${width}: ${webFont ? "the web font did not load" : "the web font was not blocked"}`);
+      assert.deepEqual([...away], [], `${width}: the page asked another site for something`);
       const seen = new Set();
       for (const time of TIMES) {
         await page.clock.setFixedTime(new Date(time));

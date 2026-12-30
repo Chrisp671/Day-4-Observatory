@@ -15,6 +15,7 @@
 //   - the darkened hours are explained at noon and at midnight, by the words
 //     under the dial and by a tap on the dark arc itself, and focus comes back.
 // usage: node scripts/firstsky.mjs [http://127.0.0.1:4173/] [folder for pictures]
+// A worker that keeps a copy on the device would answer before the network this pretends to be, so none is let in.
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -37,7 +38,7 @@ for (const engine of ["chromium", "webkit"]) {
   try {
     /** `place` is what the browser's location prompt comes back with: an error code or a position. */
     const visit = async ([width, height], { at = NIGHT, zone = "America/Chicago", stored = null, place = 1, cities = null } = {}) => {
-      const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true,
+      const context = await browser.newContext({ serviceWorkers: "block", viewport: { width, height }, hasTouch: true, isMobile: true,
         timezoneId: zone, locale: "en-US", reducedMotion: "reduce", serviceWorkers: "block" });
       const page = await context.newPage();
       page.setDefaultTimeout(8000);

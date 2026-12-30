@@ -2,7 +2,7 @@
 // labels.test.ts keeps the words' boxes apart; this checks that the ink stays
 // in those boxes, with the web font and with whatever stands in for it.
 // usage: node scripts/dial-words.mjs [http://127.0.0.1:4173/]
-// The copy kept on the device (DEC-096) would answer before the network this pretends to be, so it is kept out.
+// A worker that keeps a copy on the device would answer before the network this pretends to be, so none is let in.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";

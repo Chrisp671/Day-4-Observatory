@@ -2,7 +2,7 @@
 //   ENGINE=chromium|webkit node scripts/together.mjs <url> [folder for pictures]
 // A city is found, both skies are drawn and are not the same, the words that are
 // sent are the words on the screen, and no place is in them, kept, or asked of the network.
-// The copy kept on the device (DEC-096) would answer before the network this pretends to be, so it is kept out.
+// A worker that keeps a copy on the device would answer before the network this pretends to be, so none is let in.
 import { createRequire } from "node:module";
 import assert from "node:assert/strict";
 const playwright = createRequire(new URL("./review/package.json", import.meta.url))("playwright");

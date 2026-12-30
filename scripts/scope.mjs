@@ -98,7 +98,7 @@ for (const [name, engine] of ENGINES) {
     await p.locator("#sc-flat").tap();
     const time = () => p.locator("#sc-time").innerText();
     const was = await time();
-    await p.waitForTimeout(1500);
+    await p.waitForTimeout(2200); // it is written once a second, so it may stand almost a second behind
     assert.notEqual(await time(), was, "the clock runs");
     assert.equal(await p.locator("#sc-lon").innerText(), "97° 23′ West");
     await p.locator("#sc-next").tap();

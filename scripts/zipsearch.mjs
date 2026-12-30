@@ -1,6 +1,6 @@
 // US ZIP codes in the city search (DEC-077), typed as a person types them.
 // usage: node scripts/zipsearch.mjs [http://127.0.0.1:4173/]
-// The copy kept on the device (DEC-096) would answer before the network this pretends to be, so it is kept out.
+// A worker that keeps a copy on the device would answer before the network this pretends to be, so none is let in.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { onClock } from "./instrument.mjs";

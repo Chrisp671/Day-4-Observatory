@@ -1,7 +1,7 @@
 // DEC-073. Drive the keepsake: errors in words, the daylight case, a long
 // title, the saved PNG, sharing, printing, focus and layout from 320 to 1180.
 //   node scripts/keepsake.mjs <url> [opener selector] [folder for pictures]
-// The copy kept on the device (DEC-096) would answer before the network this pretends to be, so it is kept out.
+// A worker that keeps a copy on the device would answer before the network this pretends to be, so none is let in.
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";

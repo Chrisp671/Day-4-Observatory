@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { COPY_WORDS } from "../src/app/offline";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { COPY_WORDS, keepCopy } from "../src/app/offline";
 import { filesToKeep, nameBuild, worker } from "./plugin";
 
 let dir = "";
@@ -45,6 +45,30 @@ describe("the copy kept on a device", () => {
   it("is a script with its list in front", () => {
     expect(worker("a1", { "index.html": "abc" })).toMatch(/^const BUILD = "a1";\nconst FILES = \{\n "index\.html": "abc"\n\};\n\/\//);
     expect(() => new Function("self", worker("a1", {}))({ addEventListener: () => {} })).not.toThrow();
+  });
+  it("never goes on saying it is saving when nothing is being saved", async () => {
+    vi.useFakeTimers();
+    try {
+      let says: boolean | null = null, changed = (): void => {};
+      const worker = { postMessage: (_: unknown, [port]: MessagePort[]) => port!.postMessage(says) };
+      const workers = { controller: worker, getRegistration: async () => ({ active: worker }), register: async () => ({}),
+        addEventListener: (_: string, f: () => void) => { changed = f; } };
+      const win = { navigator: { serviceWorker: workers, onLine: true }, document: { readyState: "complete", querySelector: () => null }, setTimeout, clearTimeout };
+      const copy = keepCopy(win as unknown as Window & typeof globalThis, () => {});
+      const said = async (answer: boolean | null): Promise<string> => { // a message port is no timer: let it arrive
+        says = answer;
+        changed();
+        vi.useRealTimers();
+        await new Promise((r) => setTimeout(r, 30));
+        vi.useFakeTimers();
+        return copy();
+      };
+      expect(await said(null)).toBe("saving");
+      expect(await said(false)).toBe("not yet");
+      expect(await said(null)).toBe("not yet"); // another version came: this one is still not here
+      expect(await said(true)).toBe("kept");
+      expect(await said(null)).toBe("not yet");
+    } finally { vi.useRealTimers(); }
   });
   it("promises to open with no signal only when the whole copy is there", () => {
     expect(COPY_WORDS.kept[0]).toMatch(/^Ready\./);

@@ -21,6 +21,13 @@ const key = (path, files = FILES) => `${at(path)}?${encodeURIComponent(files[pat
 const has = (path, files = FILES) => Object.hasOwn(files, path);
 const open = () => caches.open(STORE);
 
+/** A file from the web, and only if it is the very one this version was built with. */
+async function bring(path, files = FILES) {
+  const got = await fetch(at(path), { cache: "no-cache", integrity: `sha256-${files[path]}`, signal: AbortSignal.timeout(120_000) });
+  if (!got.ok) throw new Error(String(got.status));
+  return got;
+}
+
 /** Fetch whatever is not here yet. True when the whole app is. */
 let keeping = null;
 function keep() {
@@ -32,9 +39,7 @@ function keep() {
     await Promise.all([1, 2, 3, 4].map(async () => {
       for (let path; (path = wanted.shift()) !== undefined;) {
         try {
-          const got = await fetch(at(path), { cache: "no-cache", integrity: `sha256-${FILES[path]}`, signal: AbortSignal.timeout(120_000) });
-          if (!got.ok) throw new Error(String(got.status));
-          await store.put(key(path), got);
+          await store.put(key(path), await bring(path));
         } catch {
           whole = false;
           wanted.length = 0; // the signal has gone; the next visit carries on
@@ -129,11 +134,23 @@ async function visit(e) {
     clearTimeout(timer);
   }
 }
-/** A file for a page: from the copy of the page's own version, or else from the web. */
+/** A file for a page: from the copy of the page's own version. One the phone has cleared is
+ * fetched and kept again, if the web still has that very file; another version's is refused. */
 async function file(request, path, client) {
   const build = await buildOf(client);
   const files = build === undefined ? undefined : await filesOf(build);
-  if (files !== undefined) return (has(path, files) ? await kept(path, files) : undefined) ?? fetch(request);
+  if (files !== undefined) {
+    if (!has(path, files)) return fetch(request);
+    const mine = await kept(path, files);
+    if (mine !== undefined) return mine;
+    try {
+      const got = await bring(path, files);
+      await (await open()).put(key(path, files), got.clone()).catch(() => {}); // a full phone still gets its file
+      return got;
+    } catch {
+      return Response.error();
+    }
+  }
   if (!has(path)) return fetch(request);
   // A version not known here. The name of a file of code says which bytes it holds; of any other, ask the web first.
   if (path.startsWith("assets/")) return (await kept(path)) ?? fetch(request);

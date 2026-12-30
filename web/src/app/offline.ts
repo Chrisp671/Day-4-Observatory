@@ -31,7 +31,8 @@ export function keepCopy(win: Window & typeof globalThis, changed: () => void): 
   const ask = (worker: ServiceWorker | null): void => {
     const { port1, port2 } = new MessageChannel();
     port1.onmessage = (e) => {
-      if (e.data === null) return say("saving"); // this version's own copy has still to come
+      // This version's own copy has still to come. The first wait for it is timed; after an answer, nothing is known to be on its way.
+      if (e.data === null) { if (copy === "kept") say("not yet"); return; }
       win.clearTimeout(slow);
       say(e.data === true ? "kept" : "not yet");
     };

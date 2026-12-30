@@ -213,6 +213,14 @@ try {
   await original.evaluate(async (h) => { const s = await caches.open("day4-observatory"); for (const r of await s.keys()) if (r.url.endsWith(h)) await s.delete(r); }, encodeURIComponent(hash(chart(5))));
   await original.evaluate(() => navigator.serviceWorker.dispatchEvent(new Event("controllerchange")));
   await original.waitForFunction(() => /Not saved yet/.test(document.getElementById("pg-copy").innerText), null, { timeout: 8000 });
+  // Asked for again with a signal, the web has only the newer one: that is refused, not passed off as this page's.
+  net.signal = "good";
+  assert.equal(await original.evaluate((path) => fetch(path).then((r) => r.text(), () => "refused"), CHART), "refused", "a missing file was filled from another version");
+  // The page of the version now on the web gets its own back, and it is kept again.
+  await p.evaluate(async (h) => { const s = await caches.open("day4-observatory"); for (const r of await s.keys()) if (r.url.endsWith(h)) await s.delete(r); }, encodeURIComponent(hash(chart(6))));
+  assert(await oriIn(p) === chart(6), "a missing file was not fetched again");
+  net.signal = "none";
+  assert(await oriIn(p) === chart(6), "a file fetched again was not kept");
   await original.close();
   await p.close();
   net.signal = "good";

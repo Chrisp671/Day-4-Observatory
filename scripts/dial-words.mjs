@@ -2,6 +2,7 @@
 // labels.test.ts keeps the words' boxes apart; this checks that the ink stays
 // in those boxes, with the web font and with whatever stands in for it.
 // usage: node scripts/dial-words.mjs [http://127.0.0.1:4173/]
+// The copy kept on the device (DEC-096) would answer before the network this pretends to be, so it is kept out.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -25,7 +26,7 @@ async function drive(engine, webFont) {
   const browser = await engine.launch();
   try {
     await Promise.all([[320, 568], [390, 844], [820, 1180]].map(async ([width, height]) => {
-      const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2, timezoneId: "America/New_York" });
+      const page = await browser.newPage({ serviceWorkers: "block", viewport: { width, height }, deviceScaleFactor: 2, timezoneId: "America/New_York" });
       if (!webFont) await page.route(/\.woff2$/, (r) => r.abort());
       // The page and its lettering are asked of this site and no other (DEC-095).
       const away = new Set();

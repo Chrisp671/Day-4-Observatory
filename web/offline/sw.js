@@ -52,21 +52,24 @@ const inside = (url) => (url.startsWith(self.registration.scope) ? url.slice(sel
 /** A page asks whether it is safe to go out of range, and says which code it runs.
  * Only the copy of that same version answers, and it first takes charge of the
  * page, which may be carried out still open. Any other stays silent: the page
- * asks again when its own version has come. */
+ * asks again when its own version has come. The code alone does not settle it,
+ * for a new version may change only the page. */
 self.addEventListener("message", (e) => {
   const running = e.data?.keep;
   if (typeof running !== "string" || !has(inside(running))) return;
   e.waitUntil((async () => {
-    const whole = await keep();
+    if (await isNewerPage(e.source?.id)) return;
+    const whole = await keep().catch(() => false);
     if (whole) await self.clients.claim();
-    return whole;
-  })().catch(() => false).then((whole) => e.ports[0]?.postMessage(whole)));
+    e.ports[0]?.postMessage(whole);
+  })().catch(() => e.ports[0]?.postMessage(false)));
 });
 
 /** Pages opened on a newer version than this one: their files are not the ones kept here.
- * Written down, because a browser stops an idle worker and all it remembers; the
- * next version clears the notes away with the old files. */
-const note = (client) => at(`newer-page/${client}`);
+ * Written down, because a browser stops an idle worker and all it remembers. Newer
+ * than which version is part of the note, so the next version is not misled by it,
+ * and clears it away with the old files. */
+const note = (client) => at(`newer-than/${encodeURIComponent(FILES[HOME])}/${client}`);
 const noteNewer = async (client) => (await caches.open(STORE)).put(note(client), new Response(""));
 const isNewerPage = async (client) => (await (await caches.open(STORE)).match(note(client))) !== undefined;
 

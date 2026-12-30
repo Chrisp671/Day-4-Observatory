@@ -16,7 +16,8 @@ const net = { signal: "good", version: 1, stuck: null, spoilt: null, slow: null,
 // the signal comes back. The page's own are left hanging: the worker has to let go of those.
 const signalBack = () => { net.signal = "good"; for (const s of net.hung.splice(0)) s.destroy(); };
 const first = await readFile(join(dist, "index.html"), "utf8"), script = /assets\/index-[\w-]+\.js/.exec(first)[0];
-const code = (v) => (v === 1 ? script : script.replace(".js", `-v${v}.js`));
+// Version 5 changes the page and none of its code.
+const code = (v) => (v === 1 ? script : script.replace(".js", `-v${v === 5 ? 4 : v}.js`));
 const page = (v) => (v === 1 ? first : first.replace(script, code(v)).replace("<html ", `<html data-version="${v}" `));
 const hash = (s) => createHash("sha256").update(s).digest("base64");
 async function body(path) {
@@ -161,30 +162,32 @@ try {
   done("half of a new version is never shown");
 
   // A newer page is here but its copy is not: the older copy may not answer for it.
-  net.version = 4; net.stuck = "sw.js";
-  p = await visit(c);
-  assert.equal(p.version, 4);
-  await p.locator("#bar [data-go=more]").tap();
-  await p.waitForTimeout(3000);
-  assert(!(await p.evaluate(async () => (await (await caches.open("day4-observatory")).keys()).map((r) => r.url).join())).includes(code(4)), "version 4 was not meant to be saved yet");
-  assert.doesNotMatch(await p.locator("#pg-copy").innerText(), /Ready/, "a page was called ready before its own version was saved");
-  // Its files are the web's, not the older copy's, even after the browser has stopped and restarted the idle worker.
-  if (engine === "chromium") {
-    const inspector = await c.newCDPSession(p);
-    await inspector.send("ServiceWorker.enable");
-    await inspector.send("ServiceWorker.stopAllWorkers");
+  for (const v of [4, 5]) {
+    net.version = v; net.stuck = "sw.js";
+    p = await visit(c);
+    assert.equal(p.version, v);
+    await p.locator("#bar [data-go=more]").tap();
+    await p.waitForTimeout(3000);
+    assert(!(await p.evaluate(async () => (await (await caches.open("day4-observatory")).keys()).map((r) => r.url).join())).includes(encodeURIComponent(hash(page(v)))), `version ${v} was not meant to be saved yet`);
+    assert.doesNotMatch(await p.locator("#pg-copy").innerText(), /Ready/, `version ${v} was called ready before it was saved`);
+    // Its files are the web's, not the older copy's, even after the browser has stopped and restarted the idle worker.
+    if (engine === "chromium") {
+      const inspector = await c.newCDPSession(p);
+      await inspector.send("ServiceWorker.enable");
+      await inspector.send("ServiceWorker.stopAllWorkers");
+    }
+    net.asked = [];
+    await p.evaluate(() => fetch("charts/Ori.json"));
+    assert(net.asked.includes("charts/Ori.json"), "a newer page was given a file from the older copy");
+    await p.close();
+    net.stuck = null; signalBack();
+    p = await visit(c);
+    await words(p, "Ready.");
+    net.signal = "none";
+    await walk(p);
+    await p.close();
+    net.signal = "good";
   }
-  net.asked = [];
-  await p.evaluate(() => fetch("charts/Ori.json"));
-  assert(net.asked.includes("charts/Ori.json"), "a newer page was given a file from the older copy");
-  await p.close();
-  net.stuck = null; signalBack();
-  p = await visit(c);
-  await words(p, "Ready.");
-  net.signal = "none";
-  await walk(p);
-  await p.close();
-  net.signal = "good";
   done("a new version is called ready only once it is saved itself");
 
   // The phone cleared something.

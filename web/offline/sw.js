@@ -63,8 +63,12 @@ self.addEventListener("message", (e) => {
   })().catch(() => false).then((whole) => e.ports[0]?.postMessage(whole)));
 });
 
-/** Pages opened on a newer version than this one: their files are not the ones kept here. */
-const newer = new Set();
+/** Pages opened on a newer version than this one: their files are not the ones kept here.
+ * Written down, because a browser stops an idle worker and all it remembers; the
+ * next version clears the notes away with the old files. */
+const note = (client) => at(`newer-page/${client}`);
+const noteNewer = async (client) => (await caches.open(STORE)).put(note(client), new Response(""));
+const isNewerPage = async (client) => (await (await caches.open(STORE)).match(note(client))) !== undefined;
 
 /** The page as it is on the web now, and whether that is newer. A newer one is
  * given only once its code has come too, so a weak signal cannot leave it blank. */
@@ -88,7 +92,7 @@ async function open(e) {
   const patience = new AbortController(), timer = setTimeout(() => patience.abort(), PATIENCE_MS);
   try {
     const { page, isNewer } = await live(e.request, mine, patience.signal);
-    if (isNewer) newer.add(e.resultingClientId);
+    if (isNewer) await noteNewer(e.resultingClientId);
     return page;
   } catch {
     return mine;
@@ -103,7 +107,7 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(request.url), path = url.pathname.slice(new URL(scope).pathname.length);
   if (request.mode === "navigate") {
     if (path === "" || path === HOME) e.respondWith(open(e));
-  } else if (has(path) && url.search === "" && !newer.has(e.clientId)) {
-    e.respondWith(kept(path).then((mine) => mine ?? fetch(request)));
+  } else if (has(path) && url.search === "") {
+    e.respondWith((async () => ((await isNewerPage(e.clientId)) ? undefined : await kept(path)) ?? fetch(request))());
   }
 });

@@ -167,6 +167,15 @@ try {
   await p.waitForTimeout(3000);
   assert(!(await p.evaluate(async () => (await (await caches.open("day4-observatory")).keys()).map((r) => r.url).join())).includes(code(4)), "version 4 was not meant to be saved yet");
   assert.doesNotMatch(await p.locator("#pg-copy").innerText(), /Ready/, "a page was called ready before its own version was saved");
+  // Its files are the web's, not the older copy's, even after the browser has stopped and restarted the idle worker.
+  if (engine === "chromium") {
+    const inspector = await c.newCDPSession(p);
+    await inspector.send("ServiceWorker.enable");
+    await inspector.send("ServiceWorker.stopAllWorkers");
+  }
+  net.asked = [];
+  await p.evaluate(() => fetch("charts/Ori.json"));
+  assert(net.asked.includes("charts/Ori.json"), "a newer page was given a file from the older copy");
   await p.close();
   net.stuck = null; signalBack();
   p = await visit(c);

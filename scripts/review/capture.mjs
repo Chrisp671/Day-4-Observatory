@@ -243,6 +243,15 @@ export async function capture(url, output) {
           const actions = await page.locator('.rail-acts').boundingBox();
           assert(actions && actions.y >= 0 && actions.y + actions.height <= viewport.height,
             'tablet evidence must show the complete clock actions');
+          // DEC-097: whole above the bottom bar, upright and on its side. The frame is the upright one.
+          for (const [width, height] of [[1180, 820], [viewport.width, viewport.height]]) {
+            await page.setViewportSize({ width, height });
+            await settle(page);
+            const rail = await page.locator('.rail').boundingBox();
+            const bar = await page.locator('#bar').boundingBox();
+            assert(rail.y >= 0 && rail.y + rail.height <= bar.y, `the bottom bar covers the time buttons at ${width}x${height}`);
+          }
+          await page.waitForFunction(() => document.querySelector('#sky').offsetHeight <= document.querySelector('#stage').clientHeight);
         }
         if (ledgerFrame) {
           // At the fixed September instant the season date fits as a unit.
@@ -260,8 +269,8 @@ export async function capture(url, output) {
           }).length);
           assert(rows >= LEDGER_ROWS_IN_FRAME, `${viewport.name}-${state}: the expanded TONIGHT ledger is not in the frame (${rows} whole rows)`);
         }
-        // The loaded frame is what a visitor meets: back to the front door.
-        if (state === 'loaded') {
+        // The phone's loaded frame is what a visitor meets: back to the front door. The tablet's is of the clock (DEC-097).
+        if (state === 'loaded' && viewport.name === 'phone') {
           await page.locator('#bar [data-go="home"]').click();
           await page.locator('#home-title').waitFor({ state: 'visible' });
           await settle(page);

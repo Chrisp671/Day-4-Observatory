@@ -72,8 +72,27 @@ body #modes{gap:0;width:max-content;max-width:calc(100% - 24px);margin-inline:au
 /* A tablet has the width for rise beside set, and the dial and the hours stay in one view. */
 @media (min-width:721px) and (min-height:700px){.bays{grid-template-columns:1.1fr 1.25fr .8fr}
   .bay:not(#station-bay){display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;align-content:start} .bay:not(#station-bay) .k{grid-column:1/-1} .bay .jump{margin:0!important;width:100%}}
-/* On its side, the question of place stands beside the way in, and the dial keeps its height. */
-@media screen and (min-width:1024px) and (orientation:landscape){html[data-mode="day4"] main:has(>.guess:not([hidden]))>.invite{grid-area:1/1} html[data-mode="day4"] main>.guess{grid-area:1/2} html[data-mode="day4"] main>:is(.guess,.invite){padding-top:5px} html[data-mode="day4"] #stage#stage{padding-top:2px}
+/* A tablet held upright (DEC-097): the time buttons stand whole above the bar. The line for tonight and the darkened
+   hours take the two corners the round dial leaves empty, and the dial gives up height only when that is not enough:
+   579px is everything else down to the buttons and 77px the bar; a question or a notice above the dial takes 72px more. Under 320px of dial the page scrolls instead (DEC-053). */
+@media screen and (min-width:721px) and (min-height:900px) and (orientation:portrait){
+  html[data-mode="day4"] #stage{min-height:max(344px,min(41dvh,calc(100dvh - var(--rest,656px) - var(--asked,0px) - env(safe-area-inset-bottom))));padding-top:8px}
+  html[data-mode="day4"] main:has(>:is(.guess,#shared-banner,#preview-banner):not([hidden])){--asked:72px}
+  .underdial{position:relative;height:0;justify-content:space-between;align-items:flex-end;flex-wrap:nowrap}
+  .underdial>*{margin-bottom:10px} #tonight-sign{max-width:170px;text-align:left}}
+@media screen and (min-width:721px) and (min-height:900px) and (max-height:1040px) and (orientation:portrait){
+  .heroblock{flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:0 22px}
+  html[data-mode="day4"] header{padding-top:8px} html[data-mode="day4"] .invite{padding-top:4px} html[data-mode="day4"] #stage{--rest:626px}}
+/* On its side (DEC-097), the way in stands over the dial and the controls start level with it, so the time buttons are
+   above the bar here too; the question of place has the row above them both. The last row takes what is left over.
+   The dial is at the top of its box, which on a large screen is taller than the dial. */
+@media screen and (min-width:1024px) and (orientation:landscape){
+  html[data-mode="day4"] main{grid-template-rows:repeat(4,auto) 1fr} html[data-mode="day4"] main>.guess{grid-row:3;padding-top:5px}
+  html[data-mode="day4"] main>.invite{grid-area:4/1;padding-top:5px} html[data-mode="day4"] #stage#stage{grid-area:5/1;place-items:start center;padding-top:2px}
+  #view-day4 .plinth{grid-area:4/2/6/3;margin-top:5px} .bay:not(#station-bay){display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;align-content:start}
+  .bay:not(#station-bay) .k{grid-column:1/-1} .bay .jump{margin:0!important;width:100%}
   .bays{grid-template-columns:1fr 1.35fr .7fr} .bay .jump:not(:has(.prose)){font-size:18px;padding:0 6px;white-space:nowrap}}
+@media screen and (min-width:1024px) and (max-height:700px) and (orientation:landscape){
+  body #modes{margin-top:5px} html[data-mode="day4"] header{padding-top:4px} html[data-mode="day4"] .heroblock>*{margin-top:4px} html[data-mode="day4"] main>.guess{padding-top:0}}
 @media (max-width:430px){body #modes{margin-top:1px;padding:3px} #modes button{font-size:18px;padding:4px 11px}}
 @media (max-width:350px){#modes button{font-size:17px;padding:4px 7px}}

@@ -47,6 +47,7 @@ self.addEventListener("install", (e) => e.waitUntil(keep().then((whole) => {
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
   const store = await caches.open(STORE), mine = new Set(Object.keys(FILES).map(key));
   for (const r of await store.keys()) if (!mine.has(r.url)) await store.delete(r);
+  await self.clients.claim(); // the page that saved the copy may be carried out of range still open
 })()));
 self.addEventListener("message", (e) => {
   if (e.data === "keep") e.waitUntil(keep().catch(() => false).then((whole) => e.ports[0]?.postMessage(whole)));

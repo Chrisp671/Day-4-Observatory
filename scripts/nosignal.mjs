@@ -78,6 +78,21 @@ const updated = async (p, v) => { // the worker of this version is the one in ch
   }
   assert.fail(`version ${v} was never saved`);
 };
+/** What is fetched only when it is looked at: pictures, a star chart, ZIP codes and cities. */
+async function walk(p) {
+  await p.locator("#bar [data-go=planets]").tap();
+  await p.waitForFunction(() => { const all = [...document.querySelectorAll("#page img")]; all.forEach((i) => { i.loading = "eager"; }); return all.length > 0 && all.every((i) => i.naturalWidth > 0); }, null, { timeout: 8000 });
+  await p.locator("#bar [data-go=stars]").tap();
+  await p.locator("#pg-all").tap();
+  assert(await p.evaluate(async () => (await fetch("charts/Ori.json")).ok), "a star chart is missing");
+  await p.locator("#bar [data-go=more]").tap();
+  await p.locator("#pg-place").tap();
+  for (const [typed, found] of [["76109", /76109|Fort Worth/], ["Kraków", /Krak/]]) {
+    await p.locator("#pl-in").fill(typed);
+    await p.waitForFunction(([s]) => new RegExp(s).test(document.querySelector("dialog[open]").innerText), [found.source], { timeout: 8000 });
+  }
+  await p.locator("#pl-close").tap();
+}
 const done = (s) => console.log(`${engine}: ${s}`);
 try {
   const c = await person();
@@ -93,26 +108,21 @@ try {
     await p.locator("#pg-copy").scrollIntoViewIfNeeded();
     await p.locator("#page").screenshot({ path: `${out}/copy-${engine}-${size[0]}.png` });
   }
-  await p.close();
   done("the first visit saves the app, and says so");
+
+  // Carried out of range with the app still open, before it has ever been opened twice.
+  net.signal = "none";
+  await walk(p);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+  done("the page that was open when it was saved goes on working");
 
   // Out in the dark: nothing at all.
   net.signal = "none"; net.asked = [];
   p = await visit(c);
   assert(await p.evaluate(async () => (await Promise.all(["700 21px Cormorant", "italic 500 18px Cormorant", "600 16px Cinzel", "400 16px 'IBM Plex Mono'"].map((f) => document.fonts.load(f)))).every((f) => f.length > 0 && f.every((x) => x.status === "loaded"))), "the lettering did not come");
   if (out) await p.screenshot({ path: `${out}/none-${engine}.png` });
-  await p.locator("#bar [data-go=planets]").tap();
-  await p.waitForFunction(() => { const all = [...document.querySelectorAll("#page img")]; all.forEach((i) => { i.loading = "eager"; }); return all.length > 0 && all.every((i) => i.naturalWidth > 0); }, null, { timeout: 8000 });
-  await p.locator("#bar [data-go=stars]").tap();
-  await p.locator("#pg-all").tap();
-  assert(await p.evaluate(async () => (await fetch("charts/Ori.json")).ok), "a star chart is missing");
-  await p.locator("#bar [data-go=more]").tap();
-  await p.locator("#pg-place").tap();
-  for (const [typed, found] of [["76109", /76109|Fort Worth/], ["Kraków", /Krak/]]) {
-    await p.locator("#pl-in").fill(typed);
-    await p.waitForFunction(([s]) => new RegExp(s).test(document.querySelector("dialog[open]").innerText), [found.source], { timeout: 8000 });
-  }
-  await p.locator("#pl-close").tap();
+  await walk(p);
   await words(p, "Ready.");
   assert.deepEqual(p.errors, []);
   await p.close();

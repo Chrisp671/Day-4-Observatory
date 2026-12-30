@@ -41,7 +41,11 @@ export function keepCopy(win: Window & typeof globalThis, changed: () => void): 
       if (before === null) say(win.navigator.onLine ? "cannot" : "not yet");
       return;
     }
-    if (before === null) ask((await workers.ready).active);
+    if (before !== null) return;
+    const { active } = await workers.ready;
+    // Not "Ready" until this very page is served by the copy: it may be carried out of range still open.
+    if (workers.controller === null) await new Promise((ok) => workers.addEventListener("controllerchange", ok, { once: true }));
+    ask(active);
   };
   const go = (): void => { void start().catch(() => say("not yet")); };
   if (win.document.readyState === "complete") go(); else win.addEventListener("load", go, { once: true });

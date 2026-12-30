@@ -32,9 +32,9 @@ export function cleanLine(text: string, max: number): string {
   return Array.from(plain).slice(0, max).join("").trim();
 }
 
-/** What Google's "latin" file of each face holds. Drawing any other letter in
- * those faces, on a canvas or in a field, makes the browser ask Google for the
- * file of that alphabet, and so tells it which alphabet was typed. */
+/** What the "latin" file of each face holds. Drawing any other letter in those
+ * faces, on a canvas or in a field, makes the browser fetch the file of that
+ * alphabet, and so tells whoever serves the page which alphabet was typed. */
 const LATIN = /^[\u0000-\u00FF\u0131\u0152\u0153\u02C6\u02DA\u02DC\u2000-\u206F\u20AC\u2122\u2212\u2215]*$/;
 /** Loads those files and nothing else, whatever was typed. */
 export const FONT_SAMPLE = "Day4";

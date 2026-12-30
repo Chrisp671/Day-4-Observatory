@@ -1,5 +1,6 @@
 // US ZIP codes in the city search (DEC-077), typed as a person types them.
 // usage: node scripts/zipsearch.mjs [http://127.0.0.1:4173/]
+// A worker that keeps a copy on the device would answer before the network this pretends to be, so none is let in.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { onClock } from "./instrument.mjs";
@@ -13,7 +14,7 @@ for (const engine of [chromium, webkit]) await Promise.all([[320, 568], [390, 84
   try {
     const at = `${engine.name()} ${width}`;
     const open = async () => {
-      const page = await browser.newPage({ viewport: { width, height }, hasTouch: true, isMobile: width < 500, timezoneId: "America/New_York" });
+      const page = await browser.newPage({ serviceWorkers: "block", viewport: { width, height }, hasTouch: true, isMobile: width < 500, timezoneId: "America/New_York" });
       page.asked = [];
       page.on("request", (r) => page.asked.push(r.url()));
       await page.addInitScript(() => { if (!localStorage.length) localStorage.setItem("day4-observatory.station", JSON.stringify({ lat: 40, lon: -74 })); });

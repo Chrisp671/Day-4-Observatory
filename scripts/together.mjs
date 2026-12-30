@@ -2,6 +2,7 @@
 //   ENGINE=chromium|webkit node scripts/together.mjs <url> [folder for pictures]
 // A city is found, both skies are drawn and are not the same, the words that are
 // sent are the words on the screen, and no place is in them, kept, or asked of the network.
+// A worker that keeps a copy on the device would answer before the network this pretends to be, so none is let in.
 import { createRequire } from "node:module";
 import assert from "node:assert/strict";
 const playwright = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
@@ -12,7 +13,7 @@ const OPPOSITE = { lat: 31.95, lon: -64.14, tz: "America/Chicago", city: "At sea
 const SIZES = [[320, 568], [390, 780], [844, 390], [820, 1180]];
 
 async function visit(browser, { size = [390, 780], iso = NIGHT, station = HOME, share = true, slow = null, held = false } = {}) {
-  const c = await browser.newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 2, hasTouch: true, timezoneId: "America/Chicago" });
+  const c = await browser.newContext({ serviceWorkers: "block", viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 2, hasTouch: true, timezoneId: "America/Chicago" });
   const p = await c.newPage();
   p.setDefaultTimeout(15000);
   p.errors = []; p.asked = [];

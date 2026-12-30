@@ -3,6 +3,7 @@
 // ENGINE=chromium|webkit node scripts/pages.mjs <url> [folder for pictures]
 // Nothing is cut off, no type is under 17px and no button under 46px; a kept
 // night comes back; an invitation carries no place; a link has its picture.
+// A worker that keeps a copy on the device would answer before the network this pretends to be, so none is let in.
 import { createRequire } from "node:module";
 import assert from "node:assert/strict";
 const playwright = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
@@ -380,7 +381,7 @@ try {
     }),
     (async () => { // before any of the app has come, the right screen is already there
       for (const [hash, front] of [["", true], ["#sky=1&", false]]) {
-        const p = await (await browser.newContext({ viewport: { width: 390, height: 780 } })).newPage();
+        const p = await (await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 780 } })).newPage();
         await p.route(/\.js(\?|$)/, (r) => r.abort());
         await p.goto(new URL(hash, url).href, { waitUntil: "domcontentloaded" });
         const seen = await p.evaluate(() => ["#home-go", "body > header"].map((s) => document.querySelector(s).getClientRects().length > 0));

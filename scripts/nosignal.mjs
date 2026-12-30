@@ -16,15 +16,18 @@ const net = { signal: "good", version: 1, stuck: null, spoilt: null, slow: null,
 // the signal comes back. The page's own are left hanging: the worker has to let go of those.
 const signalBack = () => { net.signal = "good"; for (const s of net.hung.splice(0)) s.destroy(); };
 const first = await readFile(join(dist, "index.html"), "utf8"), script = /assets\/index-[\w-]+\.js/.exec(first)[0];
-// Version 5 changes the page and none of its code.
-const code = (v) => (v === 1 ? script : script.replace(".js", `-v${v === 5 ? 4 : v}.js`));
-const page = (v) => (v === 1 ? first : first.replace(script, code(v)).replace("<html ", `<html data-version="${v}" `));
+// Version 5 changes the page and none of its code; version 6 changes one star chart and nothing else.
+const code = (v) => (v === 1 ? script : script.replace(".js", `-v${v >= 5 ? 4 : v}.js`));
+const build = /name="day4-build" content="(\w+)"/.exec(first)?.[1] ?? "none", name = (v) => (v === 1 ? build : `${build}v${v}`);
+const CHART = "charts/Ori.json", ori = await readFile(join(dist, CHART), "utf8"), chart = (v) => (v >= 6 ? `${ori} ` : ori);
+const page = (v) => (v === 1 ? first : first.replace(script, code(v)).replace("<html ", `<html data-version="${v}" `).replaceAll(build, name(v)));
 const hash = (s) => createHash("sha256").update(s).digest("base64");
 async function body(path) {
   const v = net.version;
   if (path === "" || path === "index.html") return page(v);
   if (path === code(v)) return readFile(join(dist, script));
-  if (path === "sw.js") return (await readFile(join(dist, path), "utf8")).replace(script, code(v)).replace(hash(first), hash(page(v)));
+  if (path === "sw.js") return (await readFile(join(dist, path), "utf8")).replace(script, code(v)).replace(hash(first), hash(page(v))).replace(hash(ori), hash(chart(v))).replace(`BUILD = "${build}"`, `BUILD = "${name(v)}"`);
+  if (path === CHART) return chart(v);
   if (path === net.spoilt) return "[]";
   if (path === "zips/zips.txt") await net.slow;
   return readFile(join(dist, path));
@@ -61,6 +64,7 @@ async function visit(c) {
   p.version = Number(await p.evaluate(() => document.documentElement.dataset.version ?? "1"));
   return p;
 }
+const p0 = async (c) => { const p = await visit(c); await words(p, "Ready."); return p; };
 const words = async (p, want, timeout = 40000) => {
   await p.locator("#bar [data-go=more]").tap();
   await p.waitForFunction((w) => document.getElementById("pg-copy")?.innerText.includes(w), want, { timeout }).catch(async () => {
@@ -69,13 +73,14 @@ const words = async (p, want, timeout = 40000) => {
 };
 const store = (p) => p.evaluate(async () => {
   const out = {};
-  for (const n of await caches.keys()) out[n] = (await (await caches.open(n)).keys()).length;
+  // Files only: the notes beside them have no hash.
+  for (const n of await caches.keys()) out[n] = (await (await caches.open(n)).keys()).filter((r) => n !== "day4-observatory" || r.url.includes("?")).length;
   return out;
 });
-const updated = async (p, v) => { // the worker of this version is the one in charge
+const updated = async (p, v) => { // the worker of this version is the one in charge, and has finished clearing up
   for (let i = 0; i < 100; i++) {
     if (await p.evaluate(async (name) => (await caches.keys()).length > 0
-      && (await (await caches.open("day4-observatory")).keys()).some((r) => r.url.includes(name)) && (await navigator.serviceWorker.getRegistration())?.installing === null, code(v))) return;
+      && (await (await caches.open("day4-observatory")).keys()).some((r) => r.url.endsWith(`version/${name}`)) && await navigator.serviceWorker.getRegistration().then((r) => r.installing === null && r.waiting === null && r.active?.state === "activated"), name(v))) return;
     await p.waitForTimeout(100);
   }
   assert.fail(`version ${v} was never saved`);
@@ -143,7 +148,7 @@ try {
   assert.equal(p.version, 2, "a newer version was not shown on the first visit after it came out");
   await updated(p, 2);
   await words(p, "Ready.");
-  await p.waitForFunction(async (n) => (await (await caches.open("day4-observatory")).keys()).length === n, whole, { timeout: 8000 });
+  await p.waitForFunction(async (n) => (await (await caches.open("day4-observatory")).keys()).filter((r) => r.url.includes("?")).length === n, whole, { timeout: 8000 });
   assert.deepEqual(net.asked.filter((a) => /zips|planets|icon-192/.test(a)), [], "what had not changed was fetched again");
   assert.equal((await store(p))["someone-elses"], 1, "another project's files were touched");
   await p.close();
@@ -189,6 +194,46 @@ try {
     net.signal = "good";
   }
   done("a new version is called ready only once it is saved itself");
+
+  // Two tabs: the first is left open while a new version comes in the second. Each keeps its own files.
+  const original = await p0(c), said = () => original.evaluate(() => document.getElementById("pg-copy").innerText);
+  const oriIn = (tab) => tab.evaluate(async (path) => (await (await fetch(path)).text()), CHART);
+  net.version = 6;
+  p = await visit(c);
+  assert.equal(p.version, 6);
+  await updated(p, 6);
+  await words(p, "Ready.");
+  net.signal = "none";
+  assert(await oriIn(p) === chart(6), "the new page was given the old chart");
+  assert(await oriIn(original) === chart(5), "the page left open was given the new version's chart");
+  await walk(original);
+  assert.match(await said(), /Ready\./, "the page left open is no longer ready");
+  assert.deepEqual(original.errors, []);
+  // A file of its own version is cleared: it says so.
+  await original.evaluate(async (h) => { const s = await caches.open("day4-observatory"); for (const r of await s.keys()) if (r.url.endsWith(h)) await s.delete(r); }, encodeURIComponent(hash(chart(5))));
+  await original.evaluate(() => navigator.serviceWorker.dispatchEvent(new Event("controllerchange")));
+  await original.waitForFunction(() => /Not saved yet/.test(document.getElementById("pg-copy").innerText), null, { timeout: 8000 });
+  await original.close();
+  await p.close();
+  net.signal = "good";
+  done("a page left open through an update keeps its own version, and the new one has its own");
+
+  // With no page left on them, the old versions go at the next update.
+  net.version = 7;
+  p = await c.newPage();
+  await p.goto(`${url}icon.svg`); // the app's own site, and not the app
+  await p.evaluate(async () => { // as if an hour had passed
+    const s = await caches.open("day4-observatory");
+    for (const r of await s.keys()) if (r.url.includes("/page/")) await s.put(r, new Response(JSON.stringify([(await (await s.match(r)).json())[0], Date.now() - 3_600_000])));
+  });
+  await p.close();
+  p = await visit(c);
+  await updated(p, 7);
+  await words(p, "Ready.");
+  await p.waitForFunction(async (n) => (await (await caches.open("day4-observatory")).keys()).filter((r) => r.url.includes("?")).length === n, whole, { timeout: 8000 });
+  assert.equal(await p.evaluate(async () => (await (await caches.open("day4-observatory")).keys()).filter((r) => r.url.includes("/version/")).length), 1, "the old versions were not cleared away");
+  await p.close();
+  done("old versions are cleared away once no page is running them");
 
   // The phone cleared something.
   p = await visit(c);

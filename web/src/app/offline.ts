@@ -25,11 +25,17 @@ export function keepCopy(win: Window & typeof globalThis, changed: () => void): 
   const workers = win.navigator.serviceWorker as ServiceWorkerContainer | undefined;
   if (workers === undefined) return () => "cannot";
   const slow = win.setTimeout(() => { if (copy === "saving") say("not yet"); }, LONG_MS);
+  /** Which version this page is: the build writes it in. */
+  const build = win.document.querySelector<HTMLMetaElement>('meta[name="day4-build"]')?.content ?? "";
   // The worker looks, and fetches anything the phone has cleared since.
   const ask = (worker: ServiceWorker | null): void => {
     const { port1, port2 } = new MessageChannel();
-    port1.onmessage = (e) => { win.clearTimeout(slow); say(e.data === true ? "kept" : "not yet"); };
-    worker?.postMessage({ keep: import.meta.url }, [port2]); // which version this page is: only its own copy answers
+    port1.onmessage = (e) => {
+      if (e.data === null) return say("saving"); // this version's own copy has still to come
+      win.clearTimeout(slow);
+      say(e.data === true ? "kept" : "not yet");
+    };
+    worker?.postMessage({ build }, [port2]);
   };
   workers.addEventListener("controllerchange", () => ask(workers.controller));
   const start = async (): Promise<void> => {

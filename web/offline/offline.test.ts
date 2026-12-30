@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { COPY_WORDS } from "../src/app/offline";
-import { filesToKeep, worker } from "./plugin";
+import { filesToKeep, nameBuild, worker } from "./plugin";
 
 let dir = "";
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "day4-")); });
@@ -28,9 +28,23 @@ describe("the copy kept on a device", () => {
     put("big.bin", Buffer.alloc(4_000_001));
     expect(() => filesToKeep(dir)).toThrow(/4000001/);
   });
+  it("names a version by every file in it, and writes the name in its page", () => {
+    const name = (chart: string): string => {
+      put("index.html", "<head></head>");
+      put("charts/Ori.json", chart);
+      const build = nameBuild(dir);
+      expect(readFileSync(join(dir, "index.html"), "utf8")).toContain(`<meta name="day4-build" content="${build}">`);
+      return build;
+    };
+    const first = name("one");
+    expect(name("one")).toBe(first);
+    expect(name("two")).not.toBe(first);
+    put("index.html", "no head");
+    expect(() => nameBuild(dir)).toThrow(/no one place/);
+  });
   it("is a script with its list in front", () => {
-    expect(worker({ "index.html": "abc" })).toMatch(/^const FILES = \{\n "index\.html": "abc"\n\};\n\/\//);
-    expect(() => new Function("self", worker({}))({ addEventListener: () => {} })).not.toThrow();
+    expect(worker("a1", { "index.html": "abc" })).toMatch(/^const BUILD = "a1";\nconst FILES = \{\n "index\.html": "abc"\n\};\n\/\//);
+    expect(() => new Function("self", worker("a1", {}))({ addEventListener: () => {} })).not.toThrow();
   });
   it("promises to open with no signal only when the whole copy is there", () => {
     expect(COPY_WORDS.kept[0]).toMatch(/^Ready\./);

@@ -40,6 +40,8 @@ function keep() {
       for (let path; (path = wanted.shift()) !== undefined;) {
         try {
           await store.put(key(path), await bring(path));
+          // A private window in Safari's engine can take a file and not keep it: look, and stop rather than fetch them all for nothing.
+          if (await store.match(key(path)) === undefined) throw new Error("not kept");
         } catch {
           whole = false;
           wanted.length = 0; // the signal has gone; the next visit carries on
@@ -88,13 +90,14 @@ async function answer(client, build) {
   await note(client, build);
   if (build === BUILD) {
     if (!await keep()) return false;
-    await self.clients.claim();
-    return true;
+  } else {
+    const files = await filesOf(build);
+    if (files === undefined) return null;
+    const here = new Set((await (await open()).keys()).map((r) => r.url));
+    if (!Object.keys(files).every((path) => here.has(key(path, files)))) return false;
   }
-  const files = await filesOf(build);
-  if (files === undefined) return null;
-  const here = new Set((await (await open()).keys()).map((r) => r.url));
-  return Object.keys(files).every((path) => here.has(key(path, files)));
+  await self.clients.claim();
+  return true;
 }
 self.addEventListener("message", (e) => {
   if (typeof e.data?.build !== "string") return;

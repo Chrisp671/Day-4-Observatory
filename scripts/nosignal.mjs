@@ -4,14 +4,15 @@
 // that never answers, and so a newer version can come out in the middle.
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { extname, join } from "node:path";
 import assert from "node:assert/strict";
 const playwright = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
 const dist = process.argv[2] ?? "web/dist", out = process.argv[3] ?? "", MOUNT = "/Day-4-Observatory/";
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2", ".txt": "text/plain", ".webmanifest": "application/manifest+json" };
-const net = { signal: "good", version: 1, stuck: null, spoilt: null, slow: null, asked: [], hung: [] };
+const net = { signal: "good", version: 1, stuck: null, lost: null, spoilt: null, slow: null, asked: [], hung: [] };
 // The browser looks for a new worker by itself, and that request, like one file made to stick, ends when
 // the signal comes back. The page's own are left hanging: the worker has to let go of those.
 const signalBack = () => { net.signal = "good"; for (const s of net.hung.splice(0)) s.destroy(); };
@@ -37,6 +38,7 @@ const server = createServer(async (req, res) => {
   net.asked.push(path);
   if (net.signal === "none") return void req.socket.destroy();
   if (net.signal === "one bar" || path === net.stuck) { if (path === "sw.js" || path === net.stuck) net.hung.push(req.socket); return; } // never answered
+  if (path === net.lost) return void res.writeHead(503).end();
   try {
     const b = await body(path);
     res.writeHead(200, { "content-type": TYPES[extname(path)] ?? "text/html", "cache-control": "no-cache" }).end(b);
@@ -46,8 +48,10 @@ await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
 const url = `http://127.0.0.1:${server.address().port}${MOUNT}`;
 const engine = process.env.ENGINE ?? "chromium", browser = await playwright[engine].launch();
 
-async function person(size = [390, 780]) {
-  const c = await browser.newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 2, hasTouch: true, timezoneId: "America/Chicago" });
+/** A private window, or with a folder the browser as people mostly have it, which keeps things on disk. */
+async function person(folder) {
+  const phone = { viewport: { width: 390, height: 780 }, deviceScaleFactor: 2, hasTouch: true, timezoneId: "America/Chicago" };
+  const c = await (folder ? playwright[engine].launchPersistentContext(folder, phone) : browser.newContext(phone));
   c.elsewhere = [];
   c.on("request", (r) => { if (!r.url().startsWith(url)) c.elsewhere.push(r.url()); });
   await c.addInitScript(() => localStorage.setItem("day4-observatory.station", JSON.stringify({ lat: 32.65, lon: -97.38, tz: "America/Chicago", city: "Fort Worth, Texas, US" })));
@@ -271,6 +275,33 @@ try {
   await busy.close();
   net.slow = null;
   done("the words change without disturbing the rest of the page");
+
+  // The first save is cut short by one file, and the page is left open: it finishes by itself. In a private
+  // window WebKit then keeps nothing more, whatever it says; there it is enough that no one is told Ready.
+  const folder = await mkdtemp(join(tmpdir(), "day4-")), cut = [await person(folder), await person()];
+  net.lost = "sky/brightsky.json"; net.asked = [];
+  const open = await Promise.all(cut.map(visit));
+  for (const q of open) { await words(q, "Not saved yet"); await q.evaluate(() => { window.same = true; }); }
+  net.lost = null;
+  const [onDisk, inPrivate] = await Promise.all(open.map(async (q) => {
+    const ready = await q.waitForFunction(() => document.getElementById("pg-copy").innerText.includes("Ready."), null, { timeout: 20000 }).then(() => true, () => false); // and nothing pressed
+    assert(await q.evaluate(() => window.same), "it was loaded again");
+    const n = (await store(q))["day4-observatory"];
+    assert(!ready || n === whole, `it says ready with ${n} files of ${whole}`);
+    return ready;
+  }));
+  assert(onDisk, "it did not finish by itself");
+  assert(inPrivate || engine === "webkit", "it did not finish by itself in a private window");
+  assert(net.asked.length < 3.2 * whole, `${net.asked.length} files were fetched for two people`);
+  await cut[1].close();
+  await open[0].close();
+  net.signal = "none";
+  p = await visit(cut[0]);
+  await walk(p);
+  await cut[0].close();
+  await rm(folder, { recursive: true, maxRetries: 5, retryDelay: 200 }).catch(() => {}); // the browser may not have let go of it yet
+  net.signal = "good";
+  done(`a first save cut short finishes by itself, and then it opens with no signal${inPrivate ? "" : "; a private window is not told it is ready"}`);
 
   // A file that is not the one the build made is refused, and nothing is promised.
   net.version = 1; net.spoilt = "sky/brightsky.json";
